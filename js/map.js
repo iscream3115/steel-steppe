@@ -4,23 +4,23 @@ const CELL = 8;
 const T = { GRASS: 0, TALL: 1, WHEAT: 2, PLOW: 3, BRUSH: 4, FOREST: 5, ROAD: 6, PAVED: 7, MARSH: 8, WATER: 9, ICE: 10, BRIDGE: 11, RUBBLE: 12, BLDG: 13, ORCHARD: 14, DITCH: 15, RAIL: 16 };
 // inf/trk/whl 이동계수, con 은폐, cov 엄폐, op 시야차단(/m), ht 식생높이, bog 빠짐 위험
 const TT = [
-  { n: '풀밭', inf: 1, trk: 1, whl: .75, con: .08, cov: .05, op: 0, ht: 0, bog: .3 },
-  { n: '키 큰 풀', inf: .95, trk: .95, whl: .65, con: .35, cov: .07, op: .006, ht: .9, bog: .4 },
-  { n: '밀밭', inf: .9, trk: .95, whl: .6, con: .5, cov: .06, op: .012, ht: 1.2, bog: .4 },
-  { n: '경작지', inf: .85, trk: .8, whl: .45, con: .1, cov: .12, op: 0, ht: 0, bog: 1 },
-  { n: '덤불', inf: .8, trk: .75, whl: .4, con: .55, cov: .15, op: .045, ht: 2, bog: .6 },
-  { n: '숲', inf: .7, trk: .3, whl: 0, con: .65, cov: .42, op: .05, ht: 13, bog: .9 },
-  { n: '흙길', inf: 1.1, trk: 1.3, whl: 1.3, con: 0, cov: .02, op: 0, ht: 0, bog: .15 },
-  { n: '포장도로', inf: 1.12, trk: 1.4, whl: 1.5, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
-  { n: '늪', inf: .4, trk: .18, whl: 0, con: .3, cov: .08, op: .004, ht: 1, bog: 6 },
-  { n: '강', inf: 0, trk: 0, whl: 0, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
-  { n: '빙판', inf: .7, trk: 0, whl: 0, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
-  { n: '다리', inf: 1, trk: 1, whl: 1, con: 0, cov: .1, op: 0, ht: 0, bog: 0 },
-  { n: '폐허', inf: .65, trk: .35, whl: 0, con: .6, cov: .58, op: .03, ht: 2.2, bog: .5 },
-  { n: '건물', inf: .7, trk: 0, whl: 0, con: .75, cov: .6, op: 0, ht: 0, bog: 0 },
-  { n: '과수원', inf: .95, trk: .7, whl: .4, con: .35, cov: .18, op: .014, ht: 5, bog: .5 },
-  { n: '대전차호', inf: .45, trk: 0, whl: 0, con: .4, cov: .6, op: 0, ht: 0, bog: 0 },
-  { n: '철둑', inf: .9, trk: .7, whl: .3, con: .15, cov: .3, op: 0, ht: 0, bog: .1 },
+  { n: TR('풀밭'), inf: 1, trk: 1, whl: .75, con: .08, cov: .05, op: 0, ht: 0, bog: .3 },
+  { n: TR('키 큰 풀'), inf: .95, trk: .95, whl: .65, con: .35, cov: .07, op: .006, ht: .9, bog: .4 },
+  { n: TR('밀밭'), inf: .9, trk: .95, whl: .6, con: .5, cov: .06, op: .012, ht: 1.2, bog: .4 },
+  { n: TR('경작지'), inf: .85, trk: .8, whl: .45, con: .1, cov: .12, op: 0, ht: 0, bog: 1 },
+  { n: TR('덤불'), inf: .8, trk: .75, whl: .4, con: .55, cov: .15, op: .045, ht: 2, bog: .6 },
+  { n: TR('숲'), inf: .7, trk: .3, whl: 0, con: .65, cov: .42, op: .05, ht: 13, bog: .9 },
+  { n: TR('흙길'), inf: 1.1, trk: 1.3, whl: 1.3, con: 0, cov: .02, op: 0, ht: 0, bog: .15 },
+  { n: TR('포장도로'), inf: 1.12, trk: 1.4, whl: 1.5, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
+  { n: TR('늪'), inf: .4, trk: .18, whl: 0, con: .3, cov: .08, op: .004, ht: 1, bog: 6 },
+  { n: TR('강'), inf: 0, trk: 0, whl: 0, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
+  { n: TR('빙판'), inf: .7, trk: 0, whl: 0, con: 0, cov: 0, op: 0, ht: 0, bog: 0 },
+  { n: TR('다리'), inf: 1, trk: 1, whl: 1, con: 0, cov: .1, op: 0, ht: 0, bog: 0 },
+  { n: TR('폐허'), inf: .65, trk: .35, whl: 0, con: .6, cov: .58, op: .03, ht: 2.2, bog: .5 },
+  { n: TR('건물'), inf: .7, trk: 0, whl: 0, con: .75, cov: .6, op: 0, ht: 0, bog: 0 },
+  { n: TR('과수원'), inf: .95, trk: .7, whl: .4, con: .35, cov: .18, op: .014, ht: 5, bog: .5 },
+  { n: TR('대전차호'), inf: .45, trk: 0, whl: 0, con: .4, cov: .6, op: 0, ht: 0, bog: 0 },
+  { n: TR('철둑'), inf: .9, trk: .7, whl: .3, con: .15, cov: .3, op: 0, ht: 0, bog: .1 },
 ];
 
 const WARC = Math.cos(52 * DEG); // 창 하나가 맡는 사격 범위: 벽에 수직인 방향에서 좌우 52도
@@ -185,10 +185,10 @@ class GameMap {
       }
     }
     // 목표 지점
-    const names = { steppe: '집단농장', village: '마을', forest: '숲속 마을', marsh: '강변 마을', town: '시가지', city: '중앙 광장' };
+    const names = { steppe: TR('집단농장'), village: TR('마을'), forest: TR('숲속 마을'), marsh: TR('강변 마을'), town: TR('시가지'), city: TR('중앙 광장') };
     if (p.big) { // 마을마다 하나, 그리고 서로 떨어진 가장 높은 곳들
       p.big.vil.forEach((v, i) => { if (v[4]) this.objs.push({ x: cs[i][0], y: cs[i][1], r: v[2] > 80 ? 48 : 38, n: v[3], pts: v[4] }); });
-      for (const [f0, f1, g0, g1, pts] of p.big.hill) { let b = null, bh = -1e9; for (let y = H * g0; y < H * g1; y += 16) for (let x = W * f0; x < W * f1; x += 16) { const c = this.type(x, y), h = this.rawH(x, y); if (h > bh && c !== T.MARSH && c !== T.WATER && c !== T.FOREST && this.objs.every(o => dist2d(x, y, o.x, o.y) > 180)) { bh = h; b = [x, y]; } } if (b) this.objs.push({ x: b[0], y: b[1], r: 44, n: `${Math.round(200 + bh)} 고지`, pts }); }
+      for (const [f0, f1, g0, g1, pts] of p.big.hill) { let b = null, bh = -1e9; for (let y = H * g0; y < H * g1; y += 16) for (let x = W * f0; x < W * f1; x += 16) { const c = this.type(x, y), h = this.rawH(x, y); if (h > bh && c !== T.MARSH && c !== T.WATER && c !== T.FOREST && this.objs.every(o => dist2d(x, y, o.x, o.y) > 180)) { bh = h; b = [x, y]; } } if (b) this.objs.push({ x: b[0], y: b[1], r: 44, n: TR`${Math.round(200 + bh)} 고지`, pts }); }
       return;
     }
     this.objs.push({ x: vx, y: vy, r: 40, n: p.names?.[0] || names[th], pts: 3 });
@@ -198,9 +198,9 @@ class GameMap {
       const c = this.type(x, y), h = this.rawH(x, y);
       if (h > bh && dist2d(x, y, vx, vy) > 130 && c !== T.MARSH && c !== T.WATER) { bh = h; bx = x; by = y; }
     }
-    this.objs.push({ x: bx, y: by, r: 36, n: th === 'city' ? '북측 공장' : `${Math.round(100 + bh)} 고지`, pts: 2 });
-    if (riverX) { const pt = main.find(q => q[0] >= riverX(q[1])); this.objs.push({ x: pt[0], y: pt[1], r: 32, n: '다리', pts: 2 }); }
-    else if (cs[1] && dist2d(cs[1][0], cs[1][1], bx, by) > 90) this.objs.push({ x: cs[1][0], y: cs[1][1], r: 32, n: '외곽 부락', pts: 1 });
+    this.objs.push({ x: bx, y: by, r: 36, n: th === 'city' ? TR('북측 공장') : TR`${Math.round(100 + bh)} 고지`, pts: 2 });
+    if (riverX) { const pt = main.find(q => q[0] >= riverX(q[1])); this.objs.push({ x: pt[0], y: pt[1], r: 32, n: TR('다리'), pts: 2 }); }
+    else if (cs[1] && dist2d(cs[1][0], cs[1][1], bx, by) > 90) this.objs.push({ x: cs[1][0], y: cs[1][1], r: 32, n: TR('외곽 부락'), pts: 1 });
   }
   // 점들을 부드럽게 잇는 길
   curve(P, n) {
@@ -262,7 +262,7 @@ class GameMap {
     this.wins(b); return b.gt || (b.gt = [...b.dr.map(q => [q, 0]), ...b.wn.filter(q => !q.f).map(q => [q, 1])].map(([q, w]) => { const c = Math.cos(q.a), s = Math.sin(q.a); return { w, a: q.a, x: q.x, y: q.y, i: [q.x - c * 1.1, q.y - s * 1.1], o: [q.x + c * 1.35, q.y + s * 1.35] }; }).filter(g => { const [x, y] = g.o; return x > 1 && y > 1 && x < this.W - 1 && y < this.H - 1 && !this.bldAt(x, y) && this.mv(this.ci(x, y), 'inf'); }));
   }
   // 동 +X, 남 +Y
-  winInfo(b, f = b.fl - 1) { this.wins(b); const n = [0, 0, 0, 0]; for (const w of b.wn) if (w.f === f) n[(Math.round(w.a / (Math.PI / 2)) + 8) % 4]++; const N = ['동', '남', '서', '북'], L = N.map((q, i) => n[i] ? `${q} ${n[i]}` : '').filter(Boolean), z = N.filter((q, i) => !n[i]); return `창 ${L.join(' · ')}${z.length ? ` · ${z.join('·')}쪽은 막힌 벽` : ''}`; }
+  winInfo(b, f = b.fl - 1) { this.wins(b); const n = [0, 0, 0, 0]; for (const w of b.wn) if (w.f === f) n[(Math.round(w.a / (Math.PI / 2)) + 8) % 4]++; const N = [TR('동'), TR('남'), TR('서'), TR('북')], L = N.map((q, i) => n[i] ? `${q} ${n[i]}` : '').filter(Boolean), z = N.filter((q, i) => !n[i]); return TR`창 ${L.join(' · ')}${z.length ? TR` · ${z.join('·')}쪽은 막힌 벽` : ''}`; }
   sees(b, a, f) { if (!b.wn) this.wins(b); return b.see[clamp(f, 0, b.fl - 1)][Math.floor((a / TAU - Math.floor(a / TAU)) * 72) % 72]; }
   cover(x, y) {
     const k = this.ci(x, y); let c = TT[this.t[k]].cov;

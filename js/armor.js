@@ -3,8 +3,8 @@
 // 그 자리가 어느 장갑판인지 가려 실제 두께와 입사각으로 관통을 판정한다. (시뮬레이션·병기고·탄흔이 함께 쓴다)
 
 // ---- 구획 이름
-const ZN = { nl: '차체 전면 하부', nu: '차체 전면 하단판', gl: '차체 전면 경사판', dp: '조종석 전면판', dh: '조종수 해치', su: '차체 측면 상부', sl: '차체 측면 하부', ru: '차체 후면 상부', rl: '차체 후면 하부', tp: '차체 상판', bt: '차체 바닥', tm: '포방패', tf: '포탑 전면', ts: '포탑 측면', tr: '포탑 후면', tt: '포탑 상판', cu: '전차장 큐폴라', mg: '기관총 볼마운트', vp: '관측창', gun: '포신', run: '궤도·현가부', skirt: '치마장갑' };
-const ZS = { dp: '전투실 전면', su: '전투실 측면', tp: '전투실 상판', cu: '전차장 해치' }; // 돌격포·자주포에서 달라지는 이름
+const ZN = { nl: TR('차체 전면 하부'), nu: TR('차체 전면 하단판'), gl: TR('차체 전면 경사판'), dp: TR('조종석 전면판'), dh: TR('조종수 해치'), su: TR('차체 측면 상부'), sl: TR('차체 측면 하부'), ru: TR('차체 후면 상부'), rl: TR('차체 후면 하부'), tp: TR('차체 상판'), bt: TR('차체 바닥'), tm: TR('포방패'), tf: TR('포탑 전면'), ts: TR('포탑 측면'), tr: TR('포탑 후면'), tt: TR('포탑 상판'), cu: TR('전차장 큐폴라'), mg: TR('기관총 볼마운트'), vp: TR('관측창'), gun: TR('포신'), run: TR('궤도·현가부'), skirt: TR('치마장갑') };
+const ZS = { dp: TR('전투실 전면'), su: TR('전투실 측면'), tp: TR('전투실 상판'), cu: TR('전차장 해치') }; // 돌격포·자주포에서 달라지는 이름
 // ---- 실제 장갑 [두께 mm, 수직에서 기운 각도]. 각도가 없으면 주조·곡면이라 모델 표면의 실제 방향을 쓴다. late: 그 시기부터 바뀌는 값
 const ARM = {
   pz2: { nl: [35], nu: [35, 13], gl: [15, 74], dp: [30, 9], su: [15, 0], sl: [15, 0], ru: [15, 7], rl: [15, 8], tp: [10], bt: [5], tm: [30], tf: [30, 20], ts: [15, 21], tr: [15, 22], tt: [10], cu: [15], mg: [30] },
@@ -96,7 +96,7 @@ function zoneOf(k, h) {
   if (-nx > nz) return h.p[1] > g.fy ? 'ru' : 'rl';
   return h.p[1] > g.fy - .02 ? 'su' : 'sl';
 }
-const zoneName = (k, z) => { const d = UNITS[k]; return (d.kind === 'spg' && ZS[z]) || (z === 'nu' && !ARM[k].gl ? '차체 전면' : ZN[z]) || z; };
+const zoneName = (k, z) => { const d = UNITS[k]; return (d.kind === 'spg' && ZS[z]) || (z === 'nu' && !ARM[k].gl ? TR('차체 전면') : ZN[z]) || z; };
 // 구획의 두께와 실제 입사각(수직 = 0). 평판은 자료의 경사각을, 곡면은 모델 표면을 쓴다
 function plateAt(k, h, d, year) {
   let z = zoneOf(k, h), A = plates(k, year), vp = 0; if (h.c === 2 && !h.tag) { vp = 1; h.vp = 1; }
@@ -143,7 +143,7 @@ function inside(k, h, d, tur, len) {
   }
   return [...C];
 }
-const COMP = { crew: '승무원실', eng: '기관실', ammo: '탄약고', trans: '변속기', gun: '포미' };
+const COMP = { crew: TR('승무원실'), eng: TR('기관실'), ammo: TR('탄약고'), trans: TR('변속기'), gun: TR('포미') };
 
 // 차체의 기울기까지 반영한 좌표축. world.js 의 basis 와 같은 식이다
 function hullBasis(map, x, y, h) { const e = 2.2, n = V3.norm([-(map.hAt(x + e, y) - map.hAt(x - e, y)), 2 * e, -(map.hAt(x, y + e) - map.hAt(x, y - e))]); let f = [Math.cos(h), 0, Math.sin(h)]; f = V3.norm(V3.sub(f, V3.mul(n, V3.dot(f, n)))); return [f, n, V3.cross(f, n)]; }
@@ -151,7 +151,7 @@ const inv3 = (B, v) => [V3.dot(B[0], v), V3.dot(B[1], v), V3.dot(B[2], v)], mul3
 // 탄흔 기록 한 줄: 무엇이 어디에 맞아 어떻게 되었나
 const RCOL = { pen: '#ff5a44', part: '#ff9a3c', ric: '#8fd0ff', stop: '#e9e4d3', run: '#d8b45a', gun: '#d8b45a', skirt: '#b9b39c', he: '#b9b39c' };
 function hitLine(k, q) {
-  const g = GUN[q.g], w = g ? g.n : q.r === 'he' || q.r === 'frag' ? '고폭탄' : `${q.c}mm`; if (q.r === 'he') return `${zoneName(k, q.z)} 고폭탄 직격`;
-  return `${w}${q.D ? ` ${q.D}m` : ''} → ${zoneName(k, q.z)}${q.vp ? '(관측창)' : ''}${q.mm ? ` ${q.mm}mm·${q.a}° (실효 ${q.ef} / 관통력 ${q.pen})` : ''} <b style="color:${RCOL[q.r] || '#fff'}">${RESN[q.r] || ''}</b>${q.in && q.in.length ? ` <small>${q.in.map(c => COMP[c]).join('·')}</small>` : ''}`;
+  const g = GUN[q.g], w = g ? g.n : q.r === 'he' || q.r === 'frag' ? TR('고폭탄') : `${q.c}mm`; if (q.r === 'he') return TR`${zoneName(k, q.z)} 고폭탄 직격`;
+  return `${w}${q.D ? ` ${q.D}m` : ''} → ${zoneName(k, q.z)}${q.vp ? TR('(관측창)') : ''}${q.mm ? TR` ${q.mm}mm·${q.a}° (실효 ${q.ef} / 관통력 ${q.pen})` : ''} <b style="color:${RCOL[q.r] || '#fff'}">${RESN[q.r] || ''}</b>${q.in && q.in.length ? ` <small>${q.in.map(c => COMP[c]).join('·')}</small>` : ''}`;
 }
-const RESN = { pen: '관통', part: '부분 관통', ric: '도탄', stop: '저지', run: '명중', gun: '명중', skirt: '명중' };
+const RESN = { pen: TR('관통'), part: TR('부분 관통'), ric: TR('도탄'), stop: TR('저지'), run: TR('명중'), gun: TR('명중'), skirt: TR('명중') };

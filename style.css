@@ -57,3 +57,12 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline
 #flr{position:absolute;z-index:6;background:rgba(29,31,25,.95);border:1px solid var(--amber);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:170px;pointer-events:auto}#flr[hidden]{display:none}#flr h3{font-size:13px;margin:0 0 4px}#flr button{display:flex;justify-content:space-between;gap:16px;text-align:left;font-size:13px;padding:5px 9px}#flr button em{font-style:normal;opacity:.75;font-size:12px}
 
 #oob{left:10px;top:54px;width:232px;max-height:calc(100vh - 330px);overflow:auto;padding:6px;display:flex;flex-direction:column;gap:2px}#oob[hidden]{display:none}#oob h3{font-size:12px;font-weight:500;color:var(--dim);display:flex;justify-content:space-between;align-items:center;margin:0 2px 3px}#oob h3 button{font-size:11px;padding:0 6px}#oob>button{display:flex;justify-content:space-between;gap:8px;padding:2px 7px;font-size:12px;text-align:left;white-space:nowrap;line-height:1.5}#oob>button span{overflow:hidden;text-overflow:ellipsis}#oob>button em{font-style:normal;color:var(--dim)}#oob>button em.r{color:#ff8a74}#oob>button em.y{color:#f0a03c}#oob>button.on{border-color:var(--amber)}#oob>button.off{opacity:.5}
+/* 언어별 글꼴과 줄바꿈 */
+html:lang(en) body,html:lang(ru) body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;word-break:normal}
+html:lang(zh-CN) body{font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;word-break:normal}
+html:lang(ja) body{font-family:"Yu Gothic UI","Hiragino Sans","Meiryo","Noto Sans JP",sans-serif;word-break:normal}
+html:lang(en) #menu h1,html:lang(ru) #menu h1,html:lang(en) .panel h2,html:lang(ru) .panel h2{font-family:Georgia,"Times New Roman",serif}
+html:lang(zh-CN) #menu h1,html:lang(zh-CN) .panel h2{font-family:"Noto Serif SC","Songti SC","SimSun",serif}
+html:lang(ja) #menu h1,html:lang(ja) .panel h2{font-family:"Yu Mincho","Hiragino Mincho ProN",serif}
+html:lang(ru) #menu h1{font-size:46px}html:lang(ja) #menu h1{font-size:54px}
+html:lang(en) #oob,html:lang(ru) #oob{width:290px}

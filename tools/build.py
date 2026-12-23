@@ -7,7 +7,12 @@ os.makedirs(os.path.join(O, 'js'))
 for f in ['index.html', 'style.css', 'NOTICE.txt']: shutil.copy2(os.path.join(R, f), O)
 for f in sorted(os.listdir(os.path.join(R, 'js'))):
     if f.endswith('.js'): shutil.copy2(os.path.join(R, 'js', f), os.path.join(O, 'js'))
-open(os.path.join(O, 'README_KR.txt'), 'w', encoding='utf-8-sig').write('강철 초원 (Steel Steppe)\r\n\r\n1. 압축을 모두 풉니다. 압축 파일 안에서 바로 열면 실행되지 않습니다.\r\n2. index.html 을 더블클릭합니다. 크롬이나 엣지 최신판을 권합니다. 설치와 인터넷 연결은 필요 없습니다.\r\n3. 화면이 느리면 메뉴에서 그래픽 품질을 낮추세요. 조작법은 게임 안에서 F1 을 누르면 나옵니다.\r\n')
+T = [('한국어', '압축을 모두 푼 뒤 index.html 을 더블클릭합니다. 압축 파일 안에서 바로 열면 실행되지 않습니다. PC의 크롬이나 엣지 최신판을 권합니다. 설치와 인터넷 연결은 필요 없습니다. 조작법은 F1. 언어는 메뉴의 Language 에서 바꿉니다.'),
+     ('English', 'Extract the whole zip, then double-click index.html. It will not run from inside the zip. Use a current version of Chrome or Edge on a PC. No installation or internet needed. Press F1 for controls. Change the language in the menu.'),
+     ('Русский', 'Распакуйте весь архив и дважды щёлкните index.html. Прямо из архива игра не запустится. Нужна свежая версия Chrome или Edge на ПК. Установка и интернет не нужны. Управление: F1. Язык меняется в меню (Language).'),
+     ('简体中文', '请先完整解压，再双击 index.html。直接在压缩包内打开无法运行。建议在电脑上使用最新版 Chrome 或 Edge。无需安装和联网。按 F1 查看操作。可在菜单的 Language 中更改语言。'),
+     ('日本語', 'zipをすべて展開してから index.html をダブルクリックしてください。zipの中から直接開くと動きません。PCの最新版ChromeかEdgeを推奨します。インストールもネット接続も不要です。操作方法はF1。言語はメニューのLanguageで変えられます。')]
+open(os.path.join(O, 'README.txt'), 'w', encoding='utf-8-sig').write('Steel Steppe\r\n\r\n' + '\r\n\r\n'.join('[' + a + ']\r\n' + b for a, b in T) + '\r\n')
 Z = os.path.join(D, 'SteelSteppe.zip')
 with zipfile.ZipFile(Z, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
     for b, _, fs in os.walk(O):
