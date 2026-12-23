@@ -98,7 +98,7 @@ const MORT = {
 const V = (o) => Object.assign({ cls: 'veh', crew: 5, mgs: 1, trv: 14, smk: 0, pax: 0, kind: 'tank', radio: 1, turn: 32 }, o);
 const UNITS = {
   // 독일
-  pz2:   V({ s: GE, n: TR('2호 전차 F'), y: [41, 43.5], c: 70, gun: 'kwk20', ap: 90, he: 90, crew: 3, spd: 11, hf: [35, 13], hs: [15, 0], hr: [15, 5], tf: [30, 20], ts: [15, 20], dim: [4.81, 2.28, 2.15], look: 'pz2' }),
+  pz2:   V({ s: GE, n: TR('2호 전차 F'), y: [41, 43.5], c: 70, gun: 'kwk20', ap: 90, he: 90, crew: 3, spd: 11, hf: [35, 13], hs: [15, 0], hr: [15, 5], tf: [30, 20], ts: [15, 20], dim: [4.81, 2.28, 2.15], mx: 1.93, look: 'pz2s' }),
   pz38t: V({ s: GE, n: TR('38(t) 전차'), y: [41, 42.9], c: 95, gun: 'g37t', ap: 45, he: 35, crew: 4, spd: 11, hf: [50, 15], hs: [30, 0], hr: [15, 10], tf: [50, 10], ts: [30, 10], dim: [4.61, 2.14, 2.25], mx: 2.106, look: 'pz38s' }),
   pz35t: V({ s: GE, n: TR('35(t) 전차'), y: [41, 41.95], c: 75, gun: 'k34t', ap: 42, he: 36, crew: 4, spd: 9.5, hf: [25, 17], hs: [16, 0], hr: [16, 10], tf: [25, 10], ts: [16, 14], dim: [4.9, 2.055, 2.37], look: 'pz35' }),
   pz3j:  V({ s: GE, n: TR('3호 전차 J'), y: [41, 42.9], c: 125, gun: 'k5042', ap: 45, he: 45, spd: 11, hf: [50, 18], hs: [30, 0], hr: [50, 10], tf: [50, 15], ts: [30, 25], dim: [5.52, 2.95, 2.5], mx: 2.45, look: 'pz3s' }),
