@@ -58,7 +58,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(uA,p,0);if(uM==0){o
     const line = (c, pts, lw, st, off = 0) => { c.strokeStyle = st; c.lineWidth = lw; c.beginPath(); pts.forEach((q, i) => { const n = pts[Math.min(i + 1, pts.length - 1)], m = pts[Math.max(i - 1, 0)], d = Math.hypot(n[0] - m[0], n[1] - m[1]) || 1, x = q[0] - (n[1] - m[1]) / d * off, y = q[1] + (n[0] - m[0]) / d * off; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
     for (const f of map.fields) if (f.ty === T.PLOW || f.ty === T.WHEAT) { g[2].fillStyle = f.dir ? '#0f0' : '#00f'; g[2].fillRect(f.x, f.y, f.w, f.h); }
     // 길: 가장자리는 풀이 섞이고 바퀴 자국 사이에는 풀이 남는다. 자국에는 물이 고인다
-    for (const r of map.roads) { const pv = r.ty === T.PAVED; line(g[0], r.pts, r.w + 1.6, pv ? 'rgba(255,0,0,.5)' : 'rgba(0,255,0,.35)'); line(g[0], r.pts, r.w - .4, pv ? '#f0f' : '#0f0'); line(g[2], r.pts, r.w + 1, '#000'); if (pv) line(g[1], r.pts, r.w, '#001000'); else { line(g[0], r.pts, .7, 'rgba(0,90,0,.6)'); line(g[1], r.pts, r.w, '#003800'); for (const o of [-1.05, 1.05]) line(g[1], r.pts, .8, '#00e000', o); } }
+    for (const r of map.roads) { const pv = r.ty === T.PAVED; if (pv) { line(g[0], r.pts, r.w + 1.6, 'rgba(255,0,0,.5)'); line(g[0], r.pts, r.w - .4, '#f0f'); } else for (const [d, a] of [[3, .16], [2, .19], [1, .23], [0, .3], [-.9, .45], [-1.8, 1]]) line(g[0], r.pts, r.w + d, `rgba(0,255,0,${a})`); line(g[2], r.pts, r.w + 1, '#000'); if (pv) line(g[1], r.pts, r.w, '#001000'); else { line(g[0], r.pts, .8, 'rgba(0,70,0,.7)'); line(g[1], r.pts, r.w, '#003800'); for (const o of [-1.05, 1.05]) line(g[1], r.pts, .8, '#00e000', o); } }
     // 나무 밑과 건물 둘레의 옅은 그늘
     const sh = g[2]; const dab = (x, y, r, a) => { const q = sh.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,0,0,${a})`); q.addColorStop(1, 'rgba(255,0,0,0)'); sh.fillStyle = q; sh.fillRect(x - r, y - r, r * 2, r * 2); }; sh.globalCompositeOperation = 'lighter';
     map.t.forEach((t, k) => { if (t !== T.FOREST) return; const i = k % map.nx, j = (k / map.nx) | 0; for (let e = 0; e < 2; e++) dab((i + hash2(k, e, s)) * CELL, (j + hash2(k, e + 40, s)) * CELL, 5, .55); });
@@ -82,15 +82,17 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(uA,p,0);if(uM==0){o
   static tex(R, k, w, h, d, f) { const gl = R.gl; if (R[k]) gl.deleteTexture(R[k]); const t = R[k] = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); if (f) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.FLOAT, d); else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); } for (const [a, v] of [[gl.TEXTURE_MIN_FILTER, f ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, v); const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af && !f) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
   static setMap(R, map, env) { const c = Terra.control(map), o = Terra.outside(map, env); Terra.tex(R, 'ctA', c.w, c.h, c.a); Terra.tex(R, 'ctB', c.w, c.h, c.b); Terra.tex(R, 'outT', o.n, o.n, o.d); Terra.tex(R, 'hgT', map.nx + 1, map.ny + 1, map.vh, 1); R.outD = o.D; R.ct = c; }
   // 땅·물·풀 셰이더에 넘길 값. 텍스처 자리: 0 땅 그림, 5 바깥, 6·7 배치도, 10·11 재질, 12 높이
-  static bind(R, P) {
+  static bind(R, P, q = R.q) {
     const gl = R.gl, u = P.u, t = (k, i, x, a) => { if (!u[k]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(a ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, x); gl.uniform1i(u[k], i); };
     t('uTex', 0, R.tex); t('uOut', 5, R.outT); t('uCa', 6, R.ctA); t('uCb', 7, R.ctB); t('uMat', 10, R.matT, 1); t('uMn', 11, R.matN, 1); t('uHg', 12, R.hgT);
-    if (u.uSize) gl.uniform2f(u.uSize, R.map.W, R.map.H); if (u.uOr) gl.uniform2f(u.uOr, Terra.M, R.outD); if (u.uQ) gl.uniform1i(u.uQ, R.q); if (u.uWl) gl.uniform1f(u.uWl, R.wat ? -1.25 : -99);
+    if (u.uSize) gl.uniform2f(u.uSize, R.map.W, R.map.H); if (u.uOr) gl.uniform2f(u.uOr, Terra.M, R.outD); if (u.uQ) gl.uniform1i(u.uQ, q); if (u.uRd) { const e = Terra.road(R.map.p.season); gl.uniform3fv(u.uRd, e[0]); gl.uniform3fv(u.uPv, e[1]); } if (u.uWl) gl.uniform1f(u.uWl, R.wat ? -1.25 : -99);
   }
+  // 흙길과 포장도로의 색
+  static road(s) { const h = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16) / 255); return s === 'winter' ? [h('#9a948a'), h('#8a8a8a')] : [h(s === 'autumn' ? '#54412e' : '#8a7350'), h('#6b675f')]; }
   // 물 표면: 강 칸과 그 이웃 칸. 겹치지 않게 깔아야 반투명이 두 번 칠해지지 않는다
   static water(R, map) {
     const S = new Set(), v = [], ix = []; for (let j = 0; j < map.ny; j++) for (let i = 0; i < map.nx; i++) if ([T.WATER, T.ICE, T.BRIDGE].includes(map.t[j * map.nx + i])) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) S.add((j + b + 1) * 4096 + i + a + 1);
-    if (!S.size) return null; for (const q of S) { const i = q % 4096 - 1, j = Math.floor(q / 4096) - 1, b = v.length / 6; for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) v.push((i + a) * CELL, -1.25, (j + c) * CELL, 0, 1, 0); ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } return R.vmesh(v, ix);
+    map.wc = null; if (!S.size) return null; map.wc = [...S].map(q => [(q % 4096 - .5) * CELL, (Math.floor(q / 4096) - .5) * CELL]); for (const q of S) { const i = q % 4096 - 1, j = Math.floor(q / 4096) - 1, b = v.length / 6; for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) v.push((i + a) * CELL, -1.25, (j + c) * CELL, 0, 1, 0); ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } return R.vmesh(v, ix);
   }
 }
 Terra.M = 1200; // 전장 밖으로 그리는 너비 (m)
@@ -100,7 +102,7 @@ const MEADOW_GLSL = `
 float dryk(vec2 p,float wet){return smoothstep(.40,.70,vn(p*.045+9.)*.40+vn(p*.012+3.)*.35+vn(p*.31)*.25-wet*.25);}
 vec3 meadow(vec2 p,float dry){return mix(vec3(.86,.93,.80),vec3(1.10,1.03,.88),dry)*(.80+.24*vn(p*.31)+.18*vn(p*.95+4.));}
 `;
-const TER_GLSL = MEADOW_GLSL + `in vec3 vN,vW;out vec4 o;uniform sampler2D uTex,uOut,uCa,uCb;uniform highp sampler2DArray uMat,uMn;uniform vec2 uSize,uOr;uniform int uQ;uniform float uWl;
+const TER_GLSL = MEADOW_GLSL + `in vec3 vN,vW;out vec4 o;uniform sampler2D uTex,uOut,uCa,uCb;uniform highp sampler2DArray uMat,uMn;uniform vec2 uSize,uOr;uniform vec3 uRd,uPv;uniform int uQ;uniform float uWl;
 vec3 sC,sN;float sR,sA,sW,sH;vec2 dx,dy;
 // 재질 하나를 얹는다. 무늬가 되풀이되지 않게 두 자리를 섞어 읽고, 높은 알갱이가 위로 오도록 높이로 섞는다
 void lay(int i,float m,float w,vec2 p,float kn){if(w<.02)return;vec2 q=p/m,ax=dx/m,ay=dy/m;float l=float(i);vec4 a=textureGrad(uMat,vec3(q,l),ax,ay),n=textureGrad(uMn,vec3(q,l),ax,ay);
@@ -110,8 +112,10 @@ void main(){vec2 p=vW.xz,wq=p*.45;dx=dFdx(p);dy=dFdy(p);vec2 q=max(-p,p-uSize);f
  float n1=vn(p*.31),n2=vn(p*1.3);float rw=1.-.8*step(.02,texture(uCa,p/uSize).g+texture(uCa,p/uSize).a);vec2 wp=p+(vec2(vn(wq),vn(wq+31.))-.5)*1.1*rw,uv=wp/uSize;float ot=smoothstep(-3.,9.,od+(n1-.5)*8.);
  vec3 c=texture(uTex,uv).rgb;vec4 A=texture(uCa,uv),B=texture(uCb,uv);
  if(ot>0.){vec4 x=texture(uOut,(wp+uOr.x)/uOr.y);c=mix(c,x.rgb,ot);A=mix(A,vec4(0.,0.,x.a,0.),ot);B=mix(B,vec4(1.-x.a*.35,0.,0.,0.),ot);}
- float jt=(n2-.5)*.5+(n1-.5)*.3,so=smoothstep(.2,.8,A.r*(1.-.35*uSnow)+jt*step(.03,A.r)),rd=smoothstep(.2,.7,A.g+jt*step(.03,A.g)),li=smoothstep(.2,.8,A.b+jt*step(.03,A.b)),pv=smoothstep(.3,.6,A.a);
+ float jt=(n2-.5)*.5+(n1-.5)*.3,so=smoothstep(.2,.8,A.r*(1.-.35*uSnow)+jt*step(.03,A.r)),n5=vn(p*3.9+2.),re=A.g+((n2-.5)*.42+(n1-.5)*.34+(n5-.5)*.30)*smoothstep(.02,.2,A.g)*(1.-smoothstep(.85,1.,A.g)),rd=smoothstep(.42,.60,re),li=smoothstep(.2,.8,A.b+jt*step(.03,A.b)),pv=smoothstep(.3,.6,A.a);
  float dry=dryk(p,B.g);so*=(1.-rd)*(1.-pv);li*=(1.-rd)*(1.-pv)*(1.-so);float gr=max(0.,1.-so-rd-li-pv);
+ // 길섶: 밟혀서 마르고 짧은 풀에 흙이 비친다
+ float vg=smoothstep(.05,.45,re)*(1.-rd);dry=mix(dry,1.,vg*.8*(1.-uWet));float rut=smoothstep(.30,.75,B.g)*rd;c=mix(c,uRd,vg*.38);c=mix(c,uRd*mix(1.,.66,rut),rd);c=mix(c,uPv,pv);
  sC=vec3(0.);sN=vec3(0.);sR=sA=sW=sH=0.;
  if(uSnow>.5){float th=smoothstep(.35,.75,n2*.5+n1*.5);lay(5,7.,gr+li*.8+so*.62+rd*(.25+.4*th)+pv*.35*th,p,.9);lay(2,3.6,so*.38,p,1.);lay(3,4.,rd*.8,p,.8);lay(6,4.2,pv,p,1.);lay(4,3.4,li*.12,p,1.);}
  else{float mu=clamp(uWet*1.1,0.,1.);lay(0,2.6,gr*(1.-dry*.85),p,1.);lay(1,3.1,gr*dry,p,1.);lay(2,3.4,so*(1.-mu*.5),p,1.2);lay(7,5.,(so*.5+rd)*mu,p,1.1);lay(3,4.2,rd*(1.-mu),p,1.);lay(4,3.,li,p,1.);lay(6,4.2,pv,p,1.);
@@ -119,6 +123,8 @@ void main(){vec2 p=vW.xz,wq=p*.45;dx=dFdx(p);dy=dFdy(p);vec2 q=max(-p,p-uSize);f
   c*=mix(vec3(1.),meadow(p,dry),gr*(1.-ot*.5));}
  sC/=sW;sN/=sW;sR/=sW;sA/=sW;sH/=sW;float near=1.-smoothstep(60.,420.,d);
  sC=mix(vec3(dot(sC,vec3(.33))),sC,.6);if(uQ>0&&gr+so>.1&&uSnow<.5){vec4 z=texture(uMat,vec3(p/13.+.3,4.)),z2=texture(uMat,vec3(p.yx/47.,7.));sC*=mix(1.,(.55+z.a*.95)*(.62+z2.a*.95),(gr+so*.5)*smoothstep(6.,50.,d)*.85);}c=lin(c)*sC;vec3 N=normalize(vN);vec2 t=sN.xy;
+ // 바퀴 자국은 살짝 패어 있다
+ if(rd>.05&&uSnow<.5&&d<160.){vec2 e=vec2(.35,0.)/uSize.x,f=vec2(0.,.35)/uSize.y;t+=vec2(texture(uCb,uv+e).g-texture(uCb,uv-e).g,texture(uCb,uv+f).g-texture(uCb,uv-f).g)*.55*rd*(1.-smoothstep(60.,160.,d));}
  // 고랑
  float fw=length(fwidth(p));float fu=smoothstep(.45,.15,fw)*max(so,.4)*(1.-uSnow*.4);if(fu>0.&&B.b+B.a>.1){vec2 fp=mix(p,wp,.15);float x=(B.b>B.a?fp.x:fp.y)*6.283/1.05,k=smoothstep(.3,.7,max(B.b,B.a))*fu*(1.-rd);float s=sin(x);t+=(B.b>B.a?vec2(1.,0.):vec2(0.,1.))*-cos(x)*.42*k;c*=1.+s*.22*k;sA*=1.+min(s,0.)*.3*k;}
  // 중간 거리에서도 땅이 매끈해 보이지 않게 큰 굴곡을 얹는다
@@ -133,7 +139,7 @@ void main(){vec2 p=vW.xz,wq=p*.45;dx=dFdx(p);dy=dFdy(p);vec2 q=max(-p,p-uSize);f
  vec3 L=lit(c,n,vW,ro,0.,ao,0.);if(pud>0.){vec3 v=normalize(uEye-vW);float f=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);L+=skyc(r)*mix(.45,.9,smoothstep(.0,.25,r.y))*f*pud;}
  o=vec4(fog(L,vW),1.);}`;
 
-const WAT_GLSL = `in vec3 vN,vW;out vec4 o;uniform float uTime;uniform sampler2D uHg;uniform vec2 uSize;
+const WAT_GLSL = `in vec3 vN,vW;out vec4 o;uniform float uTime;uniform sampler2D uRef;uniform vec3 uRp,uR,uF;uniform sampler2D uHg;uniform vec2 uSize;
 float wv(vec2 p){float t=uTime;return vn(p*.55+vec2(t*.10,t*.32))*.55+vn(p*1.45-vec2(t*.28,-t*.5))*.28+vn(p*3.7+vec2(t*.6,t*.9))*.12+vn(p*8.3-vec2(t*.9,-t*.7))*.05;}
 void main(){vec2 p=vW.xz;float d=length(uEye-vW);vec3 v=normalize(uEye-vW);
  vec2 hn=uSize/${CELL}.;float bed=texture(uHg,(p/${CELL}.+.5)/(hn+1.)).r,dp=max(vW.y-bed,0.);
@@ -141,7 +147,8 @@ void main(){vec2 p=vW.xz;float d=length(uEye-vW);vec3 v=normalize(uEye-vW);
  float e=.07+d*.0012,h=wv(p),k=.15*(1.-smoothstep(20.,260.,d)*.85);vec3 n=normalize(vec3(-(wv(p+vec2(e,0.))-h)/e*k,1.,-(wv(p+vec2(0.,e))-h)/e*k));
  float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);r.y=abs(r.y)+.02;float s=shadow(vW,vec3(0.,1.,0.))*cloud(vW);
  // 비스듬히 보면 건너편 강둑과 나무가 비친다
- float bnk=smoothstep(.10,.30,r.y+(vn(p*.09+r.xz*2.)-.5)*.16);vec3 re=mix(uAmb*vec3(.10,.13,.07),skyc(r),bnk);
+ float bnk=smoothstep(.10,.30,r.y+(vn(p*.09+r.xz*2.)-.5)*.16);vec3 sk=skyc(r)+glow(r)*.6,re;
+ if(uRp.z>.5){vec2 q=gl_FragCoord.xy*uRp.xy+vec2(dot(n.xz,uR.xz)*.22,-dot(n.xz,normalize(uF.xz))*.55);vec4 m=texture(uRef,clamp(q,.002,.998));m+=texture(uRef,clamp(q+n.zx*vec2(.05,.12),.002,.998));m*=.5;re=m.rgb+sk*(1.-m.a);}else re=mix(uAmb*vec3(.10,.13,.07),sk,bnk);
  vec3 dc=vec3(.052,.060,.034)*(uAmb*.9+uSunC*s*.32);vec3 c=mix(dc,re,fr)+uSunC*s*pow(max(dot(r,uSun),0.),mix(500.,120.,smoothstep(20.,300.,d)))*3.;
  float a=1.-exp(-dp*3.2);a=mix(a,1.,fr*smoothstep(.0,.15,dp));float fo=smoothstep(.10,.0,abs(dp-.07-.05*sin(uTime*.8+p.x*.6+p.y*.4)))*smoothstep(.45,.7,vn(p*3.+uTime*.2))*.25;c=mix(c,(uAmb+uSunC*s*.5)*.45,fo);
  o=vec4(fog(c+pts(vec3(.1),n,vW),vW)*a,a);}`;
@@ -155,7 +162,7 @@ class Turf {
     const cr = holes.filter(c => Math.abs(c.x - a * 9 - 4.5) < 5 + c.r * 1.5 && Math.abs(c.y - b * 9 - 4.5) < 5 + c.r * 1.5);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const A = a * N + i, B = b * N + j, x = (A + hash2(A, B, 2)) * st, y = (B + hash2(A, B, 3)) * st; if (x < 0 || y < 0 || x > map.W || y > map.H) continue;
-      const t = map.type(x, y), k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 60 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
+      const t = map.type(x, y), k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 120 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
       const q0 = hash2(A, B, 1), pt = fbm(x / 14, y / 14, 91, 3); if (snow ? pt < .52 || q0 > .22 : q0 > (t === T.FOREST ? .4 : .55 + pt * .8)) continue; if (cr.some(c => Math.hypot(c.x - x, c.y - y) < c.r * 1.45)) continue;
       const q = .82 + .34 * hash2(A, B, 4); R.putYaw(!snow && q0 < .03 && pt > .54 ? fl : g, x, R.hf(x, y), y, A * 7 + B, (snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45), [q, q, q, 5]);
     }
