@@ -2,31 +2,32 @@
 // 장면 구성(지면 텍스처, 식생, 건물, 유닛)과 시각효과
 function envFor(c) {
   const w = c.weather, win = c.season === 'winter', L = WEATHER[w].light, dawn = w === 'dawn', ngt = w === 'night', dull = !['clear', 'dawn'].includes(w);
-  const fogC = ngt ? [.035, .045, .075] : dawn ? [.72, .55, .45] : win ? [.72, .77, .82] : dull ? [.6, .64, .66] : [.70, .78, .84];
+  const fogC = ngt ? [.035, .045, .075] : dawn ? [.75, .62, .55] : win ? [.72, .77, .82] : dull ? [.6, .64, .66] : [.70, .78, .84];
   return {
     sun: V3.norm(dawn ? [.75, .28, .35] : ngt ? [-.4, .7, -.3] : win ? [-.6, .45, .5] : [-.5, .8, .45]),
-    sunC: ngt ? [.13, .17, .28] : dawn ? [1.05, .66, .4] : dull ? [.42, .42, .41] : win ? [.88, .84, .76] : [1.05, .98, .84],
-    amb: ngt ? [.15, .19, .3] : dawn ? [.42, .42, .52] : dull ? [.62, .65, .68] : win ? [.52, .58, .68] : [.46, .51, .57],
-    fogC, top: ngt ? [.01, .015, .04] : dawn ? [.25, .33, .52] : dull ? [.5, .55, .6] : win ? [.42, .56, .74] : [.25, .45, .74],
+    sunC: ngt ? [.13, .17, .28] : dawn ? [1.06, .75, .5] : dull ? [.42, .42, .41] : win ? [.88, .84, .76] : [1.05, .98, .84],
+    amb: ngt ? [.15, .19, .3] : dawn ? [.40, .45, .57] : dull ? [.62, .65, .68] : win ? [.52, .58, .68] : [.46, .51, .57],
+    fogC, top: ngt ? [.01, .015, .04] : dawn ? [.24, .36, .57] : dull ? [.5, .55, .6] : win ? [.42, .56, .74] : [.25, .45, .74],
     fog: { clear: .00055, overcast: .0008, rain: .0018, snow: .0024, fog: .0062, dawn: .0014, night: .0022 }[w], cloud: { clear: .38, dawn: .5, night: .4 }[w] || .88,
+    cs: { clear: .62, dawn: .4 }[w] || 0, warm: dull ? .2 : 1, soft: dull ? .09 : .028, // 구름 그림자의 짙기, 해 쪽 둘레빛의 온기, 해의 겉보기 크기
     snow: win ? 1 : 0, wet: WEATHER[w].rain ? 1 : c.season === 'autumn' ? .35 : 0,
     base: win ? [.84, .87, .91] : c.season === 'autumn' ? [.38, .35, .23] : c.season === 'spring' ? [.35, .37, .23] : [.35, .365, .24],
   };
 }
 function groundTexture(map, env) {
   const p = map.p, win = p.season === 'winter', S = Math.min(4096, Math.max(map.W, map.H) * 4) / Math.max(map.W, map.H), W = Math.round(map.W * S), H = Math.round(map.H * S);
-  const s = document.createElement('canvas'); s.width = map.nx; s.height = map.ny; const g = s.getContext('2d'), im = g.createImageData(map.nx, map.ny), b = env.base;
+  const s = document.createElement('canvas'); s.width = map.W; s.height = map.H; const g = s.getContext('2d'), im = g.createImageData(map.W, map.H), b = env.base;
   const col = win ? { [T.FOREST]: [.62, .64, .64], [T.BRUSH]: [.76, .78, .8], [T.RUBBLE]: [.6, .58, .57], [T.BLDG]: [.62, .6, .58], [T.PLOW]: [.76, .76, .78], [T.DITCH]: [.45, .4, .36], [T.RAIL]: [.6, .59, .58] }
-    : { [T.FOREST]: [.23, .24, .13], [T.BRUSH]: [.31, .35, .17], [T.WHEAT]: [.66, .55, .27], [T.PLOW]: [.35, .26, .18], [T.TALL]: V3.mul(b, 1.12), [T.MARSH]: [.27, .30, .18], [T.RUBBLE]: [.38, .34, .3], [T.BLDG]: [.37, .33, .26], [T.ORCHARD]: [.35, .41, .19], [T.WATER]: [.25, .23, .17], [T.BRIDGE]: [.3, .27, .2], [T.DITCH]: [.25, .19, .13], [T.RAIL]: [.36, .33, .29] };
-  for (let i = 0; i < map.t.length; i++) { const c = col[map.t[i]] || b, n = .92 + .16 * hash2(i, 5, 5), x = i % map.nx, y = (i / map.nx) | 0, m = .85 + .3 * fbm(x / 9, y / 9, 71, 3); for (let k = 0; k < 3; k++) im.data[i * 4 + k] = clamp(c[k] * n * m * 255, 0, 255); im.data[i * 4 + 3] = 255; }
+    : { [T.FOREST]: [.26, .29, .165], [T.BRUSH]: [.31, .35, .17], [T.WHEAT]: [.66, .55, .27], [T.PLOW]: [.315, .25, .185], [T.TALL]: V3.mul(b, 1.12), [T.MARSH]: [.27, .30, .18], [T.RUBBLE]: [.38, .34, .3], [T.BLDG]: [.37, .33, .26], [T.ORCHARD]: [.35, .41, .19], [T.WATER]: [.25, .23, .17], [T.BRIDGE]: [.3, .27, .2], [T.DITCH]: [.25, .19, .13], [T.RAIL]: [.36, .33, .29] };
+  Terra.cells(map, (i, t, x, y) => { const c = col[t] || b, m = .93 + .14 * vnoise(x / 26, y / 26, 71); for (let k = 0; k < 3; k++) im.data[i * 4 + k] = clamp(c[k] * m * 255, 0, 255); im.data[i * 4 + 3] = 255; });
   g.putImageData(im, 0, 0);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, W, H); c.scale(S, S);
-  for (const f of map.fields) { if (win && f.ty !== T.PLOW) continue; c.save(); c.beginPath(); c.rect(f.x + 5, f.y + 5, f.w - 10, f.h - 10); c.clip(); c.globalAlpha = .2; c.strokeStyle = f.ty === T.PLOW ? '#1c120a' : '#6d5520'; c.lineWidth = .8; for (let q = 0; q < Math.max(f.w, f.h); q += 2.4) { c.beginPath(); f.dir ? (c.moveTo(f.x + q, f.y), c.lineTo(f.x + q, f.y + f.h)) : (c.moveTo(f.x, f.y + q), c.lineTo(f.x + f.w, f.y + q)); c.stroke(); } c.restore(); }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c0 = cv.getContext('2d'); let c = c0; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, W, H); c.scale(S, S);
+  const raw = document.createElement('canvas'); raw.width = W; raw.height = H; const c2 = raw.getContext('2d'); c2.drawImage(cv, 0, 0); c2.scale(S, S); // 길을 뺀 그림. 화면의 길은 셰이더가 그리고, 길이 든 그림은 미니맵이 쓴다
   const line = (pts, w, st, a, off = 0) => { c.globalAlpha = a; c.strokeStyle = st; c.lineWidth = w; c.beginPath(); pts.forEach((q, i) => { const n = pts[Math.min(i + 1, pts.length - 1)], m = pts[Math.max(i - 1, 0)], d = Math.hypot(n[0] - m[0], n[1] - m[1]) || 1, x = q[0] - (n[1] - m[1]) / d * off, y = q[1] + (n[0] - m[0]) / d * off; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
   c.lineJoin = 'round';
   for (const r of map.roads) { const pv = r.ty === T.PAVED; line(r.pts, r.w + 3.5, win ? '#a7a7a4' : '#5b4c33', .45); line(r.pts, r.w, pv ? (win ? '#8a8a8a' : '#6b675f') : win ? '#9a948a' : p.season === 'autumn' ? '#4a3826' : '#8a7350', .92); if (!pv) { for (const o of [-1.05, 1.05]) line(r.pts, .75, p.season === 'autumn' ? '#22180f' : win ? '#6f675c' : '#59482f', .6, o); } else { c.globalAlpha = .12; c.fillStyle = '#000'; } }
-  if (map.line) { const L = map.line, pts = []; for (let y = L.rail ? 0 : L.y0; y <= (L.rail ? map.H : L.y1); y += 4) if (L.rail || Math.abs(y - L.gy) > 8) pts.push([L.x(y), y]); else if (pts.length && pts[pts.length - 1]) pts.push(null); const S2 = []; let q = []; for (const o of pts) if (o) q.push(o); else { S2.push(q); q = []; } S2.push(q); for (const g of S2) if (g.length > 1) if (L.rail) { line(g, 6.5, win ? '#8f8c88' : '#6b6358', .7); line(g, 3.6, win ? '#77736e' : '#57504a', .9); } else { line(g, 13, win ? '#8b7a68' : '#6d5236', .75); line(g, 7.5, '#3c2a1b', .9); line(g, 2.6, '#261a11', .9); } }
-  c.globalAlpha = 1; return cv;
+  if (map.line) for (c of [c0, c2]) { c.lineJoin = 'round'; const L = map.line, pts = []; for (let y = L.rail ? 0 : L.y0; y <= (L.rail ? map.H : L.y1); y += 4) if (L.rail || Math.abs(y - L.gy) > 8) pts.push([L.x(y), y]); else if (pts.length && pts[pts.length - 1]) pts.push(null); const S2 = []; let q = []; for (const o of pts) if (o) q.push(o); else { S2.push(q); q = []; } S2.push(q); for (const g of S2) if (g.length > 1) if (L.rail) { line(g, 6.5, win ? '#8f8c88' : '#6b6358', .7); line(g, 3.6, win ? '#77736e' : '#57504a', .9); } else { line(g, 13, win ? '#8b7a68' : '#6d5236', .75); line(g, 7.5, '#3c2a1b', .9); line(g, 2.6, '#261a11', .9); } }
+  cv.raw = raw; return cv;
 }
 
 // 정밀 모델의 전차장 해치 [x, z, 반지름] (포탑 축 기준)
@@ -39,16 +40,17 @@ class World {
   veh(k, d, hiQ) { const e = Ext.get(k, this.R); return e ? e.lod[d > 65 * hiQ ? 1 : 0] : this.vehicle(k, d > 130 * hiQ ? 1 : 0); }
   vehicle(k, lo) { const id = 'V' + k + lo; return this.L[id] || (this.L[id] = (() => { const m = lo ? buildVehicle(UNITS[k], lo) : vehModel(k), R = this.R; return { h: R.batch(R.mesh(m.h)), t: R.batch(R.mesh(m.t)), piv: m.piv, mz: m.mz }; })()); }
   setup(sim) {
-    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.mk.clear(); this.gc = null; for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
+    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.mk.clear(); if (this.tf) this.tf.clear(); for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
     R.clearStatic(); this.tex = groundTexture(map, env); R.setMap(map, this.tex, env);
     if (this.season !== c.season) { this.season = c.season; R.atlas(leafAtlas(c.season), 'leafT'); const P = buildProps(c.season); this.pm = {}; for (const k in P) this.pm[k] = R.mesh(P[k]); for (const k of ['tracer', 'flag', 'crater', 'grass', 'flower', 'hole', 'table', 'decT', 'decS']) { if (this.dynB[k]) R.dyn.splice(R.dyn.indexOf(this.dynB[k]), 1); this.dynB[k] = R.batch(this.pm[k]); } const D = this.dynB; D.tracer.cast = D.grass.cast = D.flower.cast = D.crater.cast = 0; D.decT.dec = D.decS.dec = 1; D.grass.keep = D.flower.keep = D.decT.keep = 1; }
     this.bc = new Int16Array(map.nx * map.ny).fill(-1); for (const b of map.bld) for (let j = b.j; j < b.j + b.h; j++) for (let i = b.i; i < b.i + b.w; i++) this.bc[j * map.nx + i] = b.id; this.cox = {}; this.bow = {}; this.cut = {}; this.aim = {};
     for (const k of ['grass', 'flower', 'decT']) this.dynB[k].n = 0;
     // 식생은 구역별로 묶어 화면 밖 구역을 건너뛴다
     const B = {}, CH = 128, st = (k, x = 0, y = 0, far = 0, lod = null) => { const a = Math.floor(x / CH), b = Math.floor(y / CH), id = k + (lod ? '*' : '') + a + ',' + b; if (B[id]) return B[id]; const q = B[id] = R.batch(this.pm[k], true); q.c = [(a + .5) * CH, R.hf((a + .5) * CH, (b + .5) * CH) + 5, (b + .5) * CH, CH * .75 + 22, far]; q.lod = lod; return q; }, s = c.seed, winter = c.season === 'winter';
+    const far = (k, a, b) => { const id = '~' + k + a + ',' + b; if (B[id]) return B[id]; const q = B[id] = R.batch(this.pm[k], true); q.c = [(a + .5) * 420, R.hf((a + .5) * 420, (b + .5) * 420) + 5, (b + .5) * 420, 350, 0]; q.out = 1; return q; };
     const LN = [0, 300], LM = [300, 640, 0], LX = [300, 1e9, 0], LF = [640, 1e9, 640], BN = [0, 170], BF = [170, 1e9, 0]; // [가까운 끝, 먼 끝, 먼 그림자에서의 가까운 끝]. 나무와 덤불은 멀면 간단한 모형으로 바꿔 그린다
     const tint = (i, k) => { const q = .82 + .36 * hash2(i, k, s); return [q * (.95 + .1 * hash2(i, k + 1, s)), q, q * .97, 5]; };
-    const tree = (x, y, q, lo = '') => { const con = c.theme === 'forest' || winter ? .72 : c.theme === 'marsh' ? .35 : .25, n = fbm(x / 60, y / 60, s + 500), k = n * .7 + hash2(q, 9, s) * .5 < con ? 'fir' : hash2(q, 8, s) < .4 ? 'birch' : 'oak'; const z = .7 + .55 * hash2(q, 7, s); const p = [x, R.hf(x, y) - .1, y, hash2(q, 6, s) * TAU, z, tint(q, 5)]; if (lo) R.putYaw(st(k + lo, x, y), ...p); else { R.putYaw(st(k, x, y, 0, LN), ...p); const F = this.pm[k + 'F']; R.putYaw(st(k + 'L', x, y, 0, F ? LM : LX), ...p); if (F) R.putYaw(st(k + 'F', x, y, 0, LF), ...p); } };
+    const tree = (x, y, q, lo = '') => { const con = c.theme === 'forest' || winter ? .72 : c.theme === 'marsh' ? .35 : .25, n = fbm(x / 60, y / 60, s + 500), k = n * .7 + hash2(q, 9, s) * .5 < con ? 'fir' : hash2(q, 8, s) < .4 ? 'birch' : 'oak'; const z = .7 + .55 * hash2(q, 7, s); const p = [x, R.hf(x, y) - .1, y, hash2(q, 6, s) * TAU, z, tint(q, 5)]; if (lo) { const m = this.pm[k + lo] ? k + lo : k + 'L', a = Math.floor(x / 420), b = Math.floor(y / 420); R.putYaw(far(m, a, b), ...p); } else { R.putYaw(st(k, x, y, 0, LN), ...p); const F = this.pm[k + 'F']; R.putYaw(st(k + 'L', x, y, 0, F ? LM : LX), ...p); if (F) R.putYaw(st(k + 'F', x, y, 0, LF), ...p); } };
     if (map.line?.rail) for (let y = 4; y < map.H; y += 8) { const L = map.line, x0 = L.x(y - 4), x1 = L.x(y + 4), xc = (x0 + x1) / 2, h0 = R.hf(x0, y - 4), h1 = R.hf(x1, y + 4), f = V3.norm([x1 - x0, h1 - h0, 8]), r = V3.norm(V3.cross(f, [0, 1, 0])); R.put(st('rail', xc, y), xc, (h0 + h1) / 2, y, f, V3.cross(r, f), r, 1, [1, 1, 1, 5]); }
     for (let j = 0; j < map.ny; j++) for (let i = 0; i < map.nx; i++) {
       const k = j * map.nx + i, t = map.t[k], rx = q => (i + hash2(k, q, s)) * CELL, ry = q => (j + hash2(k, q + 40, s)) * CELL, sc = q => .8 + .4 * hash2(k, q + 80, s), cx = (i + .5) * CELL, cy = (j + .5) * CELL;
@@ -59,7 +61,8 @@ class World {
       else if (t === T.RUBBLE) R.putYaw(st('rubble', cx, cy), cx, R.hf(cx, cy) - .1, cy, hash2(k, 2, s) * TAU, .85 + .3 * hash2(k, 1, s), tint(k, 1));
       else if (t === T.BRIDGE) R.putYaw(st('plank', cx, cy), cx, map.deck, cy, 0, 1, [1, 1, 1, 5]);
     }
-    for (let q = 0; q < 2600; q++) { const x = lerp(-420, map.W + 420, hash2(q, 1, s)), y = lerp(-420, map.H + 420, hash2(q, 2, s)); if (x > -6 && y > -6 && x < map.W + 6 && y < map.H + 6) continue; if (fbm(x / 110, y / 110, s + 100) > (c.theme === 'forest' ? .42 : .55)) tree(x, y, q + 1e5, 'L'); }
+    // 전장 밖: 땅 그림의 숲 자리에 먼 나무 모형을 심는다. 가까운 둘레만 조금 자세한 모형을 쓴다
+    { const M = Terra.M - 40, st2 = 11; for (let j = 0, q = 0; j < (map.H + 2 * M) / st2; j++) for (let i = 0; i < (map.W + 2 * M) / st2; i++, q++) { const x = (i + hash2(q, 1, s)) * st2 - M, y = (j + hash2(q, 2, s)) * st2 - M, od = Math.max(-x, -y, x - map.W, y - map.H); if (od < 6 || hash2(q, 3, s) < od / 2200) continue; if (od > 24 ? Terra.wood(c, x, y) : fbm(x / 120, y / 120, s + 100) > .6) tree(x, y, q + 1e5, od > 90 ? 'F' : 'L'); else if (hash2(q, 4, s) < .006) tree(x, y, q + 1e5, 'L'); } }
     for (const b of map.bld) if (b.kind === 'wood' && hash2(b.id, 1, s) < .8) for (let e = 0; e < 4; e++) if (hash2(b.id, e + 2, s) < .5) { const a = e * Math.PI / 2, x = b.x + Math.cos(a) * (b.w * 4 + 4), y = b.y + Math.sin(a) * (b.h * 4 + 4); if (map.type(x, y) === T.GRASS || map.type(x, y) === T.TALL) R.putYaw(st('fence', x, y), x, R.hf(x, y), y, a + Math.PI / 2, 1, tint(b.id, e)); }
     this.houses = map.bld.map(b => { map.wins(b); const h = buildHouse(b, s), mk = v => { if (!v.length) return null; const q = R.batch(R.mesh(v), true); q.own = 1; q.c = [b.x, b.z + 5, b.y, 26, 0]; R.putYaw(q, b.x, b.z, b.y, b.yaw, 1, [1, 1, 1, 5]); return q; }; return { b, w: mk(h.w), r: mk(h.r), rb: null }; });
     this.stRub = R.batch(this.pm.rubble, true); this.rubDone = {}; this.stRub0 = 0;
@@ -205,11 +208,8 @@ class World {
   }
   tintV(s) { return this.sim.cfg.season === 'winter' ? [.8, .8, .78, 0] : s === GE ? [.42, .41, .38, 0] : [.3, .33, .22, 0]; }
   held(u, i) { const d = UNITS[u.k]; if (d.at && i === u.men.findIndex(m => m.ok)) return d.at; const w = u.men[i].w; return { hmg34: 'mg34', hmg42: 'mg42', maxim: null }[w] === undefined ? w : { hmg34: 'mg34', hmg42: 'mg42', maxim: null }[w]; }
-  // 카메라 주변 풀밭. 중심이 옮겨질 때만 다시 심는다
-  turf(map) {
-    const R = this.R, cam = R.cam, g = this.dynB.grass, fl = this.dynB.flower; if (cam.dist > 150) { g.hide = fl.hide = 1; return; } g.hide = fl.hide = 0; const st = R.q > 0 ? 1.05 : 1.7, r = R.q > 0 ? 46 : 22, e = [lerp(R.eye[0], cam.x, .55), lerp(R.eye[2], cam.y, .55)], ci = Math.round(e[0] / st), cj = Math.round(e[1] / st); if (this.gc && Math.abs(this.gc[0] - ci) < 5 && Math.abs(this.gc[1] - cj) < 5 && this.gc[2] === st && this.gc[3] === this.ncr + (this.sim.holes || []).length) return; this.gc = [ci, cj, st, this.ncr + (this.sim.holes || []).length]; const cr = this.sim.craters.slice(0, this.ncr).concat((this.sim.holes || []).map(o => ({ x: o[0], y: o[1], r: .6 }))).filter(c => Math.hypot(c.x - e[0], c.y - e[1]) < r * st + 8); g.n = fl.n = 0;
-    const dens = this.env.snow ? .16 : .9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const D = i * i + j * j; if (D > r * r) continue; const a = ci + i, b = cj + j, q0 = hash2(a, b, 1); if (q0 > dens) continue; const x = (a + hash2(a, b, 2)) * st, y = (b + hash2(a, b, 3)) * st; if (x < 0 || y < 0 || x > map.W || y > map.H) continue; const t = map.t[map.ci(x, y)]; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.ORCHARD) continue; if (cr.length && cr.some(c => Math.hypot(c.x - x, c.y - y) < c.r * 1.45)) continue; const pt = fbm(x / 14, y / 14, 91), q = .78 + .4 * hash2(a, b, 4), k = Math.min(1, 1.6 * (1 - Math.sqrt(D) / r) + .1); R.putYaw(q0 < .035 && pt > .56 && !this.env.snow ? fl : g, x, R.hf(x, y), y, a * 7 + b, (.45 + .55 * hash2(a, b, 5) + .75 * Math.max(0, pt - .45)) * k, [q * (1 + .25 * (pt - .5)), q, q * .9, 5]); } g.dirty = fl.dirty = 1;
-  }
+  // 카메라 주변 풀밭 (js/terrain.js 의 Turf)
+  turf() { (this.tf = this.tf || new Turf(this)).update(); }
 }
 
 class FX {
