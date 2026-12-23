@@ -1,0 +1,12 @@
+# 게임 실행에 필요 없는 큰 원본과 도구
+models/
+tools/ai/model/
+tools/ai/venv/
+tools/ai/boom_raw/
+dist/
+__pycache__/
+*.exe
+*.obj
+# 개인 작업 메모
+MODELS.md
+.claude/

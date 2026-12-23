@@ -1,0 +1,11 @@
+// 조건별로 적을 발견하기까지 걸린 시간(중앙값, 초):  node tests/vision.js
+const G=require('./battle.js');
+function lab(rs,sc){const m=new G.Sim(Object.assign({},G.SCENARIOS.find(x=>x.id===sc),{rs}));m.map.t.fill(0);m.map.b.fill(-1);m.map.fort.fill(0);m.craters=[];m.map.hAt=()=>0;m.map.rawH=()=>0;m.map.ground=()=>true;return m}
+function run(nm,sc,wk,tk,D,f={}){const T=[];for(let s=1;s<=30;s++){const m=lab(s,sc),u=m.units.find(q=>q.k===wk),e=m.units.find(q=>q.k===tk&&q!==u);if(!u||!e){console.log('없음',nm,wk,tk);return}
+for(const q of m.units)if(q!==u&&q!==e)q.st=11;m.units=m.units.slice();const Y=320;m.place(u,150,Y,f.back?Math.PI:f.side?Math.PI/2:0);u.tur=0;m.place(e,150+D,Y,Math.PI);u.spots={};e.spots={};
+const wx0=m.wx;const set=()=>{if(u.men)u.men.forEach((q,i)=>{q.x=150-(i%2)*2;q.y=Y+(i-4)*3;q.p=0;q.h=f.back?Math.PI:f.side?Math.PI/2:0;q.v=0});e.men.forEach((q,i)=>{q.x=150+D+(i%2)*2;q.y=Y+(i-4)*3;q.p=f.p??0;q.cv=f.cv??1;q.v=f.spd||0;if(f.fire&&i<3)q.ft=m.t});if(f.fire)e.shotT=m.t;e.spd=f.spd||0;u.spd=0;if(f.ht!==undefined)u.ht=f.ht};
+if(f.block==='wreck'){const w=m.units.find(q=>q.cls==='veh'&&q!==u&&q!==e);m.place(w,150+D/2,Y,Math.PI/2);w.st=9}
+let t=0;for(;t<300;t++){m.t+=1;m.tick+=10;m._sm=m._vb=null;set();if(f.block==='smoke'&&m.haze)m.haze('f',150+D/2,Y,7,9,.9);m.spot(u);const p=u.spots[e.id];if(p&&p.lv===2)break}T.push(t)}T.sort((a,b)=>a-b);console.log(nm.padEnd(18),D+'m',T[15]>=300?'300초 안에 못 봄':T[15]+'초',' 못 본 판 '+T.filter(x=>x>=300).length+'/30')}
+const I=['s41b','g_sq41','s_sq41'];
+for(const D of [100,200,300]){run('선 분대',...I,D);run('꿇은 분대',...I,D,{p:2});run('엎드린 분대',...I,D,{p:3});run('참호 분대',...I,D,{p:10,cv:.4});run('선 분대, 등 뒤',...I,D,{back:1});run('걷는 분대',...I,D,{spd:1.4});run('뛰는 분대',...I,D,{spd:3.5});run('엎드려 쏘는 분대',...I,D,{p:3,fire:1});run('참호에서 쏘는 분대',...I,D,{p:10,cv:.4,fire:1});run('멈춘 전차','s41b','g_sq41','t26',D*2);run('달리는 전차','s41b','g_sq41','t26',D*2,{spd:5})}
+for(const D of [150,400]){for(const h of [1,0])for(const sd of [0,1])for(const k of [['s41m','t34a'],['s41b','t26']])run(k[1]+(h?' 열림':' 닫힘')+(sd?' 측면':' 정면'),k[0],k[1],'g_sq'+('41'),D,{ht:h,side:sd,spd:1.4});for(const h of [1,0])for(const sd of [0,1])run('3호'+(h?' 열림':' 닫힘')+(sd?' 측면':' 정면'),'s41b','pz3j','s_sq41',D,{ht:h,side:sd,spd:1.4})}

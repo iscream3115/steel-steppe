@@ -1,0 +1,899 @@
+[
+ {
+  "key": "k98_near",
+  "text": "Mauser K98 rifle gunshot, one shot, close perspective, loud muzzle blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   120,
+   260
+  ],
+  "bright_hz": 950
+ },
+ {
+  "key": "k98_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   140,
+   460
+  ],
+  "bright_hz": 850
+ },
+ {
+  "key": "k98_far",
+  "text": "Very distant single gunshot, far away, low thump with rolling echo, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   40,
+   600
+  ],
+  "bright_hz": 350
+ },
+ {
+  "key": "mg42_near",
+  "text": "Machine gun single shot, close, loud, very short, sharp crack, dry",
+  "duration_seconds": 2,
+  "decay_ms": [
+   80,
+   200
+  ],
+  "bright_hz": 1150,
+  "max_s": 0.4
+ },
+ {
+  "key": "mg42_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   60,
+   250
+  ],
+  "bright_hz": 950,
+  "seed": 40,
+  "max_s": 0.45
+ },
+ {
+  "key": "mg42_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   200
+  ],
+  "bright_hz": 300,
+  "max_s": 0.4
+ },
+ {
+  "key": "mosin_near",
+  "text": "Mosin Nagant rifle gunshot, one shot, close perspective, loud muzzle blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   130,
+   280
+  ],
+  "bright_hz": 850,
+  "seed": 100
+ },
+ {
+  "key": "mosin_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   140,
+   460
+  ],
+  "bright_hz": 800,
+  "seed": 100
+ },
+ {
+  "key": "mosin_far",
+  "text": "Very distant single gunshot, far away, low thump with rolling echo, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   40,
+   600
+  ],
+  "bright_hz": 310,
+  "seed": 100
+ },
+ {
+  "key": "semi_near",
+  "text": "Semi automatic battle rifle gunshot, one shot, close perspective, loud sharp muzzle blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   240
+  ],
+  "bright_hz": 1050,
+  "seed": 120
+ },
+ {
+  "key": "semi_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   140,
+   460
+  ],
+  "bright_hz": 900,
+  "seed": 120
+ },
+ {
+  "key": "semi_far",
+  "text": "Very distant single gunshot, far away, low thump with rolling echo, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   40,
+   600
+  ],
+  "bright_hz": 310,
+  "seed": 120
+ },
+ {
+  "key": "mp40_near",
+  "text": "9mm submachine gun gunshot, one shot, close perspective, short, dry, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   50,
+   160
+  ],
+  "bright_hz": 950,
+  "seed": 140,
+  "max_s": 0.35
+ },
+ {
+  "key": "mp40_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 800,
+  "seed": 140,
+  "max_s": 0.4
+ },
+ {
+  "key": "mp40_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 140,
+  "max_s": 0.35
+ },
+ {
+  "key": "ppsh_near",
+  "text": "Submachine gun single shot, close, sharp snappy crack, dry, very short",
+  "duration_seconds": 2,
+  "decay_ms": [
+   40,
+   150
+  ],
+  "bright_hz": 1500,
+  "seed": 160,
+  "max_s": 0.3
+ },
+ {
+  "key": "ppsh_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 1000,
+  "seed": 160,
+  "max_s": 0.4
+ },
+ {
+  "key": "ppsh_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 160,
+  "max_s": 0.35
+ },
+ {
+  "key": "stg_near",
+  "text": "Assault rifle single shot, close, loud, short, punchy crack, dry",
+  "duration_seconds": 2,
+  "decay_ms": [
+   70,
+   200
+  ],
+  "bright_hz": 1150,
+  "seed": 180,
+  "max_s": 0.4
+ },
+ {
+  "key": "stg_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 900,
+  "seed": 180,
+  "max_s": 0.45
+ },
+ {
+  "key": "stg_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 180,
+  "max_s": 0.4
+ },
+ {
+  "key": "mg34_near",
+  "text": "Machine gun single shot, close perspective, loud muzzle blast, dry, short decay",
+  "duration_seconds": 2,
+  "decay_ms": [
+   80,
+   210
+  ],
+  "bright_hz": 1050,
+  "seed": 200,
+  "max_s": 0.4
+ },
+ {
+  "key": "mg34_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 900,
+  "seed": 200,
+  "max_s": 0.45
+ },
+ {
+  "key": "mg34_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 200,
+  "max_s": 0.4
+ },
+ {
+  "key": "dp28_near",
+  "text": "Light machine gun gunshot, one shot, close perspective, loud, short, dry, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   90,
+   220
+  ],
+  "bright_hz": 850,
+  "seed": 220,
+  "max_s": 0.45
+ },
+ {
+  "key": "dp28_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 800,
+  "seed": 220,
+  "max_s": 0.45
+ },
+ {
+  "key": "dp28_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 220,
+  "max_s": 0.4
+ },
+ {
+  "key": "maxim_near",
+  "text": "Belt fed machine gun single gunshot, close perspective, loud muzzle blast, short, dry, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   80,
+   220
+  ],
+  "bright_hz": 900,
+  "seed": 240,
+  "max_s": 0.45
+ },
+ {
+  "key": "maxim_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 800,
+  "seed": 240,
+  "max_s": 0.45
+ },
+ {
+  "key": "maxim_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 240,
+  "max_s": 0.4
+ },
+ {
+  "key": "pistol_near",
+  "text": "9mm pistol gunshot, one shot, close perspective, loud pop, open field, dry",
+  "duration_seconds": 2,
+  "decay_ms": [
+   50,
+   180
+  ],
+  "bright_hz": 1200,
+  "seed": 260,
+  "max_s": 0.5
+ },
+ {
+  "key": "pistol_mid",
+  "text": "Distant rifle shot across a field, single crack with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   100,
+   300
+  ],
+  "bright_hz": 900,
+  "seed": 260,
+  "max_s": 0.5
+ },
+ {
+  "key": "pistol_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 2,
+  "decay_ms": [
+   20,
+   250
+  ],
+  "bright_hz": 310,
+  "seed": 260,
+  "max_s": 0.4
+ },
+ {
+  "key": "g0_near",
+  "text": ".50 caliber rifle gunshot, one shot, close perspective, powerful loud muzzle blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   120,
+   350
+  ],
+  "bright_hz": 750,
+  "seed": 310,
+  "max_s": 0.6
+ },
+ {
+  "key": "g0_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 300,
+  "max_s": 0.7
+ },
+ {
+  "key": "g0_far",
+  "text": "Very distant single gunshot, far away, low dull thump, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   20,
+   300
+  ],
+  "bright_hz": 260,
+  "seed": 310,
+  "max_s": 0.6
+ },
+ {
+  "key": "g2_near",
+  "text": "Anti-tank gun firing, one shot, close perspective, sharp loud cannon blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   150,
+   500
+  ],
+  "bright_hz": 750,
+  "seed": 320,
+  "max_s": 1.3
+ },
+ {
+  "key": "g2_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 320,
+  "max_s": 1.3
+ },
+ {
+  "key": "g2_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 320,
+  "max_s": 1.7
+ },
+ {
+  "key": "g3_near",
+  "text": "50mm anti-tank cannon firing, one shot, close perspective, powerful loud blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   180,
+   600
+  ],
+  "bright_hz": 650,
+  "seed": 340,
+  "max_s": 1.3
+ },
+ {
+  "key": "g3_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 340,
+  "max_s": 1.3
+ },
+ {
+  "key": "g3_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 340,
+  "max_s": 1.7
+ },
+ {
+  "key": "g4_near",
+  "text": "Tank cannon firing, one shot, close perspective, massive loud blast with deep low end punch, open field",
+  "duration_seconds": 3,
+  "decay_ms": [
+   220,
+   800
+  ],
+  "bright_hz": 520,
+  "seed": 360,
+  "max_s": 1.3
+ },
+ {
+  "key": "g4_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 3,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 360,
+  "max_s": 1.3
+ },
+ {
+  "key": "g4_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 360,
+  "max_s": 1.7
+ },
+ {
+  "key": "g5_near",
+  "text": "Howitzer firing, one shot, close perspective, very loud powerful blast, open field",
+  "duration_seconds": 3,
+  "decay_ms": [
+   260,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 385,
+  "max_s": 1.3
+ },
+ {
+  "key": "g5_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 3,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 380,
+  "max_s": 1.3
+ },
+ {
+  "key": "g5_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 380,
+  "max_s": 1.7
+ },
+ {
+  "key": "g6_near",
+  "text": "Large artillery gun firing, one shot, close perspective, very loud powerful blast, open field",
+  "duration_seconds": 3,
+  "decay_ms": [
+   300,
+   1000
+  ],
+  "bright_hz": 330,
+  "seed": 405,
+  "max_s": 1.3
+ },
+ {
+  "key": "g6_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 3,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 400,
+  "max_s": 1.3
+ },
+ {
+  "key": "g6_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 400,
+  "max_s": 1.7
+ },
+ {
+  "key": "rk_near",
+  "text": "Rocket launcher firing, single launch, close, whoosh blast, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   200,
+   900
+  ],
+  "bright_hz": 900,
+  "seed": 420,
+  "max_s": 1.3
+ },
+ {
+  "key": "rk_mid",
+  "text": "Distant cannon shot across a field, single boom with short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   180,
+   900
+  ],
+  "bright_hz": 420,
+  "seed": 420,
+  "max_s": 1.3
+ },
+ {
+  "key": "rk_far",
+  "text": "Very distant artillery cannon shot, far away, low dull boom with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1200
+  ],
+  "bright_hz": 170,
+  "seed": 420,
+  "max_s": 1.7
+ },
+ {
+  "key": "boom0",
+  "text": "Hand grenade explosion, close, heavy dull thud with deep bass punch, dirt falling",
+  "duration_seconds": 4,
+  "decay_ms": [
+   250,
+   1000
+  ],
+  "bright_hz": 330,
+  "seed": 900,
+  "max_s": 4.4
+ },
+ {
+  "key": "bf0_far",
+  "text": "Very distant explosion, far away, low dull thud with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1300
+  ],
+  "bright_hz": 150,
+  "seed": 500,
+  "max_s": 4.4
+ },
+ {
+  "key": "boom1",
+  "text": "Mortar shell explosion, close, deep heavy bass boom, earth thrown up, long low rumble",
+  "duration_seconds": 4,
+  "decay_ms": [
+   350,
+   1500
+  ],
+  "bright_hz": 240,
+  "seed": 920,
+  "max_s": 4.4
+ },
+ {
+  "key": "bf1_far",
+  "text": "Very distant explosion, far away, low dull thud with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1300
+  ],
+  "bright_hz": 150,
+  "seed": 520,
+  "max_s": 4.4
+ },
+ {
+  "key": "boom2",
+  "text": "Artillery shell explosion, close, huge deep bass boom, ground shaking low end, long rumbling tail, earth falling",
+  "duration_seconds": 4,
+  "decay_ms": [
+   450,
+   2000
+  ],
+  "bright_hz": 180,
+  "seed": 940,
+  "max_s": 4.4
+ },
+ {
+  "key": "bf2_far",
+  "text": "Very distant explosion, far away, low dull thud with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1300
+  ],
+  "bright_hz": 150,
+  "seed": 540,
+  "max_s": 4.4
+ },
+ {
+  "key": "boom3",
+  "text": "Massive bomb explosion, close, enormous deep sub bass boom, ground shaking, very long rumbling tail, debris falling",
+  "duration_seconds": 4,
+  "decay_ms": [
+   600,
+   2400
+  ],
+  "bright_hz": 140,
+  "seed": 960,
+  "max_s": 4.4
+ },
+ {
+  "key": "bf3_far",
+  "text": "Very distant explosion, far away, low dull thud with rolling rumble, open countryside",
+  "duration_seconds": 3,
+  "decay_ms": [
+   80,
+   1300
+  ],
+  "bright_hz": 150,
+  "seed": 560,
+  "max_s": 4.4
+ },
+ {
+  "key": "mor",
+  "text": "Mortar launch, single hollow thump from metal tube, close, outdoor",
+  "duration_seconds": 2,
+  "decay_ms": [
+   80,
+   400
+  ],
+  "bright_hz": 400,
+  "seed": 600,
+  "max_s": 0.45
+ },
+ {
+  "key": "click",
+  "text": "Rifle bolt action metal click, single short mechanical click, close, dry",
+  "duration_seconds": 2,
+  "decay_ms": [
+   5,
+   60
+  ],
+  "bright_hz": 3500,
+  "seed": 620,
+  "max_s": 0.12
+ },
+ {
+  "key": "hitpen0_near",
+  "text": "Armor piercing shell punching through a steel plate, one shot, close perspective, loud sharp metal crack, dry",
+  "duration_seconds": 2,
+  "decay_ms": [
+   120,
+   450
+  ],
+  "bright_hz": 2400,
+  "max_s": 0.6
+ },
+ {
+  "key": "hitpen1_near",
+  "text": "Tank hit by an armor piercing shell, one shot, close perspective, loud violent metal impact with crunch, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   250,
+   900
+  ],
+  "bright_hz": 1500,
+  "max_s": 0.9
+ },
+ {
+  "key": "hitric0_near",
+  "text": "Bullet ricochet off thick steel plate, one shot, close perspective, loud metal ping and whine, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   250,
+   1000
+  ],
+  "bright_hz": 3000,
+  "max_s": 0.7
+ },
+ {
+  "key": "hitric1_near",
+  "text": "Heavy cannon shell ricochet off tank armor, one shot, close perspective, loud metallic clang and whizzing whine, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   400,
+   1400
+  ],
+  "bright_hz": 2000,
+  "max_s": 1
+ },
+ {
+  "key": "hitstp0_near",
+  "text": "Hammer strike on thick steel armor plate, one hit, close perspective, loud hard metal clank, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   150,
+   700
+  ],
+  "bright_hz": 2600,
+  "max_s": 0.7
+ },
+ {
+  "key": "hitstp1_near",
+  "text": "Huge sledgehammer strike on a thick steel tank hull, one hit, close perspective, loud resonant metal clang, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   350,
+   1300
+  ],
+  "bright_hz": 1300,
+  "max_s": 1.2
+ },
+ {
+  "key": "hitrtl_near",
+  "text": "Heavy steel chain and track links smashed, one hit, close perspective, loud metal crash with rattling pieces, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   300,
+   1100
+  ],
+  "bright_hz": 2200,
+  "max_s": 1.2
+ },
+ {
+  "key": "hitsa_near",
+  "text": "Rifle bullet hitting steel plate, one shot, close perspective, loud short metal ping, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   60,
+   400
+  ],
+  "bright_hz": 3600,
+  "max_s": 0.45
+ },
+ {
+  "key": "hit0_far",
+  "text": "Distant metal clang across a field, single hammer strike on steel far away, short echo",
+  "duration_seconds": 2,
+  "decay_ms": [
+   150,
+   900
+  ],
+  "bright_hz": 1000,
+  "max_s": 0.8
+ },
+ {
+  "key": "hitwhn_near",
+  "text": "Bullet ricochet whine, one shot, high pitched whizzing tone falling in pitch, close perspective, loud, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   300,
+   1100
+  ],
+  "bright_hz": 2500,
+  "max_s": 1.4
+ },
+ {
+  "key": "hitrng_near",
+  "text": "Church bell size steel plate struck by a cannonball, one hit, close perspective, very loud metal clang with ringing, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   400,
+   1500
+  ],
+  "bright_hz": 1400,
+  "max_s": 1.4
+ },
+ {
+  "key": "hitcrs_near",
+  "text": "Car crash metal impact, one hit, close perspective, loud crunching steel, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   250,
+   900
+  ],
+  "bright_hz": 1700,
+  "max_s": 1
+ },
+ {
+  "key": "hittrk_near",
+  "text": "Tank track breaking, heavy iron chain snapping, one hit, close perspective, loud metal crash, open field",
+  "duration_seconds": 2,
+  "decay_ms": [
+   250,
+   1000
+  ],
+  "bright_hz": 1800,
+  "max_s": 0.9
+ }
+]
