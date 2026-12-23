@@ -2,7 +2,7 @@
 // 외부에서 만든 고해상도 차량 모델. tools/mesh 로 줄이고 구운 것을 차종별 js/m_<차종>.js 에 담아 두고, 화면에 필요할 때만 불러온다.
 // 판정은 모든 차량이 js/armor.js 의 장갑 모델로 하고, 여기서는 보이는 모습과 탄흔이 붙는 표면만 맡는다.
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
   has(k) { return EXT_LIST.includes(k); },
