@@ -1,7 +1,7 @@
 // AI 대 AI 자동 전투로 시뮬레이션을 검증한다:  node tests/battle.js [시나리오id] [반복]
 const fs = require('fs'), path = require('path');
-const src = ['util', 'data', 'gl', 'map', 'models', 'infantry', 'vehicles', 'armor', 'sim', 'cqb', 'push', 'ai'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
-const G = new Function(src + '\nreturn {SA,Sim,Commander,SCENARIOS,UNITS,ST_N,ST,SIDE,GE,SU,GUN,TURN,vehGeo,vehModel,vehRay,zoneOf,plateAt,shellHit,zoneName,ZN,ARM,effArmor,penAt,balY,RNG,TT,T};')();
+const src = ['util', 'data', 'gl', 'map', 'models', 'infantry', 'vehicles', 'armor', 'sim', 'cqb', 'push', 'ride', 'ai'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+const G = new Function(src + '\nreturn {seats,SA,Sim,Commander,SCENARIOS,UNITS,ST_N,ST,SIDE,GE,SU,GUN,TURN,vehGeo,vehModel,vehRay,zoneOf,plateAt,shellHit,zoneName,ZN,ARM,effArmor,penAt,balY,RNG,TT,T};')();
 module.exports = G;
 if (require.main === module) {
   const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : null, N = +process.argv[3] || 3, S0 = +process.argv[4] || 1; // 세 번째 인자: 시작 시드

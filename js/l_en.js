@@ -740,5 +740,9 @@ LANGS.en = {
  "포를 미는 중": "Pushing gun",
  "포를 펴는 중 {0}%": "Deploying gun {0}%",
  "접고 밀고 펴는 데 약 {0}분": "about {0} min to fold, push and deploy",
- "대전차포는 다리를 접고 조원이 밀어서 옮깁니다. 접고 펴는 동안에는 쏠 수 없고, 무거운 포일수록 오래 걸립니다. 조원이 줄거나 진흙, 눈, 오르막이면 느려지고, 너무 적으면 옮기지 못합니다. 가까운 뒤쪽으로는 포구를 앞에 둔 채 끌고 물러납니다. 방향(V)만 바꿀 때는 접지 않습니다.": "Anti-tank guns are moved by folding the trails and pushing by hand. A gun cannot fire while it is being folded or deployed, and heavier guns take longer. Lost crew, mud, snow and uphill slopes slow it down, and with too few men it will not move at all. For short moves to the rear the crew drags it back with the muzzle still facing forward. Just changing facing (V) does not require folding."
+ "대전차포는 다리를 접고 조원이 밀어서 옮깁니다. 접고 펴는 동안에는 쏠 수 없고, 무거운 포일수록 오래 걸립니다. 조원이 줄거나 진흙, 눈, 오르막이면 느려지고, 너무 적으면 옮기지 못합니다. 가까운 뒤쪽으로는 포구를 앞에 둔 채 끌고 물러납니다. 방향(V)만 바꿀 때는 접지 않습니다.": "Anti-tank guns are moved by folding the trails and pushing by hand. A gun cannot fire while it is being folded or deployed, and heavier guns take longer. Lost crew, mud, snow and uphill slopes slow it down, and with too few men it will not move at all. For short moves to the rear the crew drags it back with the muzzle still facing forward. Just changing facing (V) does not require folding.",
+ "차에 오르지 못했다": "Could not climb aboard",
+ "차에 오르는 중": "Climbing aboard",
+ "차에서 내리는 중": "Getting off",
+ "보병을 고르고 탑승(M)을 누른 뒤 차량을 클릭하면 걸어가서 올라탑니다. 전차와 돌격포에도 탈 수 있고, 작은 전차일수록 정원이 적습니다. 전차 위의 보병은 몸을 가릴 곳이 없어 총격을 받으면 스스로 뛰어내립니다. 보병이 탄 전차는 포탑을 돌리거나 쏘지 않으며, 싸워야 하면 먼저 내리게 합니다.": "Select infantry, press Mount (M) and click a vehicle: the men walk over and climb on. They can also ride on tanks and assault guns; smaller tanks carry fewer men. Men on a tank have no cover and jump off by themselves when shot at. A tank with riders does not turn its turret or fire; if it has to fight, it lets them off first."
 };

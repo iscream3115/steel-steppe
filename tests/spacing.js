@@ -15,7 +15,7 @@ for (let q = s0; q < s0 + n; q++) {
       for (const u of m.units) {
         if (u.st === G.ST.OFF || u.st === G.ST.RIDE || u.st === G.ST.GONE) continue;
         const d = G.UNITS[u.k]; if (u.cls !== 'inf' && d.dim) B.push({ u, c: Math.cos(u.h), s: Math.sin(u.h), l: d.dim[0] / 2, w: d.dim[1] / 2 });
-        if (m.alive(u)) for (const o of u.men) if (o.ok) L.push([o, u]);
+        if (m.alive(u)) for (const o of u.men) if (o.ok && !o.sg) L.push([o, u]); // 차에 오르내리는 병사는 뺀다
       }
       L.sort((p, r) => p[0].x - r[0].x);
       for (let p = 0; p < L.length; p++) {
