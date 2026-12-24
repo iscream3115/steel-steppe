@@ -716,5 +716,21 @@ LANGS.en = {
  "도움말": "Help",
  "도움말 (F1)": "Help (F1)",
  "저장": "Save",
- "전투 종료": "End battle"
+ "전투 종료": "End battle",
+ "돌입 준비": "Stacking up",
+ "폭약 설치": "Setting charge",
+ "벽 폭파!": "Breaching the wall!",
+ "돌입!": "Going in!",
+ "소탕 중단": "Clearing halted",
+ "건물 확보": "Building secured",
+ "건물에서 물러난다": "Pulling out of the building",
+ "{0}층 확보": "Floor {0} secured",
+ "돌입": "Storm",
+ "쳐들어갈 건물을 클릭. 문 옆에 붙어 수류탄을 던진 뒤 조별로 들어간다": "Click the building to storm. The squad stacks up beside the door, throws grenades, then enters team by team",
+ "돌입할 건물을 클릭하세요": "Click a building to storm",
+ "수류탄 투척": "Throwing grenades",
+ "진입 중": "Entering",
+ "{0}층 소탕 중": "Clearing floor {0}",
+ "폭약 {0}": "Charges {0}",
+ "적이 든 건물은 돌입(7)으로 빼앗습니다. 분대가 문 옆 벽에 붙어 수류탄을 던지고, 한 조씩 들어가 층마다 소탕합니다. 먼저 기관총이나 전차로 창을 누르지 않으면 문 앞에도 닿기 어렵습니다. 기관단총이 많은 분대가 유리하고, 공병은 폭약으로 벽돌벽을 뚫고 들어갑니다.": "Take enemy-held buildings with Storm (7). The squad presses against the wall beside the door, throws grenades, then enters team by team and clears each floor. Unless machine guns or tanks suppress the windows first, it will hardly reach the door. Squads with many submachine guns do best, and engineers use charges to break in through brick walls."
 };
