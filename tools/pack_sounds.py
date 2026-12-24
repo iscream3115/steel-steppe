@@ -10,10 +10,12 @@ root = pathlib.Path(__file__).resolve().parent.parent
 src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'sounds'
 
 
-LIM = {d['key']: d.get('max_s') for d in json.loads((root / 'tools' / 'sound_prompts.json').read_text(encoding='utf-8'))}
+INFO = {d['key']: d for d in json.loads((root / 'tools' / 'sound_prompts.json').read_text(encoding='utf-8'))}
+# small_sounds.py 가 만드는 소리. 이미 다듬은 소리라 포화를 약하게 걸어 첫 충격을 살린다. 손동작과 맞춘 소리(sync)는 앞을 자르지 않는다
+MADE = {**{k: dict(drive=.7, sync=1) for k in ('boltop', 'boltcl', 'cock', 'clip', 'drop')}, **{k: dict(drive=.6) for k in ('mor0', 'mor1', 'mor_far', 'boom0', 'bf0_far', 'pop')}}
 
 
-def trim(p, lim=None, half=False):
+def trim(p, lim=None, half=False, drive=2.2, sync=0):
     with wave.open(str(p), 'rb') as w:
         ch, sw, sr, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(n)
@@ -26,7 +28,7 @@ def trim(p, lim=None, half=False):
         raise ValueError('소리가 거의 없다')
     i0 = next(i for i, v in enumerate(m) if abs(v) > pk * .06)
     i1 = len(m) - next(i for i, v in enumerate(reversed(m)) if abs(v) > pk * .004)
-    m = m[max(0, i0 - sr // 1000):i1]
+    m = m[0 if sync else max(0, i0 - sr // 1000):i1]
     if half:                                 # 먼 소리는 고음이 없으니 22kHz면 충분하다
         m = [(a + b) // 2 for a, b in zip(m[::2], m[1::2])]; sr //= 2
     f = min(len(m), sr // 25)
@@ -35,7 +37,7 @@ def trim(p, lim=None, half=False):
     for i in range(f):                       # 끝을 부드럽게
         m[-1 - i] = m[-1 - i] * i // f
     # 부드러운 포화: 꼭대기는 그대로 두고 몸통을 키워 합성음과 크기를 맞춘다
-    out = array.array('h', [int(30000 * math.tanh(2.2 * v / pk) / math.tanh(2.2)) for v in m])
+    out = array.array('h', [int(30000 * math.tanh(drive * v / pk) / math.tanh(drive)) for v in m])
     import io
     b = io.BytesIO()
     with wave.open(b, 'wb') as w:
@@ -51,13 +53,13 @@ def main():
         if p.suffix.lower() not in ('.wav', '.mp3', '.ogg'):
             continue
         s = p.stem.lower()
-        m = re.fullmatch(r'(.+_(?:near|mid|far))\d*', s) or re.fullmatch(r'(boom\d|mor|click)(?:_\d+)?', s)
+        m = re.fullmatch(r'(.+_(?:near|mid|far))\d*', s) or re.fullmatch(r'(boom\d|mor\d|pop|boltop|boltcl|cock|clip|drop|click)(?:_\d+)?', s)
         if not m:
             print('이름을 알 수 없어 건너뜀:', p.name); continue
-        if len(out.get(m[1], [])) >= (3 if m[1].endswith('_near') and not re.match(r'g\d|rk', m[1]) else 2):
+        if len(out.get(m[1], [])) >= (3 if m[1].endswith('_near') and not re.match(r'g\d|rk', m[1]) or m[1] in ('boom0', 'pop', 'boltop', 'boltcl', 'cock') else 2):
             continue                             # 게임이 쓰는 개수까지만
         try:
-            data = trim(p, LIM.get(m[1]), m[1].endswith(('_far', '_mid'))) if p.suffix.lower() == '.wav' else p.read_bytes()
+            data = trim(p, None if m[1] in MADE else INFO.get(m[1], {}).get('max_s'), m[1].endswith(('_far', '_mid')), **MADE.get(m[1], {})) if p.suffix.lower() == '.wav' else p.read_bytes()
         except Exception as e:
             print('건너뜀:', p.name, e); continue
         out.setdefault(m[1], []).append(base64.b64encode(data).decode())

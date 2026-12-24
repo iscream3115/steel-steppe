@@ -44,7 +44,7 @@ def save(p, a, sr):
     with wave.open(str(p), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((a * 32767).astype('<i2').tobytes())
 
 
-for k in range(4):
+for k in range(1, 4):  # 가장 작은 폭발(boom0, bf0)은 small_sounds.py 가 만든다
     for v in (1, 2):
         deep = load(RAW / f'deep_boom{k}_{v}.wav')
         save(OUT / f'boom{k}_{v}.wav', make(load(RAW / f'crack_boom{k}_{v}.wav'), deep, k, 0, k * 10 + v), SR if k < 2 else SR // 2)
