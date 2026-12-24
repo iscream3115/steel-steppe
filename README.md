@@ -95,6 +95,7 @@
     node tests/morale.js           # 집중사격을 버티는 시간, 전차 기관총 사격각
     node tests/walls.js s42s 2     # 건물을 뚫고 지나간 탄의 수 (0이어야 한다)
     node tests/saveload.js         # 저장 후 동일하게 진행되는지
+    node tests/spacing.js s41b 2   # 병사 간격, 겹침, 차량을 뚫고 지나간 시간, 선회 속도
 
 병기 수치는 역사 제원을 게임용으로 근사한 값이고, 시나리오는 실제 상황에서 착상한 가상의 교전이다.
 
