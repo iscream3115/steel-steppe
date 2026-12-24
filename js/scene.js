@@ -59,7 +59,7 @@ void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=t
  vec3 c=t.rgb*t.rgb*vT*vT;if(uSnow>.5)c=mix(c,vec3(.72,.76,.82),smoothstep(.5,.95,n.y)*.45*k.a);o=vec4(fog(lit(c,n,vW+n*uIr+uSun*.5,.85,0.,.75+.25*n.y,k.a*.55),vW),1.);}`);
     R.pImpS = R.prog(V + IMP_V, V + IMP_T + iv + `void main(){if(texture(uIc,iuv(vQ,vF,vec2(.5))).a<.4)discard;o=vec4(1.);}`);
     const FV = `layout(location=0)in vec3 p;layout(location=1)in vec3 n0;layout(location=2)in vec4 c;uniform mat4 uVP;out vec3 vN;out vec4 vC;flat out int vM;void main(){vN=n0;vC=c;vM=int(c.a+.5);gl_Position=uVP*vec4(p,1.);}`;
-    this.pB = R.prog(V + FV, V + `uniform sampler2D uLeaf;in vec3 vN;in vec4 vC;flat in int vM;layout(location=0)out vec4 o;layout(location=1)out vec4 q;void main(){vec3 n=normalize(vN),c;float lf=0.;if(vM>=20){int i=vM-20;vec2 z=clamp(vC.rg,.012,.988);z.y=1.-z.y;vec4 t=texture(uLeaf,(vec2(float(i%4),float(i/4))+z)/vec2(4.,2.));if(t.a<.45)discard;c=pow(t.rgb,vec3(2.2))*vC.b*vC.b*1.25;lf=1.;}else c=pow(vC.rgb*.97,vec3(2.2));o=vec4(sqrt(c),1.);q=vec4(n*.5+.5,lf);}`);
+    this.pB = R.prog(V + FV, V + `uniform sampler2D uLeaf;in vec3 vN;in vec4 vC;flat in int vM;layout(location=0)out vec4 o;layout(location=1)out vec4 q;void main(){vec3 n=normalize(vN),c;float lf=0.;if(vM>=20&&vM<28){int i=vM-20;vec2 z=clamp(vC.rg,.012,.988);z.y=1.-z.y;vec4 t=texture(uLeaf,(vec2(float(i%4),float(i/4))+z)/vec2(4.,2.));if(t.a<.45)discard;c=pow(t.rgb,vec3(2.2))*vC.b*vC.b*1.25;lf=1.;}else c=pow(vC.rgb*.97,vec3(2.2));o=vec4(sqrt(c),1.);q=vec4(n*.5+.5,lf);}`);
     this.pD = R.prog(V + 'out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p*.5+.5;gl_Position=vec4(p,0.,1.);}', V + `in vec2 u;uniform sampler2D uA,uB;layout(location=0)out vec4 o;layout(location=1)out vec4 q;void main(){vec4 c=textureLod(uA,u,2.),n=textureLod(uB,u,2.);float a=c.a;for(int l=3;l<9&&c.a<.02;l++){c=textureLod(uA,u,float(l));n=textureLod(uB,u,float(l));}float k=max(c.a,.004);vec4 m=n/k;o=vec4(c.rgb/k,a);q=vec4(normalize(m.xyz*2.-1.+1e-4)*.5+.5,m.a);}`);
     this.B = {}; this.L = {}; this.S = {}; this.reset();
   }
@@ -90,15 +90,52 @@ void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=t
   }
   // 매 프레임: 모형으로 그릴 나무를 고른다. S 는 가까운 그림자에 쓰는 간단한 모형
   pick(cam, sr) {
-    const R = this.R, e = R.eye, D = this.D = [70, 105, 130][R.q], F = R.planes(R.VP); for (const k of IMP.K) { this.B[k].n = 0; this.S[k].n = 0; } if (!this.far.length || R.noTree) return; const near = [], r = Math.max(D, Math.hypot(cam.x - e[0], cam.y - e[2]) + sr), t = [0, 0, 0, 5];
-    for (let i = Math.floor((e[0] - r) / 32); i <= Math.floor((e[0] + r) / 32); i++) for (let j = Math.floor((e[2] - r) / 32); j <= Math.floor((e[2] + r) / 32); j++) { const L = this.near[i * 4096 + j]; if (L) for (const [k, p] of L) {
-      const d = Math.hypot(p[0] - e[0], p[1] + 5 - e[1], p[2] - e[2]); if (d < D && !F.some(f => f[0] * p[0] + f[1] * (p[1] + 5) + f[2] * p[2] + f[3] < -(R.wat ? 24 : 9))) near.push([d, k, p]);
-      if (Math.hypot(p[0] - cam.x, p[2] - cam.y) < sr) R.putYaw(this.S[k], ...p); } }
+    const R = this.R, e = R.eye, D = this.D = [70, 105, 130][R.q], F = R.planes(R.VP); for (const k of IMP.K) { this.B[k].n = 0; this.S[k].n = 0; } if (!this.far.length || R.noTree) return; const near = [], t = [0, 0, 0, 5], each = (x, z, r, f) => { for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) { const L = this.near[i * 4096 + j]; if (L) for (const q of L) f(q[0], q[1]); } };
+    each(e[0], e[2], D, (k, p) => { const d = Math.hypot(p[0] - e[0], p[1] + 5 - e[1], p[2] - e[2]); if (d < D && !F.some(f => f[0] * p[0] + f[1] * (p[1] + 5) + f[2] * p[2] + f[3] < -(R.wat ? 24 : 9))) near.push([d, k, p]); });
+    each(cam.x, cam.y, sr, (k, p) => { if (Math.hypot(p[0] - cam.x, p[2] - cam.y) < sr) R.putYaw(this.S[k], ...p); });
     near.sort((a, b) => a[0] - b[0]); for (const [d, k, p] of near) { t[0] = p[5][0]; t[1] = p[5][1]; t[2] = p[5][2]; t[3] = 5 + smooth(D - 14, D, d) * .49; R.putYaw(this.B[k], p[0], p[1], p[2], p[3], p[4], t); }
   }
   objs() { return IMP.K.map(k => this.B[k]); }
   draw(tm, sun) {
     const R = this.R, gl = R.gl; if (!this.far.length || R.noTree) return; const P = sun ? R.pImpS : R.pImp, u = P.u; R.setU(P, tm); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.T[0]); gl.uniform1i(u.uIc, 4); if (u.uIn) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.T[1]); gl.uniform1i(u.uIn, 5); gl.uniform1f(u.uIr, 1.7); }
     const e = R.eye0 || R.eye; gl.uniform3fv(u.uFrom, R.eye); gl.uniform3fv(u.uSd, sun || [0, -1, 0]); gl.uniform4f(u.uLod, e[0], e[1], e[2], sun ? 0 : this.D); R.drawB(this.far); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+}
+
+// 건물, 나무껍질, 옷감 재질. 땅 재질과 같은 방법으로 512² 여덟 장을 굽는다
+// 0 벽돌 1 회벽 2 통나무·판자 3 지붕널 4 철판 5 짚 6 나무껍질 7 옷감
+const WALL_BAKE = `void main(){vec3 c=vec3(.5);float h=.5;
+ if(uI==0){vec2 b=u*vec2(8.,24.);b.x+=.5*mod(floor(b.y),2.);ivec2 i=md(ivec2(floor(b)),24);i.x=i.x%8;vec2 f=fract(b)+(vec2(pn(u,60,3),pn(u,60,4))-.5)*vec2(.05,.14);float id=hs(i,1),e=min(smoothstep(0.,.07,f.x)*smoothstep(1.,.93,f.x),smoothstep(0.,.2,f.y)*smoothstep(1.,.8,f.y)),g=pf(u,40,9),ch=smoothstep(.62,.72,pf(u,26,30)+.12*(1.-e));e*=1.-ch*.7;h=.15*g+e*(.6+.16*id+.12*g);c=mix(vec3(.70,.60,.50)*(.8+.3*g),mix(vec3(.74,.44,.33),vec3(.92,.56,.42),id)*(.84+.3*g),smoothstep(.25,.6,e));c=mix(c,c*vec3(.66,.62,.62),step(.93,hs(i,5))*e*.8);}
+ else if(uI==1){float a=pf(u,4,10),b=pf(u,24,12),g=pn(u,200,14);vec2 w=u+(vec2(pn(u,12,1),pn(u,12,2))-.5)*.06;vec3 k=pc(w,5,20,1.);float cr=smoothstep(.022,.0,k.y-k.x)*smoothstep(.5,.62,a);float st=pn(u*vec2(1.,.12)+vec2(0.,pn(u,4,3)*.02),40,40);h=.5+.22*a+.16*b+.05*g-cr*.4;c=vec3(.82)*(.8+.22*a+.12*b)*(1.-cr*.35)*(1.-.09*smoothstep(.55,.9,st));}
+ else if(uI==2){float w=(pn(u,5,7)-.5)*.05;vec2 k=vec2(u.x,u.y+w);vec3 kn=pc(u*vec2(1.,1.),4,60,.8);float kd=smoothstep(.13,.02,kn.x)*step(.55,kn.z);k.y+=smoothstep(.4,.0,kn.x)*.012*sign(fract(u.y*4.)-.5)*step(.55,kn.z);float g1=pn(vec2(k.x*.12,k.y),130,11),g2=pn(vec2(k.x*.25,k.y),260,13),g3=pf(u,6,15),crk=smoothstep(.80,.9,pn(vec2(k.x*.1+.3,k.y),64,17))*smoothstep(.4,.6,pn(u,7,19));h=.35+.3*g1+.18*g2-crk*.4;c=mix(vec3(.56,.52,.48),vec3(1.,.92,.8),g1*.6+g2*.3)*(.72+.45*g3);c*=1.-crk*.65;c=mix(c,vec3(.4,.27,.18),kd*.8);h+=kd*.12;}
+ else if(uI==3){vec2 b=u*vec2(8.,6.);b.x+=.5*mod(floor(b.y),2.);ivec2 i=md(ivec2(floor(b)),24);i.x=i.x%8;i.y=i.y%6;float id=hs(i,2);vec2 f=fract(b);f.y=clamp((f.y-(hs(i,7)-.5)*.1),0.,1.);float g=pn(vec2(u.x,u.y*.12),160,21),m=pf(u,12,25),e=smoothstep(0.,.05,f.x)*smoothstep(1.,.95,f.x);h=((1.-f.y)*.62+.14*id+.1*g)*mix(.25,1.,e)*smoothstep(0.,.05,f.y+.02);c=mix(vec3(.66),vec3(1.),id)*(.74+.34*g)*(.8+.35*m)*mix(.42,1.,e)*mix(.5,1.,smoothstep(.0,.12,1.-f.y));c=mix(c,vec3(.42,.52,.25),smoothstep(.60,.74,m)*.55);}
+ else if(uI==4){float x=u.x*4.,s=abs(fract(x)*2.-1.),se=smoothstep(.90,.97,s),g=pf(u,8,31),dr=pn(vec2(u.x,u.y*.06),70,35);h=.4+se*.5+.05*g;c=vec3(.9)*(.82+.2*g+.1*dr);c*=1.-.3*se*smoothstep(.97,.90,s);}
+ else if(uI==5){vec3 a=vec3(0.);float g=0.;for(int k=0;k<3;k++){float n=float(140+k*90);float z=pn(vec2(u.x+(pn(u,8,50+k)-.5)*.03,u.y*(.05+.03*float(k))),int(n),41+k);g+=z*(.5-.12*float(k));}float ro=fract(u.y*2.+pn(u,20,44)*.35+pn(u,70,45)*.2),d=pf(u,7,46);h=g*.85+.12*(1.-ro)*smoothstep(0.,.3,ro);c=mix(vec3(.42,.38,.30),vec3(1.05,.95,.72),g)*(.76+.32*d)*mix(.86,1.,smoothstep(.0,.3,ro));}
+ else if(uI==6){vec2 w=vec2(u.x+(pn(u,9,61)-.5)*.09+(pn(u,40,63)-.5)*.02,u.y*.2);vec3 k=pc(w+vec2(0.,(pn(u,16,64)-.5)*.04),20,62,.95);vec2 w2=vec2(u.x+(pn(u,18,71)-.5)*.05,u.y);float r=smoothstep(.0,.55,k.y-k.x+.25*(pn(u,60,65)-.5)),g=pf(u,36,66),f=pn(vec2(w2.x,w2.y*.15),90,68);h=r*.7+.16*g+.14*f;c=mix(vec3(.56,.49,.43),vec3(.98,.92,.84),h)*(.75+.4*g);c=mix(c,vec3(.50,.58,.34),smoothstep(.56,.7,pf(u,5,69))*.4*r);}
+ else{vec2 q=u*48.;float x=abs(fract(q.x+q.y)-.5)*2.,y=abs(fract(q.y*2.)-.5)*2.;h=.3+.45*x+.12*y+.12*pn(u,190,81);c=vec3(.74+.34*h)*(.92+.16*pf(u,10,82));}
+ o=vec4(c,clamp(h,0.,1.));}`;
+const WALL_N = 8, WALL_GLSL = `uniform highp sampler2DArray uBm,uBn;
+// 재질 하나를 읽는다. q: 표면 위 자리(m), s: 무늬 한 장의 크기(m). 색은 평균 대비로 곱하고, 기울기는 T 에 쌓는다
+void wl(float l,vec2 q,float s,float kn,float k,inout vec3 c,inout vec2 T,inout float ro,inout float ao){vec3 p=vec3(q/s,l);vec4 a=texture(uBm,p),n=texture(uBn,p);c=mix(c,c*a.rgb/textureLod(uBm,vec3(.5,.5,l),12.).rgb,k);T=mix(T,(n.xy*2.-1.)*kn,k);ro=mix(ro,n.b,k);ao*=mix(1.,n.a,k*.5);}
+`;
+// 비침 그림: 카메라가 보는 곳에서 둘러본 하늘, 땅, 숲, 건물을 작은 큐브에 담는다. 한 프레임에 한 면씩만 다시 그린다
+class Mirror {
+  constructor(R) {
+    this.R = R; const gl = R.gl, n = this.n = 128, mk = n => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(n) + 1, R.hdr ? gl.RGBA16F : gl.RGBA8, n, n); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t; };
+    gl.activeTexture(gl.TEXTURE14); this.t = mk(n); this.no = mk(1); this.f = gl.createFramebuffer(); this.rd = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rd); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rd); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.at = null; this.left = 0; this.ok = 0;
+  }
+  reset() { this.at = null; this.ok = 0; this.left = 0; }
+  bind(u) { const gl = this.R.gl, on = this.ok && !this.cap; gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_CUBE_MAP, on ? this.t : this.no); gl.uniform1i(u.uEnv, 14); gl.uniform1f(u.uEk, on ? 1 : 0); }
+  update(tm) {
+    const R = this.R, c = R.cam; if (!this.left && (!this.at || Math.hypot(this.at[0] - c.x, this.at[2] - c.y) > 24)) { this.at = [c.x, R.hf(c.x, c.y) + 2.6, c.y]; this.left = 6; } if (!this.left) return;
+    const n = this.ok ? 1 : 6; for (let i = 0; i < n && this.left; i++) this.face(--this.left, tm); if (!this.left) { const gl = R.gl; gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.t); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); this.ok = 1; }
+  }
+  face(i, tm) {
+    const R = this.R, gl = R.gl, K = ['VP', 'eye', 'R', 'U', 'F', 'fov', 'cw', 'ch'], sv = K.map(k => R[k]), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][i], up = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]][i], e = this.at, V = M4.look(e, V3.add(e, D), up);
+    R.eye = e; R.VP = M4.mul(M4.persp(Math.PI / 2, 1, .3, 3200), V); R.R = [V[0], V[4], V[8]]; R.U = [V[1], V[5], V[9]]; R.F = D; R.fov = Math.PI / 2; R.cw = R.ch = this.n; this.cap = 1; R.rf = 1;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, this.t, 0); gl.viewport(0, 0, this.n, this.n); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    R.setU(R.pTer, tm); Terra.bind(R, R.pTer, 0); R.drawT(R.ter); R.drawT(R.out); const H = R.stat.filter(B => B.own); if (H.length) { R.setU(R.pObj, tm); Terra.bind(R, R.pObj, 0); R.drawB(H); } if (R.grove.D) { R.eye0 = [1e6, 0, 0]; R.grove.draw(tm); R.eye0 = null; } R.sky(tm, 0);
+    K.forEach((k, j) => { R[k] = sv[j]; }); this.cap = 0; R.rf = 0;
   }
 }

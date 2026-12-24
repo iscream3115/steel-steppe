@@ -11,12 +11,7 @@ vec3 pc(vec2 u,int N,int s,float j){vec2 p=u*float(N);ivec2 i=ivec2(floor(p));fl
 // 겹쳐 누운 풀잎이나 나뭇잎. 높이, 잎 번호, 잎을 따라간 자리
 vec3 blades(vec2 u,int N,int L,float len,float wid,int s,float leaf){vec3 r=vec3(0.);for(int l=0;l<L;l++){vec2 p=u*float(N)+float(l)*vec2(.37,.61);ivec2 i=ivec2(floor(p));for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 c=i+ivec2(x,y),m=md(c,N);int q=s+l*7;float an=hs(m,q)*6.283,id=hs(m,q+3);vec2 d=p-vec2(c)-vec2(hs(m,q+1),hs(m,q+2));d=vec2(d.x*cos(an)+d.y*sin(an),d.y*cos(an)-d.x*sin(an));float t=d.x/(len*(.7+.6*id))+.5;if(t<0.||t>1.)continue;float w=wid*(leaf>.5?2.*sqrt(t*(1.-t)):1.-t*.85),e=abs(d.y+(t-.5)*(t-.5)*(id-.5)*len*.9)/w;if(e>1.)continue;float h=(float(l)+id)/float(L)*.62+.38*(leaf>.5?.5+.5*t:t)*(1.-e*e*.5);if(h>r.x)r=vec3(h,id,t);}}return r;}
 `;
-class Terra {
-  // 색(평균 대비로 쓴다)+높이, 법선+거칠기+틈새 그늘을 배열 텍스처 두 장에 굽는다
-  static bake(R) {
-    const gl = R.gl, V = '#version 300 es\nprecision highp float;precision highp int;\n', vs = V + 'out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p*.5+.5;gl_Position=vec4(p,0.,1.);}', n = MAT_S, lv = Math.log2(n) + 1;
-    const P1 = R.prog(vs, V + BAKE_GLSL + `in vec2 u;out vec4 o;uniform int uI;
-void main(){vec3 c;float h;
+const MAT_BAKE = `void main(){vec3 c;float h;
  if(uI<2){vec3 b=blades(u,uI==0?44:36,6,uI==0?1.5:1.7,uI==0?.05:.045,11+uI*50,0.);float g=pf(u,9,3),m=pn(u,6,40);h=mix(.10+.12*g,.2+.8*b.x,step(.001,b.x));
   if(uI==0){c=mix(vec3(.24,.20,.13)*(.6+.8*g),mix(vec3(.24,.32,.13),vec3(.46,.50,.22),b.y)*(.45+.75*b.x),step(.001,b.x));c=mix(c,c*vec3(1.35,1.12,.8),step(.86,b.y));}
   else{float k=step(.001,b.x)*smoothstep(.2,.5,m+b.y*.6);c=mix(vec3(.42,.34,.23)*(.6+.7*g),mix(vec3(.50,.43,.23),vec3(.78,.68,.42),b.y)*(.5+.7*b.x),k);c=mix(c,vec3(.36,.42,.18)*(.5+.7*b.x),step(.72,b.y)*k);h=mix(.12+.14*g,h,k);}}
@@ -26,20 +21,29 @@ void main(){vec3 c;float h;
  else if(uI==5){float f=pf(u,3,200),r=pf(u*vec2(1.,3.)+vec2(0.,pn(u,3,9)*.12),6,210),g=pn(u,300,220);h=.35+.35*r*f+.2*f+.035*g;c=vec3(.93,.95,.98)*(.94+.06*r+.03*g);}
  else if(uI==6){vec2 q=u+(vec2(pn(u,40,1),pn(u,40,2))-.5)*.006;vec3 a=pc(q,30,240,.42);float e=a.y-a.x,s=smoothstep(.03,.22,e),f=pf(u,50,250);h=.12+s*(.55+.2*(1.-a.x))+.1*f;c=mix(vec3(.25,.215,.17)*(.7+.5*f),mix(vec3(.40,.39,.38),vec3(.60,.57,.53),a.z)*(.8+.3*f),s);}
  else{float f=pf(u,5,300),g=pf(u,22,310);vec3 a=pc(u+(vec2(pn(u,16,4),pn(u,16,5))-.5)*.05,12,320,.9);h=.15+.45*f+.18*g+.22*smoothstep(.6,.1,a.x)*step(.55,a.z);c=mix(vec3(.17,.125,.085),vec3(.36,.275,.195),h)*(.85+.3*g);}
- o=vec4(c,clamp(h,0.,1.));}`);
+ o=vec4(c,clamp(h,0.,1.));}`;
+class Terra {
+  // 색(평균 대비로 쓴다)+높이, 법선+거칠기+틈새 그늘을 배열 텍스처 두 장에 굽는다
+  static bake(R) {
+    [R.matT, R.matN] = Terra.bakeSet(R, MAT_BAKE, MAT_N, MAT_S, [1.1, .9, 1.9, 1.0, 1.0, 1.2, 1.5, 1.8], [.9, .94, .95, .9, .92, .7, .72, .6]);
+    [R.bldT, R.bldN] = Terra.bakeSet(R, WALL_BAKE, WALL_N, 512, [1.5, .55, .7, 1.3, 1.4, 1.0, 1.7, .5], [.84, .92, .78, .82, .46, .95, .92, .93]);
+  }
+  static bakeSet(R, src, cnt, n, K, Ro) {
+    const gl = R.gl, V = '#version 300 es\nprecision highp float;precision highp int;\n', vs = V + 'out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p*.5+.5;gl_Position=vec4(p,0.,1.);}', lv = Math.log2(n) + 1;
+    const P1 = R.prog(vs, V + BAKE_GLSL + 'in vec2 u;out vec4 o;uniform int uI;' + src);
     const P2 = R.prog(vs, V + `in vec2 u;out vec4 o;uniform sampler2D uA;uniform int uI,uM;uniform float uK,uRo;const int N=${n};float f(ivec2 p){return texelFetch(uA,(p+N)%N,0).a;}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(uA,p,0);if(uM==0){o=c;return;}float a=f(p+ivec2(-1,-1)),b=f(p+ivec2(0,-1)),d=f(p+ivec2(1,-1)),e=f(p+ivec2(-1,0)),g=f(p+ivec2(1,0)),h=f(p+ivec2(-1,1)),i=f(p+ivec2(0,1)),j=f(p+ivec2(1,1));
  vec2 s=vec2(a+2.*e+h-d-2.*g-j,a+2.*b+d-h-2.*i-j)*uK;s/=sqrt(1.+dot(s,s));float m=textureLod(uA,u,3.).a*.5+textureLod(uA,u,5.).a*.5;o=vec4(s*.5+.5,clamp(uRo+(.5-c.a)*.12,0.,1.),clamp(.86+(c.a-m)*1.5,.25,1.));}`);
-    const arr = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, n, n, MAT_N); return t; };
-    gl.activeTexture(gl.TEXTURE4); R.matT = arr(); R.matN = arr();
+    const arr = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, n, n, cnt); return t; };
+    gl.activeTexture(gl.TEXTURE4); const A0 = arr(), A1 = arr();
     const tmp = gl.createTexture(), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tmp); gl.texStorage2D(gl.TEXTURE_2D, lv, R.hdr ? gl.RGBA16F : gl.RGBA8, n, n); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, n, n); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(R.sky0); const K = [1.1, .9, 1.9, 1.0, 1.0, 1.2, 1.5, 1.8], Ro = [.9, .94, .95, .9, .92, .7, .72, .6];
-    for (let i = 0; i < MAT_N; i++) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, n, n); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(R.sky0);
+    for (let i = 0; i < cnt; i++) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmp, 0); gl.useProgram(P1.p); gl.uniform1i(P1.u.uI, i); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.useProgram(P2.p); gl.uniform1i(P2.u.uA, 4); gl.uniform1f(P2.u.uK, K[i]); gl.uniform1f(P2.u.uRo, Ro[i]); for (let m = 0; m < 2; m++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m ? R.matN : R.matT, 0, i); gl.uniform1i(P2.u.uM, m); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      gl.useProgram(P2.p); gl.uniform1i(P2.u.uA, 4); gl.uniform1f(P2.u.uK, K[i]); gl.uniform1f(P2.u.uRo, Ro[i]); for (let m = 0; m < 2; m++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, m ? A1 : A0, 0, i); gl.uniform1i(P2.u.uM, m); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); gl.deleteTexture(tmp); gl.deleteFramebuffer(fb); gl.deleteProgram(P1.p); gl.deleteProgram(P2.p);
-    const af = gl.getExtension('EXT_texture_filter_anisotropic'); for (const t of [R.matT, R.matN]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (af) gl.texParameterf(gl.TEXTURE_2D_ARRAY, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
+    const af = gl.getExtension('EXT_texture_filter_anisotropic'); for (const t of [A0, A1]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (af) gl.texParameterf(gl.TEXTURE_2D_ARRAY, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); } return [A0, A1];
   }
 
   // 1m 격자로 땅 종류를 읽는다. 칸 경계를 잡음으로 흔들어 8m 계단이 보이지 않게 한다
@@ -84,7 +88,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(uA,p,0);if(uM==0){o
   // 땅·물·풀 셰이더에 넘길 값. 텍스처 자리: 0 땅 그림, 5 바깥, 6·7 배치도, 10·11 재질, 12 높이
   static bind(R, P, q = R.q) {
     const gl = R.gl, u = P.u, t = (k, i, x, a) => { if (!u[k]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(a ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, x); gl.uniform1i(u[k], i); };
-    t('uTex', 0, R.tex); t('uOut', 5, R.outT); t('uCa', 6, R.ctA); t('uCb', 7, R.ctB); t('uMat', 10, R.matT, 1); t('uMn', 11, R.matN, 1); t('uHg', 12, R.hgT);
+    t('uTex', 0, R.tex); t('uOut', 5, R.outT); t('uCa', 6, R.ctA); t('uCb', 7, R.ctB); t('uMat', 10, R.matT, 1); t('uMn', 11, R.matN, 1); t('uHg', 12, R.hgT); t('uBm', 5, R.bldT, 1); t('uBn', 6, R.bldN, 1);
     if (u.uSize) gl.uniform2f(u.uSize, R.map.W, R.map.H); if (u.uOr) gl.uniform2f(u.uOr, Terra.M, R.outD); if (u.uQ) gl.uniform1i(u.uQ, q); if (u.uRd) { const e = Terra.road(R.map.p.season); gl.uniform3fv(u.uRd, e[0]); gl.uniform3fv(u.uPv, e[1]); } if (u.uWl) gl.uniform1f(u.uWl, R.wat ? -1.25 : -99);
   }
   // 흙길과 포장도로의 색
