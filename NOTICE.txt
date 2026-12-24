@@ -2,6 +2,6 @@
 
 효과음과 배경음: Stability AI의 Stable Audio 3 small-sfx로 만들었다. Powered by Stability AI.
 Stability AI Community License: https://stability.ai/license
-일부 차량 모델: Meshy(https://www.meshy.ai)로 만든 뒤 줄이고 고쳤다.
+일부 차량과 화포 모델: Meshy(https://www.meshy.ai)로 만든 뒤 줄이고 고쳤다.
 
 시나리오는 실제 상황에서 착상한 가상의 교전이다.
