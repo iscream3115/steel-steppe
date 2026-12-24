@@ -60,7 +60,7 @@ const Game = {
   see(id) { return this.shown(this.sim.units[id], this.v[id]); },
   pumpEvents() {
     const E = this.evs, seen = id => this.see(id); while (this.ei < E.length && E[this.ei].t <= this.ft) { const e = E[this.ei++]; if (this.ft - e.t > 1.2) continue; if (e.k === 'msg') { if (this.phase !== 'demo' && (e.s < 0 || e.s === this.side)) this.toast(e.m, 5); continue; } this.fx.handle(e, this.sim, seen, this.side); }
-    for (let i = this.ei; i < E.length && E[i].t < this.ft + 1.6; i++) { const e = E[i]; if (e.k === 'sa' && e.i >= 0 && !e.am && e.t < this.ft + .3) { e.am = 1; this.W.aim[e.u + ',' + e.i] = [e.t, e.tx, e.ty, 2.2]; } if (e.k === 'boom' && e.a && !e.wh) { e.wh = 1; this.A.whistle(e.x, this.R.hf(e.x, e.y) + 8, e.y, Math.max(.3, e.t - this.ft)); } }
+    for (let i = this.ei; i < E.length && E[i].t < this.ft + 1.6; i++) { const e = E[i]; if (e.k === 'sa' && e.i >= 0 && !e.am && e.t < this.ft + .3) { e.am = 1; this.W.aim[e.u + ',' + e.i] = [e.t, e.tx, e.ty, 2.2]; } if (e.k === 'boom' && e.a && !e.wh) { e.wh = 1; this.A.whistle(e.x, this.R.hf(e.x, e.y) + 8, e.y, Math.max(.3, e.t - this.ft)); } if (e.k === 'mortar' && !e.wh && e.t < this.ft + .6) { e.wh = 1; this.A.drop(e.x, this.R.hf(e.x, e.y) + 1, e.y, e.t - this.ft); } }
   },
 
   // ---- 메인 루프

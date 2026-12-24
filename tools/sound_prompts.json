@@ -634,30 +634,6 @@
   "max_s": 1.7
  },
  {
-  "key": "boom0",
-  "text": "Hand grenade explosion, close, heavy dull thud with deep bass punch, dirt falling",
-  "duration_seconds": 4,
-  "decay_ms": [
-   250,
-   1000
-  ],
-  "bright_hz": 330,
-  "seed": 900,
-  "max_s": 4.4
- },
- {
-  "key": "bf0_far",
-  "text": "Very distant explosion, far away, low dull thud with rolling rumble, open countryside",
-  "duration_seconds": 3,
-  "decay_ms": [
-   80,
-   1300
-  ],
-  "bright_hz": 150,
-  "seed": 500,
-  "max_s": 4.4
- },
- {
   "key": "boom1",
   "text": "Mortar shell explosion, close, deep heavy bass boom, earth thrown up, long low rumble",
   "duration_seconds": 4,
@@ -728,18 +704,6 @@
   "bright_hz": 150,
   "seed": 560,
   "max_s": 4.4
- },
- {
-  "key": "mor",
-  "text": "Mortar launch, single hollow thump from metal tube, close, outdoor",
-  "duration_seconds": 2,
-  "decay_ms": [
-   80,
-   400
-  ],
-  "bright_hz": 400,
-  "seed": 600,
-  "max_s": 0.45
  },
  {
   "key": "click",

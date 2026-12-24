@@ -3,6 +3,7 @@ models/
 tools/ai/model/
 tools/ai/venv/
 tools/ai/boom_raw/
+tools/ai/small_raw/
 dist/
 __pycache__/
 *.exe

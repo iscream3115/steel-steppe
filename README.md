@@ -65,7 +65,9 @@
 
 총기, 화포, 폭발음, 박격포 발사음, 노리쇠, 전차 피탄음은 Stability AI의 Stable Audio 3 small-sfx로 이 PC에서 만든 음원이다 (Stability AI Community License, https://stability.ai/license). 다시 만들려면 `tools/ai/venv/Scripts/python tools/ai/make_sounds.py k98 mg42 (소리 이름들)` 를 실행한 뒤 묶는다. `tools/ai/model`(3GB)과 `tools/ai/venv`는 생성할 때만 필요하며, 지워도 게임은 그대로 돌아간다.
 
-폭발음(`boom*`, `bf*`)은 한 단계를 더 거친다. `tools/ai/boom_raw`의 원음을 `tools/ai/heavy_booms.py`가 낮추고 저음과 겹쳐 `sounds`에 쓰고, `tools/pack_sounds.py`가 묶는다.
+큰 폭발음(`boom1`~`boom3`, `bf1`~`bf3`)은 한 단계를 더 거친다. `tools/ai/boom_raw`의 원음을 `tools/ai/heavy_booms.py`가 낮추고 저음과 겹쳐 `sounds`에 쓰고, `tools/pack_sounds.py`가 묶는다.
+
+박격포(`mor0` 50mm, `mor1` 82mm, `mor_far`, 포탄이 포신을 내려가는 `drop`), 볼트(`boltop`, `boltcl`, `clip`), 장전 손잡이(`cock`), 작은 폭발(`boom0`과 `bf0` 수류탄·50mm, `pop` 20~37mm)은 `tools/ai/small_sounds.py`가 원음 생성부터 합성까지 한 번에 만든다. 볼트 소리는 `js/soldier.js`의 손동작 시간표에 맞춰 잘려 있으므로 동작 시간을 바꾸면 `js/audio.js`의 `shot()`, `reload()`도 맞춘다.
 
 시나리오는 `js/data.js`의 `SCENARIOS`에 있다. `f`는 편제(`[편제, 도착 턴, 도착 위치]`), `a`는 포병, `ditch`는 대전차호, `rail`은 철길, `road`는 길을 막고 서는 편제, `hist`는 실제 전투와 편제 설명이다. 균형은 `node tests/battle.js 시나리오id 8` 로 확인한다.
 
