@@ -198,6 +198,8 @@ class Sim {
     if (b) { this.order(u, 'quick', b[0], b[1]); u.delay = .5; }
   }
   addSupp(u, v) { u.supp += v * (1.35 - u.xp * .15); u.hitT = this.t; }
+  // 맞은 자리를 적어 둔다: [시각, 탄의 방향, 몸에서 벗어난 x, y, 발밑에서 잰 높이, 세기]. 화면에서 쓰러지는 꼴을 정한다
+  hitAt(m, a, x, y, z, p) { m.kh = [+this.t.toFixed(1), +a.toFixed(2), +(x - m.x).toFixed(2), +(y - m.y).toFixed(2), +(z - this.map.hAt(m.x, m.y) - (m.z || 0)).toFixed(2), +p.toFixed(2)]; }
   // 총에 맞은 병사. 열에 셋은 경상(움켜쥐었다가 다시 싸운다), 나머지는 전투불능: 즉사하거나, 눕거나, 앉거나, 기어서 물러난다
   shotAt(u, i, src) {
     const m = u.men[i], r = this.rng, t = this.t; if (!m || !m.ok) return; const from = Math.atan2(this.units[src].y - m.y, this.units[src].x - m.x);
@@ -779,7 +781,7 @@ class Sim {
       }
       this.addSupp(e, nb * w.pow * f * .62 * (1 - M.cover(e.x, e.y) * .45) * (e.men.length < 5 ? 1.15 : 1) * Math.min(1, .35 + pe * 14));
     }
-    for (const h of hits) if (this.active(h.e)) this.shotAt(h.e, h.i, u.id);
+    for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; if (q.ok) this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); this.shotAt(h.e, h.i, u.id); }
   }
   // 탄이 지나갈 길 가까이에 있는 적 병사와 차량
   near(u, x, y, tx, ty, D) {

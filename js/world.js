@@ -125,16 +125,34 @@ class World {
     const o = [mx, h, my]; m.o = o; m.B = B; this.putMan(m.parts, s, o, B, Q, tint, m.crew ? 'crew' : w === 'mp40' || w === 'stg' || w === 'ppsh' || w === 'ppd' ? 1 : 0); return m;
   }
   wp(m, p) { const [f, u, r] = m.B, o = m.o; return [o[0] + f[0] * p[0] + u[0] * p[1] + r[0] * p[2], o[1] + f[1] * p[0] + u[1] * p[1] + r[1] * p[2], o[2] + f[2] * p[0] + u[2] * p[1] + r[2] * p[2]]; }
-  // 전사: 마지막 자세와 속도에서 래그돌로 이어진다
-  fall(m, was, x, y, a, tm, dt, w, s, hat, Q, tint, H, fz, bd) {
-    if (m.rag && m.rz !== fz) { m.rag.wake(H); if (!(tm - bd < 1.5)) while (!m.rag.done) m.rag.sub(); m.rp = null; } m.rz = fz; // 딛고 있던 층이 무너졌다
+  // 전사: 마지막 자세와 속도에서 래그돌로 이어진다. o: { kh 맞은 자리, col() 둘레의 물체 }
+  fall(m, was, x, y, a, tm, dt, w, s, hat, Q, tint, H, fz, bd, o = {}) {
+    if (m.rag && m.rz !== fz) { m.rag.wake(H, null); if (!(tm - bd < 1.5)) while (!m.rag.done) m.rag.sub(); m.rp = null; } m.rz = fz; // 딛고 있던 층이 무너졌다
+    if (m.rag && m.rag.col && m.rag.done) for (const V of m.rag.col.box) if (Math.hypot(V.u.pose.o[0] - V.o[0], V.u.pose.o[2] - V.o[2]) > .3) { m.rag.wake(H, null); m.rp = null; break; } // 기대고 있던 차가 떠났다
     if (!m.rag) {
       const cold = !m.J || !m.o || m.tm < 0 || tm - m.tm > .7 || tm < m.tm || Math.hypot(m.x - x, m.y - y) > 4; if (cold) { if (this.cold-- <= 0) return; m.tm = -1; m.it = m.seed * 40; m.step(m.seed < .6 ? 'stand' : 'prone', x, y, a + m.seed * 3, 0, tm, w); m.J = m.joints(null); m.o = [x, H(x, y), y]; const f = [Math.cos(m.a), 0, Math.sin(m.a)]; m.B = [f, [0, 1, 0], [-f[2], 0, f[0]]]; }
-      const J = m.J, P = {}; for (const n of RN) P[n] = this.wp(m, n === 'hd' ? V3.add(J.nb, V3.mul(J.hF[1], .17)) : J[n]); const len = w && J.hold ? ((SA[w] || XW[w]).len / 1000 - .34) * .8 : 0, F = m.B[0], bl = this.blast.find(b => Math.abs(tm - b.t) < .5 && Math.hypot(b.x - m.x, b.y - m.y) < b.r); let I;
-      if (['wlie', 'wsit', 'wcrawl'].includes(m.kind)) I = [0, 0, 0]; else if (bl) { const dx = m.x - bl.x, dy = m.y - bl.y, l = Math.hypot(dx, dy) + .4, p = clamp(bl.r / l, .6, 3.2) * 1.5; I = [dx / l * p, .8 + p * .75, dy / l * p]; } else { const p = .5 + m.seed * 1.4; I = [-F[0] * p + (hash2(m.id, 4, 4) - .5) * 1.4, .1, -F[2] * p + (hash2(m.id, 5, 4) - .5) * 1.4]; }
-      const y0 = m.o[1], g = hash2(m.id, 6, 4) - .5; m.rag = new Rag(P, (i, p) => { const k = clamp((p[1] - y0) / 1.5, 0, 1); return [m.vx * 1.0 + I[0] * k + g * k * 1.2 * F[2], I[1] * (i === 5 || i === 6 ? 1.6 : 1) - (i === 11 || i === 12 ? .6 : 0), m.vy * 1.0 + I[2] * k - g * k * 1.2 * F[0]]; }, H, len ? [this.wp(m, J.gr), this.wp(m, V3.add(J.gr, V3.mul(J.wF[0], len)))] : null); if (cold) while (!m.rag.done) m.rag.sub(); m.rp = null;
+      const J = m.J, P = {}; for (const n of RN) P[n] = this.wp(m, n === 'hd' ? V3.add(J.nb, V3.mul(J.hF[1], .17)) : J[n]); const len = w && J.hold ? ((SA[w] || XW[w]).len / 1000 - .34) * .8 : 0, F = m.B[0], sd = m.seed, y0 = m.o[1], bl = this.blast.find(b => Math.abs(tm - b.t) < .5 && Math.hypot(b.x - m.x, b.y - m.y) < b.r), kh = o.kh && (cold || Math.abs(tm - o.kh[0]) < .6) ? o.kh : null;
+      let way = 'limp', hit = null, I = [0, 0, 0]; const low = ['prone', 'crawl'].includes(m.kind), hurt = ['wlie', 'wsit', 'wcrawl'].includes(m.kind);
+      if (hurt) way = 'faint';
+      else if (kh && !(bl && !cold && bl.t > kh[0])) { // 맞은 점에서 가장 가까운 부위를 찾는다
+        const h = [m.o[0] + kh[2], y0 + kh[4], m.o[2] + kh[3]], d = [Math.cos(kh[1]), -.04, Math.sin(kh[1])]; let b = 0, bd = 1e9; RN.forEach((n, i) => { const q = Math.hypot(P[n][0] - h[0], (P[n][1] - h[1]) * 1.1, P[n][2] - h[2]) + (i > 4 && i < 9 ? .06 : 0); if (q < bd) { bd = q; b = i; } });
+        const fr = -(d[0] * F[0] + d[2] * F[2]); let p = .55 + kh[5] * .6; if (b === 2 || b === 1 && sd < .5) way = 'head'; else if (low) p *= .35; else if (m.sp > 1.8) way = 'run'; else if (b > 10 && b < 15) way = 'leg'; else if (fr > .5) way = sd < .5 ? 'fold' : 'back'; else way = fr < -.5 && sd < .55 ? 'run' : 'fold'; if (way === 'fold') p *= .45; hit = [b, d, p];
+      } else if (bl) { const dx = m.x - bl.x, dy = m.y - bl.y, l = Math.hypot(dx, dy) + .4, p = clamp(bl.r / l, .6, 3.2) * 1.5; I = [dx / l * p, .8 + p * .75, dy / l * p]; }
+      else if (!low) { way = m.sp > 1.8 ? 'run' : sd < .4 ? 'fold' : sd < .75 ? 'back' : 'head'; const q = hash2(m.id, 4, 4) * TAU; hit = [15, [Math.cos(q), 0, Math.sin(q)], .5]; }
+      const g = hash2(m.id, 6, 4) - .5, bw = m.B, wu = J.wF ? V3.add(V3.add(V3.mul(bw[0], J.wF[1][0]), V3.mul(bw[1], J.wF[1][1])), V3.mul(bw[2], J.wF[1][2])) : null, vx = Math.min(1, 5 / (Math.hypot(m.vx, m.vy) || 1));
+      m.rag = new Rag(P, H, { vel: (i, p) => { const k = clamp((p[1] - y0) / 1.5, 0, 1); return [m.vx * vx + I[0] * k + g * k * .6 * F[2], I[1] * (i === 5 || i === 6 ? 1.6 : 1), m.vy * vx + I[2] * k - g * k * .6 * F[0]]; }, gun: len ? [this.wp(m, J.gr), this.wp(m, V3.add(J.gr, V3.mul(J.wF[0], len)))] : null, wu, hit, way, seed: sd, col: o.col ? o.col() : null }); if (m.hole) m.rag.leg = [0, 0]; if (cold) while (!m.rag.done) m.rag.sub(); m.rp = null;
     } else m.rag.step(dt);
     if (!m.rp || m.rq !== Q || !m.rag.done) { const J = m.rag.joints(); m.rp = this.outfit(J, s, w, hat, Q); m.rq = Q; } m.tm = tm; m.kind = null; m.parts = null; this.putMan(m.rp, s, [0, 0, 0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], Q, tint, 0);
+  }
+  // 쓰러지는 병사 둘레의 벽, 나무, 차체, 참호. 없으면 null
+  around(m, x, y, bh, fz, tm) {
+    const C = new RagCol(), R = this.R; let any = 0;
+    if (fz !== null && bh) { C.b = bh; C.in = fz + .14; C.g = fz; const f = Math.round((fz - bh.z) / 3); C.w = (bh.wn || this.map.wins(bh)).filter(w => w.f === f); C.ground = (q, w) => R.hf(q, w); any = 1; }
+    else { for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const q = this.stands(x + a, y + b, tm); if (q) { C.b = q; any = 1; break; } }
+      this.sim.trunks(x, y, (a, b) => { if (Math.hypot(a - x, b - y) < 2.6) { C.tree.push([a, b, .16]); any = 1; } });
+      for (const u of this.sim.units) { if (u.cls === 'inf' || !u.pose || Math.hypot(u.pose.o[0] - x, u.pose.o[2] - y) > 6.5) continue; const d = UNITS[u.k].dim || [1, 1.3, .8], g = u.cls === 'gun'; C.box.push({ u, B: u.pose.B, o: u.pose.o.slice(), l: g ? .45 : d[0] * .47, w: g ? .6 : d[1] * .47, h: g ? .75 : d[2] * .6 }); any = 1; }
+      if (m.hole) { const [hx, hy] = m.hole; C.ground = (q, w) => { const d = Math.hypot(q - hx, w - hy), b = lerp(-.88, -.06, m.rag ? smooth(0, .7, m.rag.t) : 0); return R.hf(q, w) + (d < .5 ? b : d < .68 ? lerp(b, .2, (d - .5) / .18) : d < .92 ? .22 : Math.max(0, .22 * (1 - (d - .92) / .4))); }; any = 1; } }
+    return any ? C : null;
   }
   shock(t, x, y, he) { const r = 4 + 9 * Math.pow(he, .4); this.blast = this.blast.filter(b => t - b.t < 1 && b.t <= t); this.blast.push({ t, x, y, r }); for (const m of this.men.values()) { if (m.rag || m.tm < 0 || !m.kind) continue; const dx = m.x - x, dy = m.y - y, l = Math.hypot(dx, dy); if (l < r * 1.6) m.hit(dx / (l + .3), dy / (l + .3), clamp(1.3 * (1 - l / (r * 1.6)), 0, 1)); } }
   soldier(id, x, y, a) { let m = this.men.get(id); if (!m) this.men.set(id, m = new Man(id, x, y, a)); return m; }
@@ -173,7 +191,7 @@ class World {
         continue;
       }
       const b = this.stands(s.x, s.y, tm); if (b && !occ.has(b.id)) occ.set(b.id, 0); const st = this.stint(u.s), still = s.spd < .1, gn = u.cls === 'gun' || u.wk && tm < u.wk.t; let emp = null;
-      if (gn) { const rk = tm >= s.recT ? tm - s.recT : 9, rec = rk < .06 ? rk / .06 : clamp(1 - (rk - .06) * 2.5, 0, 1), a = s.tur, [f, n, r] = this.basis(s.x, s.y, a); const t = this.tint(u); const y = R.hf(s.x, s.y); const mp = this.putGun(u, s.x, s.y, a, tm, rec, null, s); s.mz = 2.6; s.my = .9; const L = { pak36: 1.1, pak38: 2.25, pak40: 2.7, g45: 1.35, zis2: 3.15, zis3: 2.4, flak88: 4.0, aa85: 4.75 }[d.look], gy = { flak88: 1.75, aa85: 1.55, zis2: .9, zis3: .9, pak40: .83 }[d.look] || .71; this.muz[u.id] = mp || V3.add([s.x, y, s.y], V3.add(V3.mul(f, L), V3.mul(n, gy))); }
+      if (gn) { const rk = tm >= s.recT ? tm - s.recT : 9, rec = rk < .06 ? rk / .06 : clamp(1 - (rk - .06) * 2.5, 0, 1), a = s.tur, [f, n, r] = this.basis(s.x, s.y, a); const t = this.tint(u); const y = R.hf(s.x, s.y); u.pose = { B: [f, n, r], o: [s.x, y, s.y] }; const mp = this.putGun(u, s.x, s.y, a, tm, rec, null, s); s.mz = 2.6; s.my = .9; const L = { pak36: 1.1, pak38: 2.25, pak40: 2.7, g45: 1.35, zis2: 3.15, zis3: 2.4, flak88: 4.0, aa85: 4.75 }[d.look], gy = { flak88: 1.75, aa85: 1.55, zis2: .9, zis3: .9, pak40: .83 }[d.look] || .71; this.muz[u.id] = mp || V3.add([s.x, y, s.y], V3.add(V3.mul(f, L), V3.mul(n, gy))); }
       else if (d.heavy && s.n > 0 && !(s.car >= 0)) emp = d.mort || d.men[0];
       const cre = gn ? 2 : emp ? (d.mort ? 2 : 1) : 0, tk = gn ? s.recT : 0, hid = !shown(u, { vis: 0 }); let ord = 0; // hid: 적 부대는 실제로 보인 병사만 그린다
       for (let i = 0; i < u.men.length; i++) {
@@ -185,7 +203,7 @@ class World {
         if (emp && od === 0) { const fw = still ? (d.mort ? .75 : emp === 'maxim' ? .62 : .46) : -1.0, tb = on && still && bh && !d.mort, ea = tb ? a : still ? s.tur : a, ex = x + Math.cos(ea) * fw, ey = y + Math.sin(ea) * fw, eh = tb ? h0 + (bh.kind === 'wood' ? .7 : .5) : on ? h0 : R.hf(ex, ey); m.tb = tb ? eh - h0 : 0; if (tb) R.putYaw(this.dynB.table, x, eh, y, a, 1, W1); if (still || emp === 'maxim' || d.mort) { const e = on ? this.basis(0, 0, ea, 1) : this.basis(ex, ey, ea, 0); R.put(this.lazy('E' + emp, () => buildEmplaced(emp)), ex, eh, ey, e[0], e[1], e[2], 1, W1); this.muz[u.id] = V3.add([ex, eh, ey], V3.add(V3.mul(e[0], .95), [0, .52, 0])); } }
         if (hid && !(M[k + 4] > 0) || !vis(x, h0 + .8, y, 3.5)) { if (!dead) { m.tm = -1; m.J = null; } continue; }
         const w = this.held(u, i), hat = this.hat(u, i), key = u.id + ',' + i; if ((dead || hurt) && m.gun && tm >= m.gun[3] && df < 260) { const [gx, gy, ga] = m.gun, e = on ? this.basis(0, 0, ga, 1) : this.basis(gx, gy, ga, 0); R.put(this.lazy('W' + m.gun[4] + 0, () => buildWeapon(m.gun[4], 0)), gx, (on ? h0 : R.hf(gx, gy) + this.pit(gx, gy, tm)) + .035, gy, e[0], e[2], V3.mul(e[1], -1), 1, [1, 1, 1, 7]); } else if (!dead && !hurt) m.gun = null; // 떨어뜨린 총은 옆으로 누워 있다
-        if (dead) { this.fall(m, 0, x, y, a, tm, dt, w, u.s, hat, Q, st, H, bh ? fz ?? -1 : null, (map.bld[this.bc[map.ci(x, y)]] || {}).dead); continue; }
+        if (dead) { this.fall(m, 0, x, y, a, tm, dt, w, u.s, hat, Q, st, H, bh ? fz ?? -1 : null, (map.bld[this.bc[map.ci(x, y)]] || {}).dead, { kh: mm.kh, col: () => this.around(m, x, y, bh, fz, tm) }); continue; } m.hole = hole ? [x, y] : hurt ? m.hole : null;
         let q = p === POSE.RUN ? 'run' : p === POSE.WALK ? 'walk' : p === POSE.CRAWL ? 'crawl' : p === POSE.PRONE ? 'prone' : p === POSE.KNEEL ? 'kneel' : p === POSE.READY && on ? 'duck' : p === POSE.READY || p === POSE.HOLED ? 'ready' : p === POSE.HOLE ? 'hole' : p === POSE.CLIMB ? 'climb' : p === POSE.JUMP ? 'jump' : p === POSE.WIN ? 'window' : p === POSE.AIMST ? 'aimstand' : 'stand', hold = 1, ha = a;
         m.bd = mm.wl && tm >= mm.w0 - .05 || p === POSE.WCL ? mm.wl : 0; if (mm.wl) m.bt = mm.wu - 1.5;
         if (hurt) { q = p === POSE.WLIE ? 'wlie' : p === POSE.WSIT ? 'wsit' : 'wcrawl'; hold = 0; m.wk = clamp((tm - mm.w0) / Math.max(1, mm.wT - mm.w0), 0, 1); if (!m.gun && w) m.gun = [x - Math.sin(a) * .62 + Math.cos(a) * .15, y + Math.cos(a) * .62 + Math.sin(a) * .15, a + (m.seed - .5) * 1.6, tm, w]; }

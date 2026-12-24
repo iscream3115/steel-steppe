@@ -172,22 +172,104 @@ class Man {
     [J.kR, J.aR] = ik2(J.hR, rf, BODY.thigh, BODY.shin, v3(o, 'rp'));[J.kL, J.aL] = ik2(J.hL, lf, BODY.thigh, BODY.shin, v3(o, 'lp')); J.rd = v3(o, 'rd'); J.ld = v3(o, 'ld'); return J;
   }
 }
-// ---- 래그돌: 입자 15개와 거리 구속 (Verlet)
-const RN = ['pel', 'nb', 'hd', 'sR', 'sL', 'eR', 'eL', 'wR', 'wL', 'hR', 'hL', 'kR', 'kL', 'aR', 'aL'], RR = [.11, .1, .1, .07, .07, .05, .05, .045, .045, .1, .1, .06, .06, .06, .06];
-const RC = (() => { const s = BODY.sh[1], h = BODY.hip, t = BODY.waist + BODY.neck, u = BODY.waist + BODY.sh[0], d = (a, b) => Math.hypot(a, b); return [[0, 1, t], [1, 2, .17], [3, 4, 2 * s], [1, 3, d(s, .055)], [1, 4, d(s, .055)], [9, 10, 2 * h], [0, 9, h], [0, 10, h], [3, 9, d(s - h, u)], [4, 10, d(s - h, u)], [3, 10, d(s + h, u)], [4, 9, d(s + h, u)], [0, 3, d(s, u)], [0, 4, d(s, u)], [3, 5, BODY.uarm], [4, 6, BODY.uarm], [5, 7, BODY.farm], [6, 8, BODY.farm], [9, 11, BODY.thigh], [10, 12, BODY.thigh], [11, 13, BODY.shin], [12, 14, BODY.shin]]; })();
-const RM = [[2, 3, .2], [2, 4, .2], [11, 12, .13], [13, 14, .14], [9, 13, .42], [10, 14, .42], [1, 11, .42], [1, 12, .42], [3, 7, .3], [4, 8, .3], [7, 0, .17], [8, 0, .17], [2, 0, .6]]; // 최소 거리
+// ---- 래그돌: 입자 16개(+총 2개), 거리 구속, 관절 범위, 버티는 힘 (Verlet)
+const RN = ['pel', 'nb', 'hd', 'sR', 'sL', 'eR', 'eL', 'wR', 'wL', 'hR', 'hL', 'kR', 'kL', 'aR', 'aL', 'ws'], RR = [.11, .1, .1, .07, .07, .05, .05, .045, .045, .1, .1, .06, .06, .06, .06, .11, .03, .03];
+const RW = [.5, .6, 1, .8, .8, 2.5, 2.5, 4, 4, .6, .6, 1.2, 1.2, 2.5, 2.5, .5, 3, 3]; // 무게의 역수: 몸통은 무겁고 손발은 가볍다
+const RC = (() => { const s = BODY.sh[1], h = BODY.hip, d = Math.hypot; return [[0, 15, BODY.waist], [15, 1, BODY.neck], [1, 2, .17], [3, 4, 2 * s], [1, 3, d(s, BODY.neck - BODY.sh[0])], [1, 4, d(s, BODY.neck - BODY.sh[0])], [15, 3, d(s, BODY.sh[0])], [15, 4, d(s, BODY.sh[0])], [9, 10, 2 * h], [0, 9, h], [0, 10, h], [15, 9, d(h, BODY.waist)], [15, 10, d(h, BODY.waist)], [3, 5, BODY.uarm], [4, 6, BODY.uarm], [5, 7, BODY.farm], [6, 8, BODY.farm], [9, 11, BODY.thigh], [10, 12, BODY.thigh], [11, 13, BODY.shin], [12, 14, BODY.shin]]; })();
+const RM = [[2, 3, .19], [2, 4, .19], [11, 12, .13], [13, 14, .13], [11, 14, .12], [12, 13, .12], [9, 13, .3], [10, 14, .3], [1, 11, .3], [1, 12, .3], [3, 7, .2], [4, 8, .2], [7, 15, .17], [8, 15, .17], [5, 15, .16], [6, 15, .16], [7, 0, .16], [8, 0, .16], [7, 8, .08], [11, 10, .412], [12, 9, .412], [5, 4, .285], [6, 3, .285]], RX = [[11, 10, .564], [12, 9, .564]]; // 최소 거리와 최대 거리
+const RB = [[0, 1], [1, 2], [3, 5], [4, 6], [5, 7], [6, 8], [9, 11], [10, 12], [11, 13], [12, 14]]; // 나무에 걸리는 마디
 class Rag {
-  // P: 관절 세계좌표, vel(i): 초기 속도, H(x,z): 지면 높이
-  constructor(P, vel, H, gun) { this.H = H; this.p = RN.map(n => P[n].slice()); if (gun) this.p.push(gun[0].slice(), gun[1].slice()); this.q = this.p.map((p, i) => { const v = i < 15 ? vel(i, p) : V3.mul(vel(7, p), .8); return [p[0] - v[0] / 60, p[1] - v[1] / 60, p[2] - v[2] / 60]; }); this.gl = gun ? Math.hypot(...V3.sub(gun[1], gun[0])) : 0; this.t = 0; this.acc = 0; this.done = 0; }
-  sub() {
-    const p = this.p, q = this.q, n = p.length; let mv = 0; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = (p[i][k] - q[i][k]) * .992; q[i][k] = p[i][k]; p[i][k] += v - (k === 1 ? 9.8 / 3600 : 0); mv = Math.max(mv, Math.abs(v)); }
-    const c = (a, b, L, mn) => { const A = p[a], B = p[b], x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], D = Math.hypot(x, y, z) || .001; if (mn && D >= L) return; const k = (D - L) / D * .5; A[0] += x * k; A[1] += y * k; A[2] += z * k; B[0] -= x * k; B[1] -= y * k; B[2] -= z * k; };
-    for (let it = 0; it < 7; it++) { for (const r of RC) c(r[0], r[1], r[2]); for (const r of RM) c(r[0], r[1], r[2], 1); if (n > 15) c(15, 16, this.gl); for (let i = 0; i < n; i++) { const r = i < 15 ? RR[i] : .03, h = this.H(p[i][0], p[i][2]) + r; if (p[i][1] < h) { p[i][1] = h; const f = i > 14 ? .25 : .3; q[i][0] += (p[i][0] - q[i][0]) * f; q[i][2] += (p[i][2] - q[i][2]) * f; q[i][1] = Math.min(q[i][1], h + .002) + (h - q[i][1]) * .5; } } }
-    this.t += 1 / 60; if (this.t > 1.2 && mv < .0022 || this.t > 4.5) this.done = 1;
+  // P: 관절 세계좌표, H(x,z): 지면 높이. o: { vel(i,p) 처음 속도, gun 총의 두 점, wu 총의 위쪽, hit [부위, 방향, 세기], way 쓰러지는 꼴, seed, col 둘레의 물체 }
+  constructor(P, H, o) {
+    this.H = H; this.col = o.col; this.p = RN.map(n => P[n].slice()); this.t = this.acc = this.done = this.rest = 0; const s = o.seed, g = o.gun, h = o.hit; if (g) this.p.push(g[0].slice(), g[1].slice());
+    const p = this.p, hp = h && p[h[0]]; this.q = p.map((a, i) => { const v = o.vel(i < 16 ? i : 7, a); let x = v[0], y = v[1], z = v[2]; if (h) { const k = h[2] * (Math.exp(-((Math.hypot(a[0] - hp[0], a[1] - hp[1], a[2] - hp[2]) / .32) ** 2)) + (i < 5 || i === 15 ? .22 : 0)); x += h[1][0] * k; y += h[1][1] * k; z += h[1][2] * k; } return [a[0] - x / 60, a[1] - y / 60, a[2] - z / 60]; });
+    this.h = new Float32Array(p.length); this.on = new Uint8Array(p.length); this.out = new Uint8Array(p.length); this.gl = g ? Math.hypot(...V3.sub(g[1], g[0])) : 0; this.wu = o.wu || [0, 1, 0]; this.gs = 0;
+    // 버티는 힘. leg: 다리가 풀리는 데 걸리는 시간(초), arm: 팔을 쓰는 시간, grab: 움켜쥐는 부위(-1 없음, -2 앞을 짚음), curl: 앞으로 웅크림, drop: 총을 놓는 순간
+    const w = o.way || 'limp', b = h ? h[0] : 0, r = 1 + (s - .5) * .7; let leg = [0, 0], arm = 0, grab = -1, curl = 0, drop = .15 + s * .3;
+    if (w === 'head') { leg = [.07, .07]; drop = .05 + s * .12; } else if (w === 'leg') { const q = b === 9 || b === 11 || b === 13; leg = q ? [.05, .75 * r] : [.75 * r, .05]; arm = 1; grab = b < 11 ? b : q ? 11 : 12; curl = .5; drop = .25; }
+    else if (w === 'run') { leg = [.1 + s * .15, .25 - s * .15]; arm = .7; grab = -2; drop = .15 + s * .2; } else if (w === 'fold') { leg = [1.05 * r, .95 * r]; arm = 1.3; grab = b === 0 || b > 8 ? 0 : 15; curl = 1; drop = .35 + s * .4; } else if (w === 'back') { leg = [.65 * r, .75 * r]; arm = .8; grab = s < .6 ? 15 : -1; drop = .2 + s * .3; } else if (w === 'faint') { arm = .5; drop = 0; }
+    this.bal = { fold: .1, back: .045, leg: .05 }[w] || 0; this.leg = leg; this.arm = arm; this.grab = grab; this.curl = curl; this.drop = s > .86 && w !== 'head' && w !== 'limp' ? 99 : drop; const D = (a, c) => Math.hypot(p[a][0] - p[c][0], p[a][1] - p[c][1], p[a][2] - p[c][2]); this.L = [D(9, 13), D(10, 14)]; this.G = g ? [D(7, 16), D(7, 17), D(8, 16), D(8, 17)] : null;
   }
-  wake(H) { this.H = H; this.q = this.p.map(p => p.slice()); this.t = this.acc = this.done = 0; } // 바닥이 바뀌면 다시 떨어진다
+  // 두 점 사이 거리. md: 0 고정, 1 이보다 가까워지지 않는다, 2 이보다 멀어지지 않는다
+  ds(a, b, L, md) { const A = this.p[a], B = this.p[b], x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], D = Math.sqrt(x * x + y * y + z * z) || .001; if (md === 1 && D >= L || md === 2 && D <= L) return; const k = (D - L) / D / (RW[a] + RW[b]), i = k * RW[a], j = k * RW[b]; A[0] += x * i; A[1] += y * i; A[2] += z * i; B[0] -= x * j; B[1] -= y * j; B[2] -= z * j; }
+  // b 가 a 에서 n 방향으로 lo..hi 안에 있게 한다
+  lm(a, b, n, lo, hi, s = 1, w = .5) { const A = this.p[a], B = this.p[b], d = ((B[0] - A[0]) * n[0] + (B[1] - A[1]) * n[1] + (B[2] - A[2]) * n[2]) * s, e = d < lo ? Math.min(lo - d, .05) : d > hi ? Math.max(hi - d, -.05) : 0; if (!e) return; const k = e * s * w / (RW[a] + RW[b]), i = k * RW[a], j = k * RW[b]; A[0] -= n[0] * i; A[1] -= n[1] * i; A[2] -= n[2] * i; B[0] += n[0] * j; B[1] += n[1] * j; B[2] += n[2] * j; }
+  frame(a, b, r, l) { const p = this.p, u = V3.norm(V3.sub(p[b], p[a])), d = V3.sub(p[r], p[l]), R = V3.norm(V3.sub(d, V3.mul(u, V3.dot(d, u)))); return [V3.cross(u, R), u, R]; }
+  // 관절이 돌아가는 범위
+  limits() {
+    const p = this.p, B = this.frame(0, 15, 9, 10), C = this.frame(15, 1, 3, 4);
+    this.lm(15, 1, B[0], -.12, .28, 1, .8); this.lm(15, 1, B[2], -.14, .14, 1, .8); this.lm(15, 1, B[1], .2, 1, 1, .8); this.lm(0, 15, C[1], .08, 1, 1, .8); this.lm(4, 3, B[0], -.18, .18, 1, .9); this.lm(4, 3, B[2], .25, 1, 1, .9); this.lm(10, 9, C[2], .12, 1, 1, .9); this.lm(10, 9, C[0], -.09, .09, 1, .9); // 허리: 뒤로 20도, 앞으로 50도, 비틀림 35도
+    this.lm(1, 2, C[0], -.08, .12); this.lm(1, 2, C[2], -.08, .08); this.lm(1, 2, C[1], .09, 1); // 목
+    for (const s of [1, -1]) {
+      const o = s > 0 ? 0 : 1, h = 9 + o, k = 11 + o, a = 13 + o, sh = 3 + o, e = 5 + o, w = 7 + o;
+      this.lm(h, k, B[0], -.13, 1); // 엉덩이. 옆으로 벌어지는 범위는 반대쪽 관절과의 거리(RM, RX)로 잡는다
+      let L = V3.sub(p[a], p[h]), l = Math.hypot(...L) || .001, q = V3.mul(V3.cross(B[2], L), 1 / l), m = Math.hypot(...q); if (m > .1) { q = V3.mul(q, 1 / m); const g = .5 * smooth(.1, .3, m); this.lm(h, k, q, .012, 1, 1, g); this.lm(a, k, q, .012, 1, 1, g); this.lm(h, k, V3.mul(V3.cross(L, q), 1 / l), -.16, .16); } // 무릎은 앞으로만 굽는다
+      this.lm(sh, e, C[0], -.17, 1); // 어깨
+      L = V3.sub(p[w], p[sh]); l = Math.hypot(...L) || .001; const u = V3.dot(L, C[1]) / l, f = V3.dot(L, C[0]) / l; q = V3.add(V3.sub(V3.mul(C[0], u), V3.mul(C[1], f)), V3.mul(C[2], .5 * s)); q = V3.sub(q, V3.mul(L, V3.dot(q, L) / (l * l))); m = Math.hypot(...q); if (m > .3) { q = V3.mul(q, 1 / m); const g = .5 * smooth(.3, .6, m); this.lm(sh, e, q, .008, 1, 1, g); this.lm(w, e, q, .008, 1, 1, g); } // 팔꿈치는 젖혀지지 않는다
+    }
+    return [B, C];
+  }
+  // 힘을 주는 근육: 목표로 당기되 몸통이 그만큼 되밀린다
+  pull(i, x, y, z, k, by) { const P = this.p[i], B = this.p[by], dx = (x - P[0]) * k, dy = (y - P[1]) * k, dz = (z - P[2]) * k, l = Math.sqrt(dx * dx + dy * dy + dz * dz), m = l > .02 ? .02 / l : 1, r = m * RW[by] / RW[i]; P[0] += dx * m; P[1] += dy * m; P[2] += dz * m; B[0] -= dx * r; B[1] -= dy * r; B[2] -= dz * r; }
+  sub() {
+    const p = this.p, q = this.q, n = p.length, t = this.t, H = this.H, C = this.col, dm = t > 2.5 ? .95 : this.lie ? .965 : .994;
+    for (let i = 0; i < n; i++) { const a = p[i], b = q[i]; for (let k = 0; k < 3; k++) { const v = clamp((a[k] - b[k]) * dm, -.2, .2); b[k] = a[k]; a[k] += v; } a[1] -= 9.8 / 3600; this.h[i] = (C && C.floor ? C.floor(this, i, H) : H(a[0], a[2])) + RR[i]; this.on[i] = 0; }
+    const F = this.limits(), Bf = F[0], Cf = F[1], ar = this.arm > t ? 1 - t / this.arm : 0;
+    if (this.curl && t < 1) { const a = this.curl * .0011 * (1 - t); for (let k = 0; k < 3; k++) { p[1][k] += Bf[0][k] * a; p[2][k] += Bf[0][k] * a; p[0][k] -= Bf[0][k] * a * .8; } }
+    if (ar > 0 && this.grab !== -1) for (const s of [0, 1]) { if (n > 16 && t < this.drop && s === 0) continue; const w = 7 + s; if (this.grab === -2) { const S = p[3 + s]; this.pull(w, S[0] + Cf[0][0] * .42, S[1] + Cf[0][1] * .42 - .22, S[2] + Cf[0][2] * .42, .1 * ar, 15); } else { const G = p[this.grab], o = this.grab > 8 ? .08 : .15, z = s ? -.05 : .05; this.pull(w, G[0] + Bf[0][0] * o + Bf[2][0] * z, G[1] + Bf[0][1] * o + Bf[2][1] * z, G[2] + Bf[0][2] * o + Bf[2][2] * z, .09 * ar, 15); } }
+    const lg = Math.max(this.leg[0], this.leg[1]); if (this.bal && t < lg) { // 다리에 힘이 남은 동안은 균형을 잡으려 한다
+      const k = this.bal * (1 - (t / lg) ** 2), a = p[13], b = p[14], w = this.leg[0] / (this.leg[0] + this.leg[1]), fx = a[0] * w + b[0] * (1 - w), fz = a[2] * w + b[2] * (1 - w), P = p[0], N = p[1], f = this.curl * .16 * Math.min(1, t * 2.5);
+      for (const i of [0, 9, 10, 15]) { const x = clamp((fx - P[0]) * k, -.012, .012), z = clamp((fz - P[2]) * k, -.012, .012); p[i][0] += x; p[i][2] += z; }
+      const x = clamp((P[0] + Bf[0][0] * f - N[0]) * k * 1.3, -.016, .016), z = clamp((P[2] + Bf[0][2] * f - N[2]) * k * 1.3, -.016, .016); for (const i of [1, 2, 3, 4]) { p[i][0] += x; p[i][2] += z; }
+    }
+    for (let it = 0; it < 9; it++) {
+      if (it & 1) this.limits();
+      for (const r of RM) this.ds(r[0], r[1], r[2], 1); for (const r of RX) this.ds(r[0], r[1], r[2], 2);
+      for (const s of [0, 1]) if (t < this.leg[s]) { const u = t / this.leg[s]; this.ds(9 + s, 13 + s, this.L[s] * (1 - .7 * u * u), 1); } // 무릎이 차츰 풀린다
+      if (n > 16 && t < this.drop) { const G = this.G; this.ds(7, 16, G[0]); this.ds(7, 17, G[1]); if (t < this.drop * .6) { this.ds(8, 16, G[2]); this.ds(8, 17, G[3]); } }
+      for (const r of RC) this.ds(r[0], r[1], r[2]); if (n > 16) this.ds(16, 17, this.gl);
+      if (C) C.push(this);
+      for (let i = 0; i < n; i++) if (p[i][1] < this.h[i]) { p[i][1] = this.h[i]; this.on[i] = 1; }
+    }
+    let mv = 0; for (let i = 0; i < n; i++) { // 땅과의 마찰. 거의 멈춘 것은 그 자리에 붙는다
+      const a = p[i], b = q[i]; if (this.on[i]) { if (b[1] < a[1]) b[1] = a[1]; const vx = a[0] - b[0], vz = a[2] - b[2], pl = (i === 13 || i === 14) && t < this.leg[i - 13], f = pl || Math.abs(vx) + Math.abs(vz) < .003 ? 1 : i > 15 ? .3 : .22; b[0] += vx * f; b[2] += vz * f; if (f === 1 && !pl) { a[0] = b[0]; a[2] = b[2]; } }
+      if (i < 16) mv = Math.max(mv, Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]));
+    }
+    // 관절 제한이 헛힘을 보태지 못하게 한다: 몸이 가진 에너지(움직임 + 높이)는 근육이 풀린 뒤로 늘지 않는다
+    let ke = 0, pe = 0; for (let i = 0; i < 16; i++) { const a = p[i], b = q[i], x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2], m = 1 / RW[i]; ke += m * (x * x + y * y + z * z) * 1800; pe += m * a[1] * 9.8; }
+    const cap = (this.E ?? 1e9) + (t < Math.max(...this.leg, this.arm) ? .25 : 0); if (ke + pe > cap && ke > 1e-9) { const s = Math.sqrt(Math.max(0, cap - pe) / ke); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i][k] = p[i][k] - (p[i][k] - q[i][k]) * s; ke = Math.max(0, cap - pe); mv *= s; } this.E = ke + pe; this.lie = this.on[0] || this.on[15] || this.on[9] || this.on[10];
+    if (n > 16 && t > this.drop && this.on[16] + this.on[17]) this.gs = Math.min(1, this.gs + .06);
+    if (t > 2 && this.lie) { const f = 1 - smooth(2, 3, t); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i][k] = q[i][k] + (p[i][k] - q[i][k]) * f; mv *= f; } // 누운 몸은 서서히 멎는다
+    this.t += 1 / 60; this.rest = mv < .004 ? this.rest + 1 : 0; if (this.t > 1 && this.rest > 14 || this.t > 6) this.done = 1;
+  }
+  wake(H, col) { this.H = H; this.col = col; this.q = this.p.map(p => p.slice()); this.t = .5; this.leg = [0, 0]; this.arm = this.curl = 0; this.lie = 0; this.acc = this.done = this.rest = 0; this.E = 1e9; this.out.fill(0); } // 바닥이 바뀌면 다시 떨어진다
   step(dt) { if (this.done) return; this.acc = Math.min(this.acc + dt, .25); while (this.acc >= 1 / 60 && !this.done) { this.acc -= 1 / 60; this.sub(); } }
-  joints() { const p = this.p, J = {}; RN.forEach((n, i) => J[n] = p[i]); const S = V3.sub, f = (u, r) => { u = V3.norm(u); r = V3.norm(S(r, V3.mul(u, V3.dot(r, u)))); return [V3.cross(u, r), u, r]; }; J.cF = f(S(J.nb, J.pel), S(J.sR, J.sL)); J.pF = f(S(J.nb, J.pel), S(J.hR, J.hL)); J.ws = V3.add(J.pel, V3.mul(J.pF[1], BODY.waist)); const hu = S(J.hd, J.nb); J.hF = frm(hu, J.cF[0]); J.rd = V3.add(J.pF[0], V3.mul(J.pF[2], .5)); J.ld = V3.add(J.pF[0], V3.mul(J.pF[2], -.5)); if (this.gl) { const d = V3.norm(S(p[16], p[15])); J.gr = p[15]; J.wF = frm([.15, .2, 1], d); J.wF = (() => { const z = V3.norm(V3.cross(d, [d[2], .25, -d[0]])); return [d, V3.cross(z, d), z]; })(); J.hold = 1; } return J; }
+  joints() {
+    const p = this.p, J = {}, S = V3.sub, A = V3.add, M = V3.mul; RN.forEach((n, i) => J[n] = p[i]); J.cF = this.frame(15, 1, 3, 4); J.pF = this.frame(0, 15, 9, 10); J.hF = frm(S(J.hd, J.nb), J.cF[0]);
+    for (const s of [0, 1]) { // 발은 무릎이 굽는 쪽을 향하고, 땅에 눌리면 발목이 펴진다
+      const h = p[9 + s], k = p[11 + s], a = p[13 + s], sh = V3.norm(S(a, k)), m = S(k, M(A(h, a), .5)), l = Math.hypot(...m); let d = V3.norm(A(M(J.pF[0], .1), A(M(J.pF[2], s ? -.035 : .035), M(m, Math.min(1, l * 3) / (l || 1) * .12)))); d = V3.norm(A(d, M(sh, .35 - V3.dot(d, sh)))); const lo = -(a[1] - this.h[13 + s] + RR[13] - .035) / .2; if (d[1] < lo) { d = V3.norm(A(d, M(sh, 1.6))); if (d[1] < lo) { const g = Math.hypot(d[0], d[2]) || 1, y = Math.max(lo, -.95), c = Math.sqrt(1 - Math.min(1, y * y)) / g; d = [d[0] * c, y, d[2] * c]; } } J[s ? 'ld' : 'rd'] = d;
+    }
+    if (this.gl) { const d = V3.norm(S(p[17], p[16])), z = V3.norm([-d[2], .02, d[0]]), sd = V3.dot(this.wu, z) < 0 ? -1 : 1, u0 = V3.add(M(this.wu, 1 - this.gs), M(z, this.gs * sd)), r = V3.norm(V3.cross(d, u0)); J.gr = p[16]; J.wF = [d, V3.cross(r, d), r]; J.hold = 1; } return J;
+  }
+}
+// 쓰러지는 병사 둘레의 물체. 벽과 창틀, 나무, 차체와 포
+class RagCol {
+  constructor() { this.box = []; this.tree = []; this.b = null; this.in = null; this.g = 0; this.w = null; }
+  local(p) { const b = this.b, c = Math.cos(b.yaw || 0), s = Math.sin(b.yaw || 0), x = p[0] - b.x, y = p[2] - b.y; return [x * c + y * s, y * c - x * s]; }
+  // 입자 밑의 바닥: 건물 안이면 마루, 창밖으로 나갔으면 땅
+  floor(r, i, H) { const p = r.p[i]; return this.in !== null && !r.out[i] ? this.in : this.ground ? this.ground(p[0], p[2]) : H(p[0], p[2]); }
+  push(r) {
+    const p = r.p, q = r.q, n = p.length, mv = (i, x, y, z) => { const a = p[i], b = q[i]; a[0] += x; a[1] += y; a[2] += z; b[0] += x * .9; b[1] += y * .9; b[2] += z * .9; };
+    if (this.b) { const b = this.b, X = b.w * CELL / 2 - .7, Z = b.h * CELL / 2 - .7, c = Math.cos(b.yaw || 0), s = Math.sin(b.yaw || 0);
+      for (let i = 0; i < n; i++) { const R = i > 15 ? .04 : RR[i], l = this.local(p[i]); let dx = 0, dz = 0;
+        if (this.in !== null && !r.out[i]) { // 안쪽: 네 벽. 창이 있으면 창턱에 걸친다
+          for (let sd = 0; sd < 4; sd++) { const ax = sd & 1, sg = sd < 2 ? 1 : -1, d = l[ax] * sg - (ax ? Z : X), al = l[1 - ax]; if (d < -.17 - R) continue; const y = p[i][1] - this.g, w = this.w.find(w => w.s === sd && Math.abs(al - w.p) < w.w / 2 && y > w.cy - w.h / 2 - .2 && y < w.cy + w.h / 2);
+            if (w) { const e = w.cy - w.h / 2 + .04 + R - y; if (e > 0) { mv(i, 0, e, 0); r.on[i] = 1; } if (d > .2 + R) r.out[i] = 1; continue; } const e = -(d + .17 + R) * sg; ax ? dz = e : dx = e; }
+        } else { const ex = X + .19 + R - Math.abs(l[0]), ez = Z + .19 + R - Math.abs(l[1]); if (ex > 0 && ez > 0 && p[i][1] < b.z + b.fl * 3) { if (r.out[i] && Math.min(ex, ez) > .4 + R) { r.out[i] = 0; continue; } if (ex < ez) dx = ex * Math.sign(l[0]); else dz = ez * Math.sign(l[1]); } }
+        if (dx || dz) mv(i, dx * c - dz * s, 0, dx * s + dz * c); } }
+    for (const T of this.tree) for (const [a, b] of RB) { const A = p[a], B = p[b], x = B[0] - A[0], z = B[2] - A[2], l = x * x + z * z, u = l > 1e-6 ? clamp(((T[0] - A[0]) * x + (T[1] - A[2]) * z) / l, 0, 1) : .5, dx = A[0] + x * u - T[0], dz = A[2] + z * u - T[1], d = Math.sqrt(dx * dx + dz * dz) || .001, R = T[2] + lerp(RR[a], RR[b], u) * .9; if (d < R) { const k = (R - d) / d; mv(a, dx * k * (1 - u * .5), 0, dz * k * (1 - u * .5)); mv(b, dx * k * (.5 + u * .5), 0, dz * k * (.5 + u * .5)); } }
+    for (const V of this.box) { const B = V.B, o = V.o; for (let i = 0; i < n; i++) { const R = i > 15 ? .03 : RR[i], d = V3.sub(p[i], o), f = V3.dot(d, B[0]), u = V3.dot(d, B[1]), z = V3.dot(d, B[2]), ef = V.l + R - Math.abs(f), ez = V.w + R - Math.abs(z), eu = V.h + R - u; if (ef <= 0 || ez <= 0 || eu <= 0) continue; const m = Math.min(ef, ez, eu), k = m === eu ? V3.mul(B[1], eu) : m === ef ? V3.mul(B[0], ef * Math.sign(f)) : V3.mul(B[2], ez * Math.sign(z)); mv(i, ...k); if (m === eu) r.on[i] = 1; } }
+  }
 }
 // 외투 자락의 틀: 두 무릎의 가운데를 향하고, 벌어진 만큼 넓어진다. 다리가 크게 엇갈리면(무릎쏴) 짧아져 허벅지를 감싼 천만 남는다
 function skirt(J) {

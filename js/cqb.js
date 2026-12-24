@@ -95,14 +95,14 @@ Object.assign(Sim.prototype, {
       m.qE = key; m.qS = t; m.aa = dir; m.aT = t; m.qx = q.x; m.qy = q.y; m.qd = +d.toFixed(2); u.qS = t; if (!u.spots[e.id] && t < m.qT) continue; if (t < m.qT || an > .8 || m.tr) continue;
       const nerve = (.72 + .12 * xp) * (1 - Math.min(u.supp, 90) / 145) * (st ? .75 : 1) * (u.st === ST.PIN && !u.as ? .7 : 1), smg = CQSMG[m.w], arm = m.mag > 0 && u.sa > 0;
       if (d < 1.6 && !(smg && arm && d > .8) && !(arm && r.chance(.35))) { // 총검, 개머리판, 야전삽
-        m.qT = t + r.range(1.2, 2); m.ft = t; this.ev('mle', { u: u.id, i, x: m.x, y: m.y }); this.addSupp(e, 5); if (r.chance(.5 * nerve * (Math.abs(angDiff(q.h ?? 0, dir + Math.PI)) > 1.2 ? 1.35 : 1))) { this.cqn = (this.cqn || 0) + 1; this.shotAt(e, j, u.id); } continue;
+        m.qT = t + r.range(1.2, 2); m.ft = t; this.ev('mle', { u: u.id, i, x: m.x, y: m.y }); this.addSupp(e, 5); if (r.chance(.5 * nerve * (Math.abs(angDiff(q.h ?? 0, dir + Math.PI)) > 1.2 ? 1.35 : 1))) { this.cqn = (this.cqn || 0) + 1; this.hitAt(q, dir, q.x, q.y, M.hAt(q.x, q.y) + (q.z || 0) + .95, .5); this.shotAt(e, j, u.id); } continue;
       }
       if (!arm || M.wall(m.x, m.y, M.hAt(m.x, m.y) + (m.z || 0) + 1.2, q.x, q.y, M.hAt(q.x, q.y) + (q.z || 0) + 1)) { if (m.mag <= 0) m.mag = w.mag; m.qT = t + .5; continue; }
       const nb = Math.min(this.cadence(w, d)[0], m.mag), p = clamp((CQP[m.w] || .45) * (w.b > 2 ? .8 + .2 * nb / w.b : 1) * (1.08 - d / 24) * nerve * (q.p === POSE.PRONE || q.p === POSE.CRAWL ? .8 : 1), .05, .85), ok = r.chance(p), pts = [], oz = M.hAt(q.x, q.y) + (q.z || 0); u.sa = Math.max(0, u.sa - nb); m.mag -= nb; m.ft = u.shotT = t;
       for (let k = 0; k < nb; k++) { const on = ok && k === nb >> 1, L = on ? d : d + r.range(.6, 2), g = dir + (on ? 0 : r.gauss() * .16); pts.push(+(m.x + Math.cos(g) * L).toFixed(2), +(m.y + Math.sin(g) * L).toFixed(2), +(oz + r.range(.4, 1.6)).toFixed(2), on ? 4 : 2); }
       this.ev('sa', { u: u.id, x: m.x, y: m.y, tx: +q.x.toFixed(2), ty: +q.y.toFixed(2), w: m.w, n: nb, i, p: m.p, b: pts, bw: 0 }); this.addSupp(e, w.rpm ? 5 : 3.5); m.qT = t + clamp(w.cd * .65, .5, 1.9) * r.range(.8, 1.25) + (w.rpm ? nb * 60 / w.rpm : 0); m.cd = Math.max(m.cd, .5);
       if (m.mag <= 0) { m.mag = w.mag; const c = w.rl * (1.2 - xp * .08); m.qT += c; m.rlT = t + c; this.ev('rel', { u: u.id, x: m.x, y: m.y, w: m.w, i, d: .4 }); }
-      if (ok) { this.cqn = (this.cqn || 0) + 1; this.shotAt(e, j, u.id); }
+      if (ok) { this.cqn = (this.cqn || 0) + 1; this.hitAt(q, dir, q.x, q.y, M.hAt(q.x, q.y) + (q.z || 0) + (q.p === POSE.PRONE || q.p === POSE.CRAWL ? .2 : .8 + (i * 7 + j * 3) % 9 * .09), w.pow); this.shotAt(e, j, u.id); }
     }
     // 밀린 쪽: 물러나거나, 갇혔으면 손을 든다
     if (hit.size && (this.tick + u.id) % 10 === 0 && u.cls === 'inf' && u.st < ST.BROKEN) {

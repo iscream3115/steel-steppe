@@ -61,7 +61,7 @@ const Armory = {
   },
   fig2(s, p, w, x, y, h, t) {
     const W = Game.W, key = s + w, dt = clamp(t - (this.lt || t), 0, .1); W.it += dt; W.cold = 5; if (!this.mn || this.mk !== key) { this.mn = new Man(7, x, y, 0); this.mk = key; } this.lt = t; const m = this.mn, tint = W.stint(s), hat = s ? W.wr ? 'ushanka' : 'ssh' : 'stahl', H = () => h, sp = p === 'run' ? 3.6 : p === 'walk' ? 1.45 : 0;
-    if (p === 'fall') { const c = t % 6; if (c > 1.4) { W.fall(m, 0, m.x, m.y, 0, t, dt, w, s, hat, 1, tint, H); return; } }
+    if (p === 'fall') { const c = t % 6, n = Math.floor(t / 6); if (c > 1.4) { W.fall(m, 0, m.x, m.y, 0, t, dt, w, s, hat, 1, tint, H, undefined, undefined, { kh: [t, hash2(n, 1, 9) * TAU, 0, (hash2(n, 2, 9) - .5) * .3, [1.6, 1.25, 1, .5][n % 4], 1.3] }); return; } m.seed = hash2(n, 3, 9); } // 맞은 곳과 방향을 바꿔 가며 보여준다
     if (w) { const q = SA[w]; m.sh = m.rel = null; if (p === 'reload' && q) { const c = t % (q.rl + 1.6); m.rel = [t - c + .8, t - c + .8 + q.rl]; } else if (q && (p === 'kneel' || p === 'aimstand' || p === 'prone')) { const c = t % 4.5, n = q.rpm ? q.b : 1; m.sh = [t - c + .6, n, q.rpm ? 60 / q.rpm : .45]; if (t < m.sh[0]) m.sh = null; } }
     const kd = p === 'reload' || p === 'fall' ? (w === 'mg34' || w === 'mg42' || w === 'dp28' ? 'prone' : p === 'fall' ? 'stand' : 'kneel') : p;
     if (sp) { const r = 3.2, a = t * sp / r; W.live(m, kd, x + Math.cos(a) * r, y + Math.sin(a) * r, a + Math.PI / 2, t, dt, w, s, hat, 1, tint, (q, v) => Game.R.hf(q, v), 0); } else W.live(m, kd, x, y, 0, t, dt, w, s, hat, 1, tint, H, 0);
