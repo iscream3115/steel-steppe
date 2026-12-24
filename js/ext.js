@@ -3,7 +3,7 @@
 // 판정은 모든 차량이 js/armor.js 의 장갑 모델로 하고, 여기서는 보이는 모습과 탄흔이 붙는 표면만 맡는다.
 // 화포는 EXT_GUN 에 모양 이름(data.js 의 look)으로 적는다. 부품은 받침, 윗부분, 포신, 방패·다리·바퀴 좌우로 나뉘고 js/world.js 의 putGunX 가 놓는다
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2'], EXT_GUN = ['pak36', 'pak38'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
   has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k); },
@@ -42,7 +42,7 @@ const Ext = {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im2); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); gl.bindTexture(gl.TEXTURE_2D, null); im.close(); return t;
   },
   async build(k, o, R) {
-    const D = EXT_DATA[k], B = this.belt(D.wh), wu = new Float32Array(42); D.wh.forEach((w, i) => wu.set(w, i * 3)); const step = () => new Promise(r => setTimeout(r)), max = R.q > 0 ? 4096 : 2048;
+    /* D.bw: 궤도가 감는 바퀴 수. 반궤도 차량의 앞바퀴는 뒤에 적는다 */ const D = EXT_DATA[k], B = this.belt(D.bw ? D.wh.slice(0, D.bw) : D.wh), wu = new Float32Array(42); D.wh.forEach((w, i) => wu.set(w, i * 3)); const step = () => new Promise(r => setTimeout(r)), max = R.q > 0 ? 4096 : 2048;
     o.piv = D.piv; o.gy = D.gy; o.mz = D.mz; o.wh = D.wh; o.belt = B; o.lod = [];
     for (const [i, g, c, n] of [[0, D.geo, D.col, D.nrm], [1, D.geo1, D.col1, D.nrm1]]) {
       const P = this.geo(this.bytes(g), D, B), [h, t, u] = D.gun ? [] : P; await step(); const x = { c: await this.tex(R, c, max), n: await this.tex(R, n, max), belt: B, wh: wu, P: D.pitch }; await step();

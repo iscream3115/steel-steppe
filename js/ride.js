@@ -5,7 +5,7 @@ const SEAT = {};
 // 차종별 자리 [앞, 높이, 오른쪽, 몸이 향하는 쪽, 무릎앉기, 오르내리는 곳 앞, 오른쪽]. 전차는 장갑 모델의 윗면을 재서 정한다
 function seats(k) {
   if (SEAT[k]) return SEAT[k]; const d = UNITS[k], [L, W] = d.dim, S = [];
-  if (d.pax) { for (let i = 0; i < d.pax; i++) { const z = i & 1 ? .62 : -.62; S.push([-.15 - (i >> 1) * .52, d.kind === 'ht' ? 1.12 : .8, z, i & 1 ? -1.57 : 1.57, 0, -L / 2 - .75, i & 1 ? .5 : -.5]); } return SEAT[k] = S; }
+  if (d.pax) { for (let i = 0; i < d.pax; i++) { const z = (i & 1 ? 1 : -1) * (d.kind === 'ht' ? .44 : .62); S.push([-.15 - (i >> 1) * .52, d.kind === 'ht' ? 1.12 : .8, z, i & 1 ? -1.57 : 1.57, 0, -L / 2 - .75, i & 1 ? .5 : -.5]); } return SEAT[k] = S; }
   if (d.cls !== 'veh' || d.open || d.kind !== 'tank' && d.kind !== 'spg') return SEAT[k] = S;
   const P = vehModel(k).piv, top = (x, z) => { const h = vehRay(k, [x, 9, z], [0, -1, 0], 0)[0]; return h ? [9 - h.t, h.part] : null; };
   // 전투실이나 포탑이 솟은 곳은 앉지 못한다. 뒤에서부터 가운데 줄을 훑어 그 뒷벽을 찾는다
