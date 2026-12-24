@@ -74,12 +74,22 @@ class World {
   stint(s) { const w = this.wear(s); return s === GE ? (w ? (w === 3 ? [.8, .82, .84, 0] : [.38, .42, .42, 0]) : [.36, .41, .35, 0]) : (w ? [.82, .83, .82, 0] : [.56, .49, .31, 0]); }
   htint(s, h) { if (h === 'panzer') return [.12, .125, .13, 0]; const w = this.wear(s); return h === 'stahl' ? (w === 3 ? [.78, .8, .82, 0] : [.27, .3, .27, 0]) : h === 'ssh' ? (w ? [.76, .78, .78, 0] : [.28, .33, .2, 0]) : h === 'ushanka' || h === 'tanker' ? [1, 1, 1, 0] : this.stint(s); }
   // 화포 한 문. 그 시각까지의 탄흔과 파손을 모형에 반영한다
-  putGun(u, x, y, h, tm, rec, dk) {
-    const R = this.R, d = UNITS[u.k], L = (u.ghl || []).filter(q => q.t <= tm && q.f && q.zn !== 'wheel'), G = u.gp || {}, wr = u.wk && !u.wk.ab && tm >= u.wk.t, ns = G.shield && G.shield <= tm ? (u.id & 1 ? 1 : -1) : 0, nw = (G.wheel && G.wheel <= tm || wr) && !d.big ? (u.id & 2 ? 1 : -1) : 0, plain = !L.length && !ns && !nw && !wr;
+  putGun(u, x, y, h, tm, rec, dk, s) {
+    const R = this.R, d = UNITS[u.k], L = (u.ghl || []).filter(q => q.t <= tm && q.f && q.zn !== 'wheel'), G = u.gp || {}, wr = u.wk && !u.wk.ab && tm >= u.wk.t, ns = G.shield && G.shield <= tm ? (u.id & 1 ? 1 : -1) : 0, nw = (G.wheel && G.wheel <= tm || wr) && !d.big ? (u.id & 2 ? 1 : -1) : 0, plain = !L.length && !ns && !nw && !wr, fd = s && s.fold || 0;
+    if (!d.big) { // 몸통, 다리, 바퀴를 따로 놓는다. 다리를 들면 축을 중심으로 앞으로 기운다
+      const od = s ? this.gunOdo(u, s) : 0, k0 = d.look, wy = gunWheel(k0), lf = .13 * smooth(0, .12, fd), t = this.tint(u), o = plain ? { pt: 'b' } : { pt: 'b', h: L.slice(-12).map(q => [q.y, q.z, q.c, q.he]), ns, nw, wr }, key = plain ? k0 : [k0, u.id, L.length, ns, nw, wr ? 1 : 0, L.length ? L[L.length - 1].t : 0].join('_'); let [f, n, r] = this.basis(x, y, h), y0 = R.hf(x, y) - (nw ? .04 : 0);
+      if (nw || wr) { const a = nw * (wr ? .26 : .2), c = Math.cos(a), s = Math.sin(a), n2 = V3.add(V3.mul(n, c), V3.mul(r, s)); r = V3.sub(V3.mul(r, c), V3.mul(n, s)); n = n2; } if (wr) for (let i = 0; i < 3; i++) t[i] *= .5;
+      const ax = V3.add([x, y0, y], V3.mul(n, wy)), tn = (F, S, k) => { const c = Math.cos(k), s = Math.sin(k); return [V3.add(V3.mul(F, c), V3.mul(S, s)), V3.sub(V3.mul(S, c), V3.mul(F, s))]; };
+      for (const s of [-1, 1]) if (nw !== s) { const [F, N] = tn(f, n, -od / wy); R.put(this.lazy('GW' + k0 + s, () => buildGun(k0, { pt: 'w', sd: s })), ...ax, F, N, r, 1, t); }
+      const [F, N] = tn(f, n, -lf), O = V3.sub(ax, V3.mul(N, wy)), at = p => V3.add(O, V3.add(V3.mul(F, p[0]), V3.add(V3.mul(N, p[1]), V3.mul(r, p[2])))); R.put(this.lazy('GB' + key, () => buildGun(k0, o)), O[0] - F[0] * rec * .18, O[1] - F[1] * rec * .18, O[2] - F[2] * rec * .18, F, N, r, 1, t);
+      for (const s of [-1, 1]) { const [Ft, Rt] = tn(F, r, s * .3 * smooth(.12, .88, fd)); R.put(this.lazy('GT' + k0 + s, () => buildGun(k0, { pt: 't', sd: s })), ...at([-.05, .46, s * .18]), Ft, N, Rt, 1, t); }
+      if (!fd && !wr) R.put(this.lazy('GA' + k0, () => buildGun(k0, { pt: 'a' })), x, y0, y, f, n, r, 1, t); return;
+    }
     const q = plain ? this.lazy('G' + d.look, () => buildGun(d.look)) : this.lazy(['G', d.look, u.id, L.length, ns, nw, wr ? 1 : 0, L.length ? L[L.length - 1].t : 0].join('_'), () => buildGun(d.look, { h: L.slice(-12).map(q => [q.y, q.z, q.c, q.he]), ns, nw, wr })); let [f, n, r] = this.basis(x, y, h); const t = this.tint(u);
     if (nw || wr) { const a = nw * (wr ? .26 : .2), c = Math.cos(a), s = Math.sin(a), n2 = V3.add(V3.mul(n, c), V3.mul(r, s)); r = V3.sub(V3.mul(r, c), V3.mul(n, s)); n = n2; }
     if (wr) for (let i = 0; i < 3; i++) t[i] *= .5; R.put(q, x - f[0] * rec * .18, R.hf(x, y) - (nw ? .04 : 0), y - f[2] * rec * .18, f, n, r, 1, t);
   }
+  gunOdo(u, s) { const o = this.odo[u.id] || (this.odo[u.id] = { x: s.x, y: s.y, r: 0 }), dx = s.x - o.x, dy = s.y - o.y; if (Math.hypot(dx, dy) < 12) o.r += dx * Math.cos(s.h) + dy * Math.sin(s.h); o.x = s.x; o.y = s.y; return o.r; }
   basis(x, y, h, flat) { const R = this.R; let n = [0, 1, 0]; if (!flat) { const e = flat === 0 ? .9 : 2.2; n = V3.norm([-(R.hf(x + e, y) - R.hf(x - e, y)), 2 * e, -(R.hf(x, y + e) - R.hf(x, y - e))]); } let f = [Math.cos(h), 0, Math.sin(h)]; f = V3.norm(V3.sub(f, V3.mul(n, V3.dot(f, n)))); return [f, n, V3.cross(f, n)]; }
   // 병사 한 명의 부위들을 뿌리 좌표계(o, bs)에 놓는다. L: manParts 결과와 무기·모자 배치
   putMan(L, s, o, bs, Q, tint, smg) {
@@ -131,7 +141,7 @@ class World {
     this.hitN = 0;
     const R = this.R, sim = this.sim, map = this.map, eye = R.eye; const rt = performance.now() / 1000, dt = clamp(tm - this.ltm, 0, .5); this.it += clamp(rt - this.lrt, 0, .1); this.lrt = rt; this.ltm = tm; this.fr++; this.cold = 5; const FP = R.planes(R.VP), vis = (x, y, z, r) => !FP.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -r); const occ = new Map(), CUT = this.cut || {}, W1 = [1, 1, 1, 0], far = (x, y, h = 0) => Math.hypot(x - eye[0], h - eye[1], y - eye[2]), hiQ = R.q > 0 ? 1 : .55;
     for (const u of sim.units) {
-      const s = v[u.id], vs = shown(u, s); if (u.wk && tm >= u.wk.t && (vs || u.wk.seen)) { u.wk.seen = 1; this.putGun(u, u.wk.x, u.wk.y, u.wk.h, tm, 0, [.6, .6, .6]); } if (!vs) { delete this.muz[u.id]; continue; } const d = UNITS[u.k];
+      const s = v[u.id], vs = shown(u, s); if (u.wk && tm >= u.wk.t && (vs || u.wk.seen)) { u.wk.seen = 1; this.putGun(u, u.wk.x, u.wk.y, u.wk.h, tm, 0, [.6, .6, .6], { x: u.wk.x, y: u.wk.y, h: u.wk.h, fold: u.wk.fd || 0 }); } if (!vs) { delete this.muz[u.id]; continue; } const d = UNITS[u.k];
       if (s.st === ST.OFF || s.st === ST.RIDE || s.st === ST.GONE) continue;
       if (u.cls === 'veh') {
         const br = map.type(s.x, s.y) === T.BRIDGE, y = br ? map.deck : R.hf(s.x, s.y), q = this.veh(u.k, far(s.x, s.y, y), hiQ), ex = q.ext;
@@ -150,7 +160,7 @@ class World {
         continue;
       }
       const b = this.stands(s.x, s.y, tm); if (b && !occ.has(b.id)) occ.set(b.id, 0); const st = this.stint(u.s), still = s.spd < .1, gn = u.cls === 'gun' || u.wk && tm < u.wk.t; let emp = null;
-      if (gn) { const rk = tm >= s.recT ? tm - s.recT : 9, rec = rk < .06 ? rk / .06 : clamp(1 - (rk - .06) * 2.5, 0, 1), a = s.tur, [f, n, r] = this.basis(s.x, s.y, a); const t = this.tint(u); const y = R.hf(s.x, s.y); this.putGun(u, s.x, s.y, a, tm, rec); s.mz = 2.6; s.my = .9; const L = { pak36: 1.1, pak38: 2.25, pak40: 2.7, g45: 1.35, zis2: 3.15, zis3: 2.4, flak88: 4.0, aa85: 4.75 }[d.look], gy = { flak88: 1.75, aa85: 1.55, zis2: .9, zis3: .9, pak40: .83 }[d.look] || .71; this.muz[u.id] = V3.add([s.x, y, s.y], V3.add(V3.mul(f, L), V3.mul(n, gy))); }
+      if (gn) { const rk = tm >= s.recT ? tm - s.recT : 9, rec = rk < .06 ? rk / .06 : clamp(1 - (rk - .06) * 2.5, 0, 1), a = s.tur, [f, n, r] = this.basis(s.x, s.y, a); const t = this.tint(u); const y = R.hf(s.x, s.y); this.putGun(u, s.x, s.y, a, tm, rec, null, s); s.mz = 2.6; s.my = .9; const L = { pak36: 1.1, pak38: 2.25, pak40: 2.7, g45: 1.35, zis2: 3.15, zis3: 2.4, flak88: 4.0, aa85: 4.75 }[d.look], gy = { flak88: 1.75, aa85: 1.55, zis2: .9, zis3: .9, pak40: .83 }[d.look] || .71; this.muz[u.id] = V3.add([s.x, y, s.y], V3.add(V3.mul(f, L), V3.mul(n, gy))); }
       else if (d.heavy && s.n > 0) emp = d.mort || d.men[0];
       const cre = gn ? 2 : emp ? (d.mort ? 2 : 1) : 0, tk = gn ? s.recT : 0, hid = !shown(u, { vis: 0 }); let ord = 0; // hid: 적 부대는 실제로 보인 병사만 그린다
       for (let i = 0; i < u.men.length; i++) {
@@ -168,6 +178,7 @@ class World {
         if (hurt) { q = p === POSE.WLIE ? 'wlie' : p === POSE.WSIT ? 'wsit' : 'wcrawl'; hold = 0; m.wk = clamp((tm - mm.w0) / Math.max(1, mm.wT - mm.w0), 0, 1); if (!m.gun && w) m.gun = [x - Math.sin(a) * .62 + Math.cos(a) * .15, y + Math.cos(a) * .62 + Math.sin(a) * .15, a + (m.seed - .5) * 1.6, tm, w]; }
         else if (p === POSE.WCL) { q = 'wclutch'; if (m.kind !== 'wclutch') m.hit(-Math.cos(a), -Math.sin(a), .8); }
         if (hurt) { /* 제 동작을 한다 */ } else if (s.st === ST.SURR) { q = 'surr'; hold = 0; } else if (still && od < cre && s.st < ST.SURR) { if (emp && !d.mort) { q = 'gunner'; ha = m.tb ? a : s.tur; } else q = 'crew'; hold = 0; }
+        if (gn && s.fold > 0 && !hurt && s.st < ST.PIN && p === POSE.WALK) { const S = this.sim.pushSlot(u, od, s.n, s.fold), c = Math.cos(s.h), z = Math.sin(s.h); if (S.length > 2 && Math.hypot(s.x + c * S[0] - z * S[1] - x, s.y + z * S[0] + c * S[1] - y) < .5) { const X = s.x + c * S[2] - z * S[3] - x, Y = s.y + z * S[2] + c * S[3] - y; m.ht = [X * Math.cos(a) + Y * Math.sin(a), S[4], -X * Math.sin(a) + Y * Math.cos(a), od < 2 && s.n > 2 ? 1 : 0]; q = 'push'; hold = 0; } } // 포에 붙어 민다
         const T0 = this.thr[key], E0 = this.mle && this.mle[key]; if (E0 !== undefined && tm >= E0 && tm < E0 + .9 && !hurt && s.st < ST.SURR) { q = 'stab'; m.mle = E0; } if (T0 !== undefined && tm >= T0 && tm < T0 + 1.5 && q !== 'surr') { q = 'throw'; m.thr = T0; }
         const S0 = this.shots[key]; m.sh = S0 && tm >= S0[0] && tm < S0[0] + 4 ? S0 : null; m.fire = !!m.sh; const am = this.aim[key]; m.am = am && tm > am[0] - .3 && tm < am[0] + am[3] ? angDiff(m.a, Math.atan2(am[2] - y, am[1] - x)) : null; if (still && m.am !== null && Math.abs(m.am) < .3) m.am = null; m.rel = this.rel[key]; m.act = gn ? s.recT + od * .25 : emp ? s.recT || S0 && S0[0] : -9;
         m.bore = b && b.kind === 'wood' ? 1.13 : .97; const pt = am && m.am === null && tm > am[0] - .3 && tm < am[0] + am[3] ? clamp((R.hf(am[1], am[2]) + 1 - h0 - (hole ? .5 : 1)) / Math.max(6, Math.hypot(am[1] - x, am[2] - y)), -.35, .3) : 0; m.pit = (m.pit || 0) + (pt - (m.pit || 0)) * (1 - Math.exp(-dt * 6)); const HH = m.tb && od === 0 && still ? (q, w) => H(q, w) + m.tb : H;

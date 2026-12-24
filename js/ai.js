@@ -106,6 +106,7 @@ class Commander {
     if (!u.tf && !seen.length && (d.sup || u.cls === 'veh' && u.he > 12 && !hold) && r.chance(.5)) { const c = E.filter(e => e.cls !== 'veh' && e.r < 35 && e.age < 45 && dist2d(e.x, e.y, u.x, u.y) < sim.range(u) * .8 && !sim.units.some(f => f.s === u.s && sim.alive(f) && dist2d(f.x, f.y, e.x, e.y) < 30)); if (c.length) { const e = r.pick(c); if (d.mort || sim.losP(u, e.x, e.y) > .06) { u.tf = { x: e.x, y: e.y, exp: sim.t + 35 }; return; } } }
     if (u.as || u.orders[0] && u.orders[0].k === 'storm') return;
     if (u.cls === 'inf' && this.assault(u, us, E)) return;
+    if (u.cls === 'gun' && u.orders.length && seen.some(e => e.cls === 'veh' || dist2d(e.x, e.y, u.x, u.y) < 700)) { sim.clear(u); return; } // 밀고 가다 적을 보면 그 자리에 편다
     if (u.orders.length && r.chance(.75)) return;
     if (u.cls === 'gun') { if (!d.mv || hold || seen.length || D < 260) return; }
     if (d.sup || d.fo === 2) { // 지원화기: 목표가 보이는 사격 진지로

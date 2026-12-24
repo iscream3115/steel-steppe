@@ -732,5 +732,13 @@ LANGS.en = {
  "진입 중": "Entering",
  "{0}층 소탕 중": "Clearing floor {0}",
  "폭약 {0}": "Charges {0}",
- "적이 든 건물은 돌입(7)으로 빼앗습니다. 분대가 문 옆 벽에 붙어 수류탄을 던지고, 한 조씩 들어가 층마다 소탕합니다. 먼저 기관총이나 전차로 창을 누르지 않으면 문 앞에도 닿기 어렵습니다. 기관단총이 많은 분대가 유리하고, 공병은 폭약으로 벽돌벽을 뚫고 들어갑니다.": "Take enemy-held buildings with Storm (7). The squad presses against the wall beside the door, throws grenades, then enters team by team and clears each floor. Unless machine guns or tanks suppress the windows first, it will hardly reach the door. Squads with many submachine guns do best, and engineers use charges to break in through brick walls."
+ "적이 든 건물은 돌입(7)으로 빼앗습니다. 분대가 문 옆 벽에 붙어 수류탄을 던지고, 한 조씩 들어가 층마다 소탕합니다. 먼저 기관총이나 전차로 창을 누르지 않으면 문 앞에도 닿기 어렵습니다. 기관단총이 많은 분대가 유리하고, 공병은 폭약으로 벽돌벽을 뚫고 들어갑니다.": "Take enemy-held buildings with Storm (7). The squad presses against the wall beside the door, throws grenades, then enters team by team and clears each floor. Unless machine guns or tanks suppress the windows first, it will hardly reach the door. Squads with many submachine guns do best, and engineers use charges to break in through brick walls.",
+ "더 밀 수 없다": "Cannot push any further",
+ "밀 사람이 모자라다": "Too few men to push",
+ "조원이 엎드려 있음": "Crew is taking cover",
+ "포를 접는 중 {0}%": "Folding gun {0}%",
+ "포를 미는 중": "Pushing gun",
+ "포를 펴는 중 {0}%": "Deploying gun {0}%",
+ "접고 밀고 펴는 데 약 {0}분": "about {0} min to fold, push and deploy",
+ "대전차포는 다리를 접고 조원이 밀어서 옮깁니다. 접고 펴는 동안에는 쏠 수 없고, 무거운 포일수록 오래 걸립니다. 조원이 줄거나 진흙, 눈, 오르막이면 느려지고, 너무 적으면 옮기지 못합니다. 가까운 뒤쪽으로는 포구를 앞에 둔 채 끌고 물러납니다. 방향(V)만 바꿀 때는 접지 않습니다.": "Anti-tank guns are moved by folding the trails and pushing by hand. A gun cannot fire while it is being folded or deployed, and heavier guns take longer. Lost crew, mud, snow and uphill slopes slow it down, and with too few men it will not move at all. For short moves to the rear the crew drags it back with the muzzle still facing forward. Just changing facing (V) does not require folding."
 };
