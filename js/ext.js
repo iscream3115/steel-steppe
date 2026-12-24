@@ -1,11 +1,12 @@
 'use strict';
 // 외부에서 만든 고해상도 차량 모델. tools/mesh 로 줄이고 구운 것을 차종별 js/m_<차종>.js 에 담아 두고, 화면에 필요할 때만 불러온다.
 // 판정은 모든 차량이 js/armor.js 의 장갑 모델로 하고, 여기서는 보이는 모습과 탄흔이 붙는 표면만 맡는다.
+// 화포는 EXT_GUN 에 모양 이름(data.js 의 look)으로 적는다. 부품은 받침, 윗부분, 포신, 방패·다리·바퀴 좌우로 나뉘고 js/world.js 의 putGunX 가 놓는다
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2'], EXT_GUN = ['pak36', 'pak38'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
-  has(k) { return EXT_LIST.includes(k); },
+  has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k); },
   // 준비됐으면 모델, 아니면 불러오기를 시작하고 null
   get(k, R) { if (this.off || !this.has(k)) return null; const m = this.M[k]; if (m) return m.ok ? m : null; const o = this.M[k] = { ok: 0 }; const s = document.createElement('script'); s.src = 'js/m_' + k + '.js'; s.onload = () => this.build(k, o, R).catch(e => { o.err = e; console.warn('모델을 읽지 못해 기본 모델을 쓴다', k, e); }); s.onerror = () => { o.err = 1; }; document.head.append(s); return null; },
   bytes(b) { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; },
@@ -18,14 +19,23 @@ const Ext = {
   beltS(B, x, y) { let bd = 1e9, bs = 0; const n = this.NB, p = B.p; for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], dx = p[j * 2] - ax, dy = p[j * 2 + 1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(ax + dx * t - x, ay + dy * t - y); if (d < bd) { bd = d; bs = (i + t) / n * B.L; } } return bs; },
   // 압축된 정점 → 엔진 정점 10개 값. 색 자리에 (u, v, 궤도 위치 또는 바퀴 번호)를 넣는다
   geo(buf, D, B) {
-    const dv = new DataView(buf.buffer), out = [[], [], []]; let o = 0;
+    const dv = new DataView(buf.buffer), out = [[], [], []], G = D.gun; let o = 0;
     for (let l = 0; l < 5; l++) {
       const nv = dv.getUint32(o, true), ni = dv.getUint32(o + 4, true); o += 8; const vs = o; o += nv * 14; const A = new Float32Array(nv * 10), pv = l === 1 || l === 2 ? D.piv : [0, 0];
-      for (let i = 0; i < nv; i++) { const q = vs + i * 14, a = i * 10; A[a] = dv.getInt16(q, true) / 5000 - pv[0]; A[a + 1] = dv.getInt16(q + 2, true) / 5000 - pv[1]; A[a + 2] = dv.getInt16(q + 4, true) / 5000 - (pv[2] || 0); A[a + 3] = dv.getInt8(q + 6) / 127; A[a + 4] = dv.getInt8(q + 7) / 127; A[a + 5] = dv.getInt8(q + 8) / 127; A[a + 6] = dv.getUint16(q + 10, true) / 65535; A[a + 7] = dv.getUint16(q + 12, true) / 65535; if (l === 3) { A[a + 8] = this.beltS(B, A[a], A[a + 1]); A[a + 9] = 51; } else if (l === 4) { const wn = dv.getUint8(q + 9); A[a + 8] = wn ? wn - 1 : this.wheel(D.wh, A[a], A[a + 1]); A[a + 9] = 52; } else A[a + 9] = 50; }
-      const V = new Float32Array(ni * 10); for (let i = 0; i < ni; i++) { const j = dv.getUint16(o + i * 2, true) * 10; V.set(A.subarray(j, j + 10), i * 10); } o += (ni + (ni & 1)) * 2; out[l === 1 ? 1 : l === 2 ? 2 : 0].push(V);
+      for (let i = 0; i < nv; i++) { const q = vs + i * 14, a = i * 10; A[a] = dv.getInt16(q, true) / 5000 - pv[0]; A[a + 1] = dv.getInt16(q + 2, true) / 5000 - pv[1]; A[a + 2] = dv.getInt16(q + 4, true) / 5000 - (pv[2] || 0); A[a + 3] = dv.getInt8(q + 6) / 127; A[a + 4] = dv.getInt8(q + 7) / 127; A[a + 5] = dv.getInt8(q + 8) / 127; A[a + 6] = dv.getUint16(q + 10, true) / 65535; A[a + 7] = dv.getUint16(q + 12, true) / 65535; if (l === 3 && !G) { A[a + 8] = this.beltS(B, A[a], A[a + 1]); A[a + 9] = 51; } else if (l === 4) { const wn = dv.getUint8(q + 9); A[a + 8] = wn ? wn - 1 : this.wheel(D.wh, A[a], A[a + 1]); A[a + 9] = 52; } else A[a + 9] = 50; }
+      const V = new Float32Array(ni * 10); for (let i = 0; i < ni; i++) { const j = dv.getUint16(o + i * 2, true) * 10; V.set(A.subarray(j, j + 10), i * 10); } o += (ni + (ni & 1)) * 2; if (G) out[l] = V; else out[l === 1 ? 1 : l === 2 ? 2 : 0].push(V);
     }
+    if (G) return this.parts(out, G);
     return out.map(L => { let n = 0; for (const v of L) n += v.length; const r = new Float32Array(n); n = 0; for (const v of L) { r.set(v, n); n += v.length; } return r; });
   },
+  // 화포 부품 나누기. G.sh [x, z, 기울기, 꺾인 z, 꺾인 정도, 두께]: 윗부분에서 x + y*기울기 + (|z|-꺾인 z)*꺾인 정도 가 x 와 x+두께 사이이고 |z|가 z보다 큰 면은 방패(뒤 네 값은 생략 가능), G.tr [x, y, z, 각]: 오른쪽 다리 경첩과 다 접을 때 도는 각. 이름 끝 L 은 z<0 (왼쪽)
+  parts(v, G) {
+    const out = { base: v[0], up: [], tube: v[2] }, cut = (V, n, f) => { const S = [[], [], []]; for (let i = 0; i < V.length; i += 30) { const z = (V[i + 2] + V[i + 12] + V[i + 22]) / 3; S[f && !f(V, i, z) ? 2 : z < 0 ? 0 : 1].push(V.subarray(i, i + 30)); } const J = L => { const r = new Float32Array(L.length * 30); L.forEach((t, i) => r.set(t, i * 30)); return r; }; out[n + 'L'] = J(S[0]); out[n + 'R'] = J(S[1]); return J(S[2]); };
+    out.up = cut(v[1], 'sh', (V, i, z) => { if (!G.sh || Math.abs(z) < G.sh[1]) return 0; const [c, , a = 0, z0 = 0, b = 0, t = 9] = G.sh; for (let j = i; j < i + 30; j += 10) { const q = V[j] + V[j + 1] * a + Math.max(0, Math.abs(V[j + 2]) - z0) * b - c; if (q < 0 || q > t) return 0; } return 1; }); cut(v[3], 'tr'); cut(v[4], 'wh');
+    if (G.tr) for (const [n, s] of [['trL', -1], ['trR', 1]]) { const V = out[n]; for (let i = 0; i < V.length; i += 10) { V[i] -= G.tr[0]; V[i + 1] -= G.tr[1]; V[i + 2] -= G.tr[2] * s; } } return out;
+  },
+  // 방패 앞면에서 높이 y, 좌우 z 인 곳 [자리, 법선]. 좌표는 윗부분 기준이고, 방패가 없는 자리면 null
+  face(m, y, z) { const V = m.shv[z < 0 ? 'shL' : 'shR']; let b = null; for (let i = 0; i < V.length; i += 30) { if (V[i + 3] + V[i + 13] + V[i + 23] <= 0) continue; const ay = V[i + 1], az = V[i + 2], by = V[i + 11] - ay, bz = V[i + 12] - az, cy = V[i + 21] - ay, cz = V[i + 22] - az, d = by * cz - bz * cy; if (Math.abs(d) < 1e-9) continue; const p = ((y - ay) * cz - (z - az) * cy) / d, q = (by * (z - az) - bz * (y - ay)) / d; if (p < -.01 || q < -.01 || p + q > 1.01) continue; const x = V[i] + (V[i + 10] - V[i]) * p + (V[i + 20] - V[i]) * q; if (!b || x > b[0][0]) b = [[x, y, z], V3.norm([V[i + 3], V[i + 4], V[i + 5]])]; } return b; },
   wheel(wh, x, y) { let b = 0, d = 1e9; wh.forEach((w, i) => { const q = Math.hypot(x - w[0], y - w[1]) - w[2]; if (q < d) { d = q; b = i; } }); return b; },
   async tex(R, b64, max) {
     const gl = R.gl, im = await createImageBitmap(new Blob([this.bytes(b64)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), s = Math.min(max, im.width), im2 = s < im.width ? await createImageBitmap(im, { resizeWidth: s, resizeHeight: s, resizeQuality: 'high' }) : im;
@@ -35,8 +45,8 @@ const Ext = {
     const D = EXT_DATA[k], B = this.belt(D.wh), wu = new Float32Array(42); D.wh.forEach((w, i) => wu.set(w, i * 3)); const step = () => new Promise(r => setTimeout(r)), max = R.q > 0 ? 4096 : 2048;
     o.piv = D.piv; o.gy = D.gy; o.mz = D.mz; o.wh = D.wh; o.belt = B; o.lod = [];
     for (const [i, g, c, n] of [[0, D.geo, D.col, D.nrm], [1, D.geo1, D.col1, D.nrm1]]) {
-      const [h, t, u] = this.geo(this.bytes(g), D, B); await step(); const x = { c: await this.tex(R, c, max), n: await this.tex(R, n, max), belt: B, wh: wu, P: D.pitch }; await step();
-      const mk = (v, y = 0) => { const b = R.batch(R.mesh(v)); b.ext = x; b.body = y; return b; }; if (!i) { o.vh = h; o.vt = new Float32Array(t.length + u.length); o.vt.set(t); o.vt.set(u, t.length); o.x = x; } o.lod.push({ h: mk(h), t: mk(t, D.piv[1]), g: mk(u, D.piv[1]), piv: D.piv, mz: D.mz, ext: o }); await step();
+      const P = this.geo(this.bytes(g), D, B), [h, t, u] = D.gun ? [] : P; await step(); const x = { c: await this.tex(R, c, max), n: await this.tex(R, n, max), belt: B, wh: wu, P: D.pitch }; await step();
+      const mk = (v, y = 0) => { const b = R.batch(R.mesh(v)); b.ext = x; b.body = y; return b; }; if (D.gun) { const q = {}; for (const n in P) q[n] = P[n].length ? mk(P[n], n === 'base' || n[0] === 'w' ? 0 : n[0] === 't' && n !== 'tube' ? D.gun.tr[1] : D.piv[1]) : null; if (!i) { o.gun = D.gun; o.shv = P; o.x = x; } o.lod.push(q); await step(); continue; } if (!i) { o.vh = h; o.vt = new Float32Array(t.length + u.length); o.vt.set(t); o.vt.set(u, t.length); o.x = x; } o.lod.push({ h: mk(h), t: mk(t, D.piv[1]), g: mk(u, D.piv[1]), piv: D.piv, mz: D.mz, ext: o }); await step();
     }
     delete EXT_DATA[k]; o.ok = 1; HitDecal.cache.clear();
   },
