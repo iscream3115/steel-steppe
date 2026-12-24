@@ -259,7 +259,7 @@ class GameMap {
   stair(b) { return [b.x - (b.w * CELL / 2 - .7) * .35, b.y + (b.h * CELL / 2 - .7) * .35]; }
   // 드나들 수 있는 곳: 문과 1층 창. w: 창이면 1, i·o: 벽 안쪽과 바깥쪽에 서는 자리
   gates(b) {
-    this.wins(b); return b.gt || (b.gt = [...b.dr.map(q => [q, 0]), ...b.wn.filter(q => !q.f).map(q => [q, 1])].map(([q, w]) => { const c = Math.cos(q.a), s = Math.sin(q.a); return { w, a: q.a, x: q.x, y: q.y, i: [q.x - c * 1.1, q.y - s * 1.1], o: [q.x + c * 1.35, q.y + s * 1.35] }; }).filter(g => { const [x, y] = g.o; return x > 1 && y > 1 && x < this.W - 1 && y < this.H - 1 && !this.bldAt(x, y) && this.mv(this.ci(x, y), 'inf'); }));
+    this.wins(b); return b.gt || (b.gt = [...b.dr.map(q => [q, 0]), ...b.wn.filter(q => !q.f).map(q => [q, 1])].map(([q, w]) => { const c = Math.cos(q.a), s = Math.sin(q.a); return { w, a: q.a, x: q.x, y: q.y, i: [q.x - c * 1.1, q.y - s * 1.1], o: [q.x + c * 1.35, q.y + s * 1.35] }; }).concat((b.br || []).map((q, k) => Object.assign(this.brGate(b, q[0], q[1]), { br: k + 1 }))).filter(g => { const [x, y] = g.o; return x > 1 && y > 1 && x < this.W - 1 && y < this.H - 1 && !this.bldAt(x, y) && this.mv(this.ci(x, y), 'inf'); }));
   }
   // 동 +X, 남 +Y
   winInfo(b, f = b.fl - 1) { this.wins(b); const n = [0, 0, 0, 0]; for (const w of b.wn) if (w.f === f) n[(Math.round(w.a / (Math.PI / 2)) + 8) % 4]++; const N = [TR('동'), TR('남'), TR('서'), TR('북')], L = N.map((q, i) => n[i] ? `${q} ${n[i]}` : '').filter(Boolean), z = N.filter((q, i) => !n[i]); return TR`창 ${L.join(' · ')}${z.length ? TR` · ${z.join('·')}쪽은 막힌 벽` : ''}`; }

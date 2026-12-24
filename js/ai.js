@@ -59,12 +59,25 @@ class Commander {
   // 이 부대가 직접 보고 들었거나 전해 받은 적만
   enemies(u) { const K = u.spots; return Object.keys(K).map(id => ({ id: +id, u: this.sim.units[id], x: K[id].x, y: K[id].y, lv: K[id].lv, r: K[id].r || 0, cls: K[id].snd ? ['', 'inf', 'gun', 'veh'][K[id].snd] : this.sim.units[id].cls, age: this.sim.t - K[id].seen })).filter(e => this.sim.alive(e.u) && e.age < 90); }
   think() { for (const _ of this.plan()); }
+  // 목표가 멀고 적이 가까이 없으면 전차에 보병을 태워 함께 간다. 소련군은 1942년부터 흔히 그랬고, 독일군은 가끔이다
+  lift() {
+    const sim = this.sim, S = this.mine(), far = q => { let d = 1e9; for (const o of sim.objs) if (o.own !== this.s) d = Math.min(d, dist2d(q.x, q.y, o.x, o.y)); return d; }, hot = q => this.enemies(q).some(e => dist2d(e.x, e.y, q.x, q.y) < 420);
+    if (sim.def === this.s) return; const p = this.s === SU ? sim.cfg.y > 42 ? .9 : .45 : .35;
+    for (const c of S) {
+      if (c.cls !== 'veh' || c.lt || c.pax.length || c.spd > .5 || c.immob || c.keep || !sim.paxCap(c) || c.supp > 10 || c.vt >= 0) continue; const D = far(c); if (D < 380 || D > 1e8 || hot(c)) continue; if (!c.fe) { c.fe = 1; if (!sim.D(c).pax && !this.r.chance(p)) { c.lt = 1; continue; } }
+      const R = D > 600 && c.fe < 2 ? 460 : 105, L = S.filter(u => { const d = sim.D(u); return u.cls === 'inf' && u.st === ST.OK && !d.mort && !d.fo && !u.keep && !u.bd && u.supp < 10 && !(u.orders[0] && u.orders[0].k === 'mount') && sim.canMount(u, c) && !hot(u) && !S.some(q => q !== c && q.fe === 2 && q.ft === u.id && q.rw > sim.t) && dist2d(u.x, u.y, c.x, c.y) < R; }).sort((a, b) => dist2d(a.x, a.y, c.x, c.y) - sim.nOK(a) * 14 - dist2d(b.x, b.y, c.x, c.y) + sim.nOK(b) * 14);
+      const u = L[0]; if (!u) { c.lt = 1; continue; }
+      if (dist2d(u.x, u.y, c.x, c.y) > 105) { const a = Math.atan2(c.y - u.y, c.x - u.x); sim.clear(c); c.fe = 2; c.ft = u.id; if (sim.order(c, 'quick', u.x + Math.cos(a) * 14, u.y + Math.sin(a) * 14)) { c.rw = sim.t + 110; sim.clear(u); u.rw = sim.t + 110; } else c.lt = 1; continue; } // 멀리 있으면 태우러 간다
+      c.lt = 1; u.rw = 0; sim.clear(u); if (sim.order(u, 'mount', c.x, c.y, { tid: c.id })) { sim.clear(c); c.rw = sim.t + 70; }
+    }
+  }
   // 명령을 부대 하나씩 나눠 세운다. 실시간 전투는 여러 화면에 나눠 돌려 끊기지 않게 한다
   *plan() {
     const sim = this.sim; if (!this.mem.goal) this.setup(); const m = sim.map, defend = sim.def === this.s, dir = this.s === GE ? 1 : -1;
     // 위험 지도: 노출된 셀은 비용 증가
     const DG = sim.cfg.big ? yield* this.danger() : null, BW = Math.ceil(m.nx / 4), dg = DG ? (x, y) => DG[(Math.floor(clamp(y, 0, m.H - 1) / 32)) * BW + Math.floor(clamp(x, 0, m.W - 1) / 32)] : null; this.dg = dg;
     const risk = DG ? k => .9 * (1 - TT[m.t[k]].con) + 1.1 * Math.min(4, DG[(((k / m.nx) | 0) >> 2) * BW + ((k % m.nx) >> 2)]) : k => .9 * (1 - TT[m.t[k]].con);
+    this.lift();
     for (const gk in this.mem.goal) {
       const g = sim.groups[gk], us = g.u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (!us.length) continue;
       let o = sim.objs[this.mem.goal[gk]];
@@ -82,14 +95,33 @@ class Commander {
     for (const e of L) { const z = m.hAt(e.x, e.y) + (e.cls === 'veh' ? 2 : 1.2), R = e.cls === 'inf' ? 700 : 1200; for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) { const x = i * 32 + 16, y = j * 32 + 16; if (x > m.W || y > m.H || dist2d(x, y, e.x, e.y) > R) continue; if (m.los(e.x, e.y, z, x, y, m.hAt(x, y) + 1.5) > .1) D[j * BW + i]++; if (++c % 80 === 0) yield; } }
     return D;
   }
+  // 적이 든 건물: 먼저 기관총과 전차로 창을 누르고, 눌리면 가까운 분대가 돌입한다
+  assault(u, us, E) {
+    const sim = this.sim, d = sim.D(u), m = sim.map, r = this.r; if (!sim.canStorm(u) || d.sup || d.hq || d.fo || d.at || d.stealth || sim.nOK(u) < Math.max(4, u.men.length * .5) || u.fat > 75 || u.supp > 35) return false;
+    const mine = m.bldAt(u.x, u.y), hold = sim.def === this.s; let b = null, bd = 1e9, L = null; const lim = hold ? 45 : 110; const B = new Map();
+    for (const e of E) { if (e.cls !== 'inf' || e.r > 8 || e.age > 60) continue; const q = m.bldAt(e.x, e.y); if (!q) continue; (B.get(q) || B.set(q, []).get(q)).push(e); }
+    for (const [q, l] of B) { const D = dist2d(u.x, u.y, q.x, q.y), v = D + l.length * 22; if (D < lim && v < bd) { bd = v; b = q; L = l; } } if (!b) return false; bd = dist2d(u.x, u.y, b.x, b.y); // 가깝고 적이 적은 건물부터
+    const F = sim.units.filter(f => f.s === u.s && f !== u && sim.alive(f) && dist2d(f.x, f.y, b.x, b.y) < 450), go = F.filter(f => f.orders[0] && f.orders[0].k === 'storm' && f.orders[0].b === b.id).length; if (go > 1) return false;
+    if (mine === b) { sim.clear(u); return sim.order(u, 'storm', b.x, b.y); }
+    const quiet = L.filter(e => e.u.supp > 38 || e.u.st >= ST.PIN || sim.t - e.u.shotT > 25).length >= L.length * .6, men = L.reduce((a, e) => a + (e.u.s !== this.s ? sim.nOK(e.u) : 0), 0), wait = u.stW && u.stW[0] === b.id ? sim.t - u.stW[1] : 0; if (!u.stW || u.stW[0] !== b.id) u.stW = [b.id, sim.t];
+    const near = F.filter(f => f.cls === 'inf' && dist2d(f.x, f.y, b.x, b.y) < 120 && sim.canStorm(f)).reduce((a, f) => a + sim.nOK(f), sim.nOK(u));
+    if (quiet && near >= men * .9 || wait > 115 && near >= men * 1.4) { sim.clear(u); u.tf = null; if (sim.order(u, 'storm', b.x, b.y)) return true; }
+    let n = 0; for (const f of F.concat(bd > 25 ? [u] : [])) { const w = sim.D(f); if (n > 3 || f.tf || f.as || f.st > ST.OK || w.mort || w.fo || f.cls === 'veh' && f.vt >= 0 || f.cls === 'gun' && !(f.he > 6)) continue; if (f.cls === 'inf' && dist2d(f.x, f.y, b.x, b.y) > 300) continue; if (sim.losP(f, b.x, b.y) < .05) continue; f.tf = { x: b.x, y: b.y, exp: sim.t + 45 }; n++; }
+    if (n && bd < 60 && !u.orders.length) return true; return false;
+  }
   unit(u, i, us, o, E, hold, counter, risk, dir) {
     const sim = this.sim, d = sim.D(u), m = sim.map, r = this.r, D = dist2d(u.x, u.y, o.x, o.y);
     if (u.pax.length && (D < 230 || E.some(e => dist2d(e.x, e.y, u.x, u.y) < 300))) sim.dismount(u);
+    if (u.bd) return; if (u.rw > sim.t && !(u.fe === 2 && !u.lt || u.cls === 'inf')) { if (u.pax.length ? !u.pax.some(i => sim.units[i].bd) : !sim.units.some(q => q.s === u.s && sim.alive(q) && q.orders[0] && q.orders[0].k === 'mount' && q.orders[0].tid === u.id)) u.rw = 0; else if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 300)) return; } else if (u.rw > sim.t && !E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380)) return;
+    if (u.orders[0] && u.orders[0].k === 'mount') { const c = sim.units[u.orders[0].tid]; if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380) && c && sim.alive(c) && c.spd < 2) return; sim.clear(u); }
     if (u.supp > 45 || u.immob || u.keep) return;
     if (u.tf && u.tf.exp && sim.t > u.tf.exp) u.tf = null;
     const seen = Object.keys(u.spots).filter(id => sim.valid(u, +id)).map(id => sim.units[id]);
     // 간접 지원: 최근 확인된 적 위치에 제압사격
     if (!u.tf && !seen.length && (d.sup || u.cls === 'veh' && u.he > 12 && !hold) && r.chance(.5)) { const c = E.filter(e => e.cls !== 'veh' && e.r < 35 && e.age < 45 && dist2d(e.x, e.y, u.x, u.y) < sim.range(u) * .8 && !sim.units.some(f => f.s === u.s && sim.alive(f) && dist2d(f.x, f.y, e.x, e.y) < 30)); if (c.length) { const e = r.pick(c); if (d.mort || sim.losP(u, e.x, e.y) > .06) { u.tf = { x: e.x, y: e.y, exp: sim.t + 35 }; return; } } }
+    if (u.as || u.orders[0] && u.orders[0].k === 'storm') return;
+    if (u.cls === 'inf' && this.assault(u, us, E)) return;
+    if (u.cls === 'gun' && u.orders.length && seen.some(e => e.cls === 'veh' || dist2d(e.x, e.y, u.x, u.y) < 700)) { sim.clear(u); return; } // 밀고 가다 적을 보면 그 자리에 편다
     if (u.orders.length && r.chance(.75)) return;
     if (u.cls === 'gun') { if (!d.mv || hold || seen.length || D < 260) return; }
     if (d.sup || d.fo === 2) { // 지원화기: 목표가 보이는 사격 진지로
