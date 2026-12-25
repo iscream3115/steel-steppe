@@ -51,6 +51,7 @@ class GameMap {
   hAt(x, y) { return this.t[this.ci(x, y)] === T.BRIDGE ? this.deck : this.rawH(x, y); }
 
   gen() {
+    if (this.p.range) return this.genRange();
     const p = this.p, r = new RNG(p.seed), { nx, ny, W, H, t } = this, s = p.seed;
     const th = p.theme, winter = p.season === 'winter';
     const amp = { steppe: 27, village: 19, forest: 19, marsh: 7, town: 12, city: 5 }[th];

@@ -173,8 +173,8 @@ class Turf {
     return { g: g.d.slice(0, g.n * 16), f: fl.d.slice(0, fl.n * 16) };
   }
   update() {
-    const W = this.W, R = W.R, cam = R.cam, G = W.dynB.grass, F = W.dynB.flower; if (cam.dist > 170) { G.hide = F.hide = 1; return; } G.hide = F.hide = 0;
-    const st = [1.5, .9, .75][R.q], r = [30, 50, 74][R.q], x = lerp(R.eye[0], cam.x, .55), y = lerp(R.eye[2], cam.y, .55); R.turfC = [x, y, r];
+    const W = this.W, R = W.R, cam = R.cam, G = W.dynB.grass, F = W.dynB.flower; if (cam.dist * R.zk > 170) { G.hide = F.hide = 1; return; } G.hide = F.hide = 0;
+    const st = [1.5, .9, .75][R.q], r = [30, 50, 74][R.q], k0 = R.zk < 1 ? clamp(1 - r * .5 / cam.dist, .55, 1) : .55, x = lerp(R.eye[0], cam.x, k0), y = lerp(R.eye[2], cam.y, k0); R.turfC = [x, y, r];
     const H = W.sim.holes || [], n = W.ncr + H.length; if (n !== this.n || st !== this.st) { this.C.clear(); this.key = ''; this.n = n; this.st = st; }
     const ci = Math.floor(x / 9), cj = Math.floor(y / 9), key = ci + ',' + cj; if (key === this.key) return;
     let hs = null, done = 1; const t0 = performance.now(), k = Math.ceil(r / 9) + 1, L = [];

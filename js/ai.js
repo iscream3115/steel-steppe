@@ -5,7 +5,7 @@ class Commander {
   mine() { return this.sim.units.filter(u => u.s === this.s && this.sim.alive(u)); }
   // 배치 구역 [x0,x1]
   static zone(sim, s) {
-    const W = sim.map.W, t = sim.cfg.type; let a, b;
+    const W = sim.map.W, t = sim.cfg.type; let a, b; if (sim.cfg.range) return (s === GE) === (s === sim.cfg.att) ? [0, 200] : [W - 200, W];
     if (t !== 'attack') { a = 0; b = .17; } else if (s === sim.cfg.att) { a = 0; b = .16; } else { a = 0; b = sim.cfg.big ? .48 : .6; }
     return s === GE ? [a * W, b * W] : [W - b * W, W - a * W];
   }
@@ -20,6 +20,7 @@ class Commander {
   }
   view(x, y, h, pts) { const m = this.sim.map; let v = 0; const b = m.bldAt(x, y), z = m.hAt(x, y) + h + (b ? (b.fl - 1) * 3 : 0); for (const p of pts) v += m.los(x, y, z, p[0], p[1], m.hAt(p[0], p[1]) + 1.2) > .1 ? 1 : 0; return v / pts.length; }
   deploy() {
+    if (this.sim.cfg.range) return this.rangeUp();
     const sim = this.sim, m = sim.map, [z0, z1] = Commander.zone(sim, this.s), dir = this.s === GE ? 1 : -1;
     const us = sim.units.filter(u => u.s === this.s && u.st !== ST.OFF), groups = sim.groups.filter(g => g.s === this.s && !g.arr);
     const defend = sim.def === this.s; const inZ = x => x >= z0 + 3 && x <= z1 - 3;
@@ -47,7 +48,7 @@ class Commander {
       });
     }
   }
-  setup(human) { // 시작 직후 계획 수립
+  setup(human) { if (this.sim.cfg.range) return; // 시작 직후 계획 수립
     const sim = this.sim, gs = sim.groups.map((g, i) => i).filter(i => sim.groups[i].s === this.s);
     this.mem.goal = {}; let k = 0;
     const O = sim.objs.map((o, i) => i).sort((a, b) => sim.objs[b].pts - sim.objs[a].pts), seq = [0, 0, 1, 0, 2, 0, 1];
@@ -73,6 +74,7 @@ class Commander {
   }
   // 명령을 부대 하나씩 나눠 세운다. 실시간 전투는 여러 화면에 나눠 돌려 끊기지 않게 한다
   *plan() {
+    if (this.sim.cfg.range) return;
     const sim = this.sim; if (!this.mem.goal) this.setup(); const m = sim.map, defend = sim.def === this.s, dir = this.s === GE ? 1 : -1;
     // 위험 지도: 노출된 셀은 비용 증가
     const DG = sim.cfg.big ? yield* this.danger() : null, BW = Math.ceil(m.nx / 4), dg = DG ? (x, y) => DG[(Math.floor(clamp(y, 0, m.H - 1) / 32)) * BW + Math.floor(clamp(x, 0, m.W - 1) / 32)] : null; this.dg = dg;

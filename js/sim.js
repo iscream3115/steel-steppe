@@ -46,7 +46,7 @@ class Sim {
     this.wx = WEATHER[cfg.weather] || WEATHER.clear;
     this.ground = cfg.season === 'winter' ? 'snow' : (cfg.season === 'autumn' || cfg.season === 'spring' || this.wx.rain) ? 'mud' : 'dry';
     this.known = [{}, {}]; this.msgs = []; this.mcount = 0;
-    this.def = cfg.type === 'attack' ? 1 - cfg.att : -1;
+    this.def = cfg.type === 'attack' ? 1 - cfg.att : -1; this.rg = cfg.range ? this.def : -1; // rg: 사격장에서 표적이 된 쪽 (js/range.js)
     this.objs = this.map.objs.map(o => Object.assign({ own: this.def }, o));
     for (const s of [0, 1]) {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
@@ -124,8 +124,9 @@ class Sim {
   }
   start() {
     this.started = true; this.holes = [];
-    for (const u of this.units) if (u.s === this.def && u.cls === 'inf' && this.alive(u) && u.st !== ST.RIDE && ![T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL].includes(this.map.type(u.x, u.y))) for (const m of u.men) if (!m.cv || m.cv < .7) { this.holes.push([+m.gx.toFixed(2), +m.gy.toFixed(2), this.map.ci(u.x, u.y), +u.h.toFixed(2)]); m.cv = 1; }
-    for (const u of this.units) if (u.s === this.def && u.cls !== 'veh' && this.alive(u) && this.map.type(u.x, u.y) !== T.BLDG) this.map.fort[this.map.ci(u.x, u.y)] = 1;
+    for (const u of this.units) if (u.s === this.def && u.cls === 'inf' && u.rk !== 'open' && this.alive(u) && u.st !== ST.RIDE && ![T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL].includes(this.map.type(u.x, u.y))) for (const m of u.men) if (!m.cv || m.cv < .7) { this.holes.push([+m.gx.toFixed(2), +m.gy.toFixed(2), this.map.ci(u.x, u.y), +u.h.toFixed(2)]); m.cv = 1; }
+    for (const u of this.units) if (u.s === this.def && u.cls !== 'veh' && u.rk !== 'open' && this.alive(u) && this.map.type(u.x, u.y) !== T.BLDG) this.map.fort[this.map.ci(u.x, u.y)] = 1;
+    if (this.rg >= 0) this.rangeStart();
   }
 
   // ---- 메인 스텝
@@ -135,7 +136,7 @@ class Sim {
     for (const u of this.units) {
       if (u.st === ST.OFF && this.t >= (u.arr - 1) * TURN) this.arrive(u);
       if (u.st === ST.RIDE) { this.rideOn(u); continue; } if (u.bd) this.boardStep(u);
-      if (!this.alive(u)) continue;
+      if (!this.alive(u)) continue; if (u.s === this.rg) { this.rangeStep(u); continue; }
       this.updState(u);
       if ((tk + u.id) % 10 === 0) this.spot(u);
       if ((tk + u.id) % 5 === 0) this.pickTargets(u);
@@ -145,7 +146,7 @@ class Sim {
     this.updProj(); this.updArty();
     if (tk % 20 === 0) this.updC2();
     if (tk % 5 === 0) this.updKnown();
-    if (tk % 10 === 0) this.updObjs();
+    if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
   }
   arrive(u) {
     const g = this.groups[u.g], i = g.u.indexOf(u.id); let y = this.map.H / 2 + (i - g.u.length / 2) * 14;
@@ -187,12 +188,13 @@ class Sim {
   nerve(u) { return (38 + u.xp * 17) * (.55 + .45 * clamp(u.mor, 0, 100) / 100); } // 사격이 쏟아지는 속에서 버티는 시간 (초)
   nearEnemy(u, r) { let b = null, bd = r; for (const e of this.units) if (e.s !== u.s && this.alive(e) && e.st < 2) { const d = dist2d(e.x, e.y, u.x, u.y); if (d < bd) { bd = d; b = e; } } return b; }
   flee(u, D) {
-    if (u.cls === 'gun') return;
+    if (u.cls === 'gun' || u.s === this.rg) return;
     const hx = this.homeX(u.s) ? 1 : -1; let bx = u.x + hx * D, by = u.y, bs = -1;
     for (let i = 0; i < 10; i++) { const x = clamp(u.x + hx * D * this.rng.range(.4, 1.1), 2, this.map.W - 2), y = clamp(u.y + this.rng.range(-D, D) * .6, 4, this.map.H - 4), s = this.map.cover(x, y) + this.rng.range(0, .1); if (this.map.type(x, y) !== T.WATER && s > bs) { bs = s; bx = x; by = y; } }
     this.order(u, 'fast', bx, by); u.delay = 0;
   }
   seekCover(u, R) {
+    if (u.s === this.rg) return;
     let b = null, bs = this.map.cover(u.x, u.y) + .12;
     for (let i = 0; i < 14; i++) { const a = this.rng.range(0, TAU), r = this.rng.range(6, R), x = u.x + Math.cos(a) * r, y = u.y + Math.sin(a) * r; if (x < 4 || y < 4 || x > this.map.W - 4 || y > this.map.H - 4 || !this.map.mv(this.map.ci(x, y), 'inf')) continue; const s = this.map.cover(x, y) - r * .004; if (s > bs) { bs = s; b = [x, y]; } }
     if (b) { this.order(u, 'quick', b[0], b[1]); u.delay = .5; }
@@ -276,10 +278,10 @@ class Sim {
           if (veh) ob *= open ? O[0] * (ang < 1 ? 1 : .7) * (u.cmd ? .6 : 1) : ang < .6 ? O[1] : ang < 1.9 ? O[2] : O[2] * .7;
           else ob *= D < 20 ? 1 : ang < .9 ? 1.15 : ang < 1.6 ? .6 : .25; // 보병도 등 뒤는 잘 못 본다
           if (u.arc && u.arc.w < 1 && Math.abs(angDiff(u.arc.a, Math.atan2(e.y - u.y, e.x - u.x))) < u.arc.w) ob *= 1.3; // 맡은 구역을 지켜본다
-          const look = (ev ? .5 : e.cls === 'gun' ? .3 : .28) * ob * v * (.4 + .6 * wx.light) * (fir ? 1.3 : 1) * Math.pow(160 / (D + 40), 1.8), known = p => { p.q = Math.min(1, (p.q || 0) + look); if (p.snd || p.rep) { p.snd = p.r = p.rep = 0; p.first = t; } }; // 볼수록 정체가 또렷해진다
+          const look = (ev ? .5 : e.cls === 'gun' ? .3 : .28) * ob * v * (.4 + .6 * wx.light) * (fir ? 1.3 : 1) * Math.pow(160 / (D + 40), 1.8), known = p => { p.q = this.rg >= 0 ? 1 : Math.min(1, (p.q || 0) + look); if (p.snd || p.rep) { p.snd = p.r = p.rep = 0; p.first = t; } }; // 볼수록 정체가 또렷해진다
           if (sp) ob *= sp.snd ? 1.6 : sp.rep ? 1.9 : 2.6;
-          const rate = sig * ob * v * (.45 + .55 * wx.light) * .42 * Math.pow(150 / (D + 25), 1.75), mark = P => { if (!seen.length) return; const S = P.m || (P.m = {}); for (const [i, g] of seen) if (D < 14 || r.chance(clamp(g * 24 * Math.pow(150 / (D + 25), .8) * 1, .05, .97))) { S[i] = +t.toFixed(1); e.men[i].sn = S[i]; } };
-          if (D < 14 || r.chance(1 - Math.exp(-rate))) {
+          const rate = sig * ob * v * (.45 + .55 * wx.light) * .42 * Math.pow(150 / (D + 25), 1.75), mark = P => { if (!seen.length) return; const S = P.m || (P.m = {}); for (const [i, g] of seen) if (D < 14 || this.rg >= 0 || r.chance(clamp(g * 24 * Math.pow(150 / (D + 25), .8) * 1, .05, .97))) { S[i] = +t.toFixed(1); e.men[i].sn = S[i]; } };
+          if (D < 14 || this.rg >= 0 || r.chance(1 - Math.exp(-rate))) { // 사격장의 표적은 시야만 트이면 바로 보인다
             if (!sp) { const P = u.spots[e.id] = { lv: D < 60 || rate > .5 ? 2 : 1, seen: t, first: t, x: e.x, y: e.y, los: v, vt: t }; if (seen.length) { const b = seen.reduce((a, c) => c[1] > a[1] ? c : a)[0]; P.m = { [b]: +t.toFixed(1) }; e.men[b].sn = P.m[b]; } known(P); }
             else { sp.lv = 2; sp.seen = sp.vt = t; sp.x = e.x; sp.y = e.y; sp.los = v; mark(sp); known(sp); }
             continue;
@@ -600,6 +602,7 @@ class Sim {
     const d = this.D(u), gk = u.wk ? null : d.gun, veh = u.cls === 'veh'; let bv = -1, bvs = 0, bi = -1, bis = 0;
     const forced = u.tf && u.tf.id !== undefined ? u.tf.id : -1;
     if (forced >= 0 && !this.alive(this.units[forced])) { u.tf = null; }
+    if (this.rg >= 0 && !u.tf && !u.arc) { u.vt = u.it = -1; return; } // 사격장: 표적이나 사격구역을 받은 부대만 쏜다
     const rngI = veh ? 650 : u.cls === 'gun' ? 0 : this.range(u) * (d.mort ? 1 : .8);
     for (const id in u.spots) {
       const sp = u.spots[id], e = this.units[id]; if (sp.lv < 2 || !this.valid(u, +id)) continue;
@@ -607,6 +610,7 @@ class Sim {
       if (u.tf && u.tf.id === undefined && !u.tf.light && D > 60) continue;
       if (+id !== forced && !this.inArc(u, e.x, e.y)) continue;
       if (u.hide && D > 35 && +id !== forced) continue;
+      if (this.rg >= 0 && !u.arc && +id !== forced) continue;
       const ev = e.cls === 'veh', ed = this.D(e), near = 1 / (D + 120);
       if (ev) {
         let s = 0;
@@ -776,7 +780,7 @@ class Sim {
       const dv = gy + r.gauss() * gb, Da = Math.max(3, dist2d(mx, my, x, y)), ld = tg.spd ? r.gauss() * tg.spd * Da / w.mv * .6 : 0, h = this.bullet(u, mx, my, oz, Math.atan2(y - my, x - mx) + ((gx + r.gauss() * gb) * sg + ld) / Da, z + dv * (dv < 0 ? lo : 1) * sg * .8, Da, w.mv, near);
       pts.push(+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), h.k); if (h.e) hits.push(h);
     }
-    this.ev('sa', { u: u.id, x: mx, y: my, tx: L ? +L[k0].x.toFixed(2) : ax, ty: L ? +L[k0].y.toFixed(2) : ay, w: wk, n: nb, i: m ? u.men.indexOf(m) : -1, p: m ? m.p : -1, b: pts, bw: bw ? 1 : 0 });
+    this.ev('sa', { u: u.id, x: mx, y: my, tx: L ? +L[k0].x.toFixed(2) : ax, ty: L ? +L[k0].y.toFixed(2) : ay, w: wk, n: nb, i: m ? u.men.indexOf(m) : -1, p: m ? m.p : -1, b: pts, bw: bw ? 1 : 0 }); this.tally(u.id, 'n', nb);
     for (const e of this.units) {
       if (e.s === u.s || !this.alive(e)) continue;
       const q = dist2d(e.x, e.y, tg.x, tg.y), main = !pt && e.id === tg.id; if (!main && q > 12) continue;
@@ -789,7 +793,7 @@ class Sim {
       }
       this.addSupp(e, nb * w.pow * f * .62 * (1 - M.cover(e.x, e.y) * .45) * (e.men.length < 5 ? 1.15 : 1) * Math.min(1, .35 + pe * 14));
     }
-    for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; if (q.ok) this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); this.shotAt(h.e, h.i, u.id); }
+    for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; if (q.ok) this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); this.shotAt(h.e, h.i, u.id); this.tally(u.id, 'h'); }
   }
   // 탄이 지나갈 길 가까이에 있는 적 병사와 차량
   near(u, x, y, tx, ty, D) {
@@ -863,7 +867,7 @@ class Sim {
     if (F.k) { ix = u.x + (ix - u.x) / L0 * F.x; iy = u.y + (iy - u.y) / L0 * F.x; iz = F.z; if (!far) { pr.hit = -1; delete pr.gx; delete pr.gy; } if (F.b) pr.bl = F.b.id; else if (!far) delete pr.bl; }
     pr.x1 = ix; pr.y1 = iy; pr.z1 = iz === undefined ? z1 : iz; pr.t1 = this.t + balT(B0, F.x); if (pr.a === undefined) pr.a = a; pr.d = D;
     if (g.cal >= 75 && !g.heat && this.ground !== 'mud' && u.cls !== 'inf') this.haze('d', u.x + Math.cos(a) * 7, u.y + Math.sin(a) * 7, 2 + g.cal / 60, 2.6, .5); // 포구 폭풍이 일으킨 먼지
-    this.proj.push(pr); this.ev('gun', { u: u.id, g: gk, x: u.x, y: u.y, a, x1: pr.x1, y1: pr.y1, z0: pr.z0, z1: pr.z1, t1: pr.t1, b: B0 });
+    this.tally(u.id, 'sn'); this.proj.push(pr); this.ev('gun', { u: u.id, g: gk, x: u.x, y: u.y, a, x1: pr.x1, y1: pr.y1, z0: pr.z0, z1: pr.z1, t1: pr.t1, b: B0 });
   }
   // 포탄이 실제로 닿을 수 있는 조준점 [x, y, 땅에서의 높이]. 능선이나 건물에 걸리면 더 높은 곳, 다른 병사를 고른다. 없으면 null
   aimPt(u, e, tg, gk, am) {
@@ -918,7 +922,7 @@ class Sim {
     const r = this.rng, src = p.src, S = this.units[src], { B, o, d } = this.local(p, e, e.x, e.y), live = this.alive(e);
     const pen = (p.am === 'he' ? g.cal * (g.cal > 100 ? .45 : .32) : penAt(g, p.d)) * (1 + r.gauss() * .07), { rec, out } = shellHit(e.k, o, d, this.D(e).gun ? e.tur : 0, g, p.am, pen, r, this.cfg.y);
     if (!out) { p.hit = -1; const q = r.range(8, 30); p.x1 += Math.cos(p.a) * q; p.y1 += Math.sin(p.a) * q; return false; } // 그사이 움직여 빗나갔다
-    this.mark(e, rec, p.g, src, p.d); const gz = this.map.hAt(e.x, e.y), wp = v => { const w = mul3(B, v); return [e.x + w[0], gz + w[1], e.y + w[2]]; }, w = wp(out.p), n = mul3(B, out.n), rf = mul3(B, out.ref), K = out.r, pct = v => +v.toFixed(3);
+    this.tally(src, 'sh'); this.mark(e, rec, p.g, src, p.d); const gz = this.map.hAt(e.x, e.y), wp = v => { const w = mul3(B, v); return [e.x + w[0], gz + w[1], e.y + w[2]]; }, w = wp(out.p), n = mul3(B, out.n), rf = mul3(B, out.ref), K = out.r, pct = v => +v.toFixed(3);
     if (p.am === 'he' || g.heat) this.blast(w[0], w[2], g.he * .8, g.cal, src, e.id, 0, g.heat ? .35 : 1);
     const ev = { u: e.id, x: pct(w[0]), y: pct(w[2]), z: pct(w[1]), cal: g.cal, r: K, zn: out.z, n: n.map(pct), rf: rf.map(pct), run: rec.some(q => q.r === 'run') ? 1 : 0 }; if (K === 'pen') ev.pen = 1; if (K === 'ric') ev.ric = 1; if (p.am === 'he') ev.he = 1; if (g.heat) ev.heat = 1; this.ev('hit', ev);
     if (!live) return true;
@@ -1031,7 +1035,7 @@ class Sim {
   gunHit(p, g, e) {
     if (e.cls !== 'gun' || dist2d(p.gx, p.gy, e.x, e.y) > 1.5) return false;
     const r = this.rng, src = p.src, S = this.units[src], he = p.am === 'he' || g.heat, B = this.gunBox(e), side = Math.abs(angDiff(e.h + e.tur, p.a + Math.PI)) > 1, z = p.dz, l = Math.abs(p.lt), zn = l < .2 && Math.abs(z - B.y) < .25 ? 'tube' : z < .5 ? (l > B.w * .5 ? 'wheel' : 'gear') : side ? 'recoil' : 'shield';
-    (e.ghl || (e.ghl = [])).push({ t: +this.t.toFixed(2), y: +z.toFixed(2), z: +(-p.lt).toFixed(2), c: g.cal, he: he ? 1 : 0, f: side ? 0 : 1, zn, g: p.g, D: Math.round(p.d), s: src }); S.hits = (S.hits || 0) + 1;
+    this.tally(src, 'sh'); (e.ghl || (e.ghl = [])).push({ t: +this.t.toFixed(2), y: +z.toFixed(2), z: +(-p.lt).toFixed(2), c: g.cal, he: he ? 1 : 0, f: side ? 0 : 1, zn, g: p.g, D: Math.round(p.d), s: src }); S.hits = (S.hits || 0) + 1;
     this.ev('hit', { u: e.id, x: p.x1, y: p.y1, z: p.z1, cal: g.cal, r: 'pen', zn: 'gun', n: [-Math.cos(p.a), .2, -Math.sin(p.a)], rf: [0, 1, 0], run: 0, pen: 1, he: he ? 1 : 0 }); this.addSupp(e, 20 + g.cal * .3); this.txt(e, TR`${GPART[zn][1]} 명중`, 1);
     if (he) this.blast(p.x1 + Math.cos(p.a) * .3, p.y1 + Math.sin(p.a) * .3, g.he, g.cal, src, e.id, 0, g.heat ? .35 : 1);
     else for (let i = 0; i < e.men.length; i++) { const m = e.men[i]; if (!m.ok) continue; const dx = m.x - p.x0, dy = m.y - p.y0, f = Math.cos(p.a) * dy - Math.sin(p.a) * dx; if (Math.abs(f - p.lt) < .32 && z < 1.3 && r.chance(.7)) { this.casualty(e, i, src); break; } }
@@ -1085,7 +1089,7 @@ class Sim {
   }
   loss(s) { let v = 0; for (const u of this.units) if (u.s === s) { const c = this.D(u).c; v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }
   score() {
-    const tp = this.objs.reduce((a, o) => a + o.pts, 0), sc = [0, 1].map(s => Math.round(600 * this.objs.reduce((a, o) => a + (o.own === s ? o.pts : 0), 0) / tp + 400 * this.loss(1 - s)));
+    const tp = this.objs.reduce((a, o) => a + o.pts, 0) || 1, sc = [0, 1].map(s => Math.round(600 * this.objs.reduce((a, o) => a + (o.own === s ? o.pts : 0), 0) / tp + 400 * this.loss(1 - s)));
     const d = sc[0] - sc[1], w = Math.abs(d) < 90 ? -1 : d > 0 ? 0 : 1, lv = Math.abs(d) < 90 ? TR('무승부') : Math.abs(d) < 250 ? TR('전술적 승리') : Math.abs(d) < 480 ? TR('승리') : TR('완전한 승리');
     return { sc, w, lv };
   }
