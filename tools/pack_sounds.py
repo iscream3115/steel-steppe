@@ -12,14 +12,15 @@ src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'sounds'
 
 INFO = {d['key']: d for d in json.loads((root / 'tools' / 'sound_prompts.json').read_text(encoding='utf-8'))}
 # small_sounds.py 가 만드는 소리. 이미 다듬은 소리라 포화를 약하게 걸어 첫 충격을 살린다. 손동작과 맞춘 소리(sync)는 앞을 자르지 않는다
-MADE = {**{k: dict(drive=.7, sync=1) for k in ('boltop', 'boltcl', 'cock', 'clip', 'drop')}, **{k: dict(drive=.6) for k in ('mor0', 'mor1', 'mor_far', 'boom0', 'bf0_far', 'pop')}}
+MADE = {**{k: dict(drive=.7, sync=1) for k in ('boltop', 'boltcl', 'cock', 'clip', 'drop')}, **{k: dict(drive=.6) for k in ('mor0', 'mor1', 'mor_far', 'boom0', 'bf0_far', 'pop')}, **{k: dict(loop=1) for k in ('air_siren', 'air_jumo', 'air_am38')},
+        **{k: dict(drive=.6, sync=1) for k in ('air_pass', 'bombfall')}, **{f'{k}_{l}': dict(drive=.6) for k in ('boom_h', 'vya23', 'rs82') for l in ('near', 'mid', 'far')}}
 
 
-def trim(p, lim=None, half=False, drive=2.2, sync=0):
+def trim(p, lim=None, half=False, drive=2.2, sync=0, loop=0):
     with wave.open(str(p), 'rb') as w:
         ch, sw, sr, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(n)
-    if sw != 2:
+    if sw != 2 or loop:                      # 정확히 되풀이되는 반복음은 한 표본도 건드리지 않는다
         return p.read_bytes()
     a = array.array('h', raw)
     m = [sum(a[i:i + ch]) // ch for i in range(0, len(a), ch)]
@@ -53,7 +54,7 @@ def main():
         if p.suffix.lower() not in ('.wav', '.mp3', '.ogg'):
             continue
         s = p.stem.lower()
-        m = re.fullmatch(r'(.+_(?:near|mid|far))\d*', s) or re.fullmatch(r'(boom\d|mor\d|pop|boltop|boltcl|cock|clip|drop|click)(?:_\d+)?', s)
+        m = re.fullmatch(r'(.+_(?:near|mid|far))\d*', s) or re.fullmatch(r'(boom\d|mor\d|pop|boltop|boltcl|cock|clip|drop|click|air_siren|air_jumo|air_am38|air_pass|bombfall)(?:_\d+)?', s)
         if not m:
             print('이름을 알 수 없어 건너뜀:', p.name); continue
         if len(out.get(m[1], [])) >= (3 if m[1].endswith('_near') and not re.match(r'g\d|rk', m[1]) or m[1] in ('boom0', 'pop', 'boltop', 'boltcl', 'cock') else 2):

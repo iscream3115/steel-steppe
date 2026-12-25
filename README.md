@@ -73,6 +73,8 @@
 
 박격포(`mor0` 50mm, `mor1` 82mm, `mor_far`, 포탄이 포신을 내려가는 `drop`), 볼트(`boltop`, `boltcl`, `clip`), 장전 손잡이(`cock`), 작은 폭발(`boom0`과 `bf0` 수류탄·50mm, `pop` 20~37mm)은 `tools/ai/small_sounds.py`가 원음 생성부터 합성까지 한 번에 만든다. 볼트 소리는 `js/soldier.js`의 손동작 시간표에 맞춰 잘려 있으므로 동작 시간을 바꾸면 `js/audio.js`의 `shot()`, `reload()`도 맞춘다.
 
+항공 소리는 `tools/ai/air_sounds.py`가 만든다. 사이렌(`air_siren`)과 엔진(`air_jumo`, `air_am38`)은 6초마다 정확히 되풀이되는 반복음이라 `A.ring3(이름, 연결할 곳)`으로 틀고, 음높이·도플러·거리감은 부른 쪽이 정한다(사이렌은 재생 속도 1에서 390Hz, 최고 속도 급강하를 1로 본다). 한 번 나는 소리는 `A.air(이름, x, 높이, y, 지연)`이다: `vya23`, `rs82`, `air_pass`, `bombfall`(3.1초, 끝이 폭발 순간). 폭약 15kg이 넘는 폭발은 `A.boom()`이 알아서 `boom_h`를 쓴다.
+
 시나리오는 `js/data.js`의 `SCENARIOS`에 있다. `f`는 편제(`[편제, 도착 턴, 도착 위치]`), `a`는 포병, `ditch`는 대전차호, `rail`은 철길, `road`는 길을 막고 서는 편제, `hist`는 실제 전투와 편제 설명이다. 균형은 `node tests/battle.js 시나리오id 8` 로 확인한다.
 
 `par`는 비슷한 솜씨로 싸웠을 때의 점수 차(독일 - 소련)다. 실제 전황처럼 기운 전투를 허용하고, 결과 화면은 이 값과 견주어 평가한다. 병력을 바꾸면 자동 전투로 다시 잰다.
