@@ -17,7 +17,7 @@ SRC = {
 }
 
 
-def raws():
+def raws(SRC=SRC):
     todo = [(k, s) for k, v in SRC.items() for s in v[2] if not (RAW / f'{k}_{s}.wav').exists()]
     if not todo: return
     import os, sa3
@@ -26,7 +26,7 @@ def raws():
     for k, s in todo: a = g.make(SRC[k][0], SRC[k][1], s); sa3.save(RAW / f'{k}_{s}.wav', a / np.abs(a).max() * .95); print('원음', k, s, flush=True)
 
 
-def load(k, i):
+def load(k, i, SRC=SRC):
     with wave.open(str(RAW / f'{k}_{SRC[k][2][i]}.wav')) as w: a = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(float).reshape(-1, w.getnchannels()).mean(1)
     return a / abs(a).max()
 
@@ -125,4 +125,4 @@ def main():
         save(f'clip_{k}', cut(load('clip', i), .06, .5, 0)[0]); d = load('drop', i); save(f'drop_{k}', tail(band(d[int(.02 * SR):int(.62 * SR)], 250, 9000), .12))
 
 
-main()
+if __name__ == '__main__': main()
