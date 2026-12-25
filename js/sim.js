@@ -246,7 +246,7 @@ class Sim {
   spot(u) {
     const d = this.D(u), wx = this.wx, M = this.map, r = this.rng, t = this.t, veh = u.cls === 'veh', tk = Math.floor(this.tick / 10) + u.id; let ox = u.x, oy = u.y, oz = this.eyeZ(u), oh = u.h + u.tur, op = 0;
     if (!veh) { const bl = M.bldAt(u.x, u.y); let L = u.men.filter(m => m.ok && !(m.wu > t)); if (bl && bl.wn) { const W = L.filter(m => m.wi >= 0 && bl.wn[m.wi]); if (W.length) L = W; } if (!L.length) return; const m = L[tk % L.length]; ox = m.x ?? u.x; oy = m.y ?? u.y; oh = m.h ?? u.h; op = m.p ?? 0; oz = M.hAt(ox, oy) + (m.z || 0) + (EYE[op] || 1.5); }
-    const O = veh ? OPT[u.k] || OPT.mid : null, open = veh && (d.open || u.ht);
+    const O = veh ? OPT[u.k] || OPT.mid : null, open = veh && (d.open || u.ht), shutV = veh && !open; // 해치를 닫으면 좁은 관측창으로 땅에 붙은 병사를 가려내기 어렵다
     for (const e of this.units) {
       if (e.s === u.s || !this.alive(e)) continue;
       const D = dist2d(ox, oy, e.x, e.y), ev = e.cls === 'veh', sp = u.spots[e.id], fir = t - e.shotT < 4, big = t - e.recT < 5;
@@ -264,7 +264,7 @@ class Sim {
           for (const [i, n] of Q) {
             const m = e.men[i], X = m.x ?? e.x, Y = m.y ?? e.y, B = MBODY[m.p] || MBODY[0], eb = M.inB(X, Y), fm = t - (m.ft ?? -99) < 3; if (eb && eb !== M.bldAt(ox, oy) && !(this.atWin(m, eb) && this.covers(eb.wn[m.wi], Math.atan2(oy - Y, ox - X)))) continue;
             const q = this.see(ox, oy, oz, X, Y, M.hAt(X, Y) + (m.z || 0) + B[2] * .85, u.id, e.id, 1); if (q <= .06) continue;
-            const g = .075 * (SHOW[m.p] ?? 1) * MOTION(m.v || 0, t - (m.mvT ?? -99)) * hid * (fm ? 7 : 1) * (1 - M.conceal(X, Y) * (fm ? .5 : .92)) * (m.cv && m.cv < 1 && !(m.v > .5) ? 1 - m.cv * .5 : 1); v = Math.max(v, q); sig += g * q * n + (fm ? .13 : 0); seen.push([i, g * q]);
+            const g = .075 * (shutV ? SHOW[m.p] < .6 ? fm ? .6 : .35 : SHOW[m.p] < 1.1 ? .65 : .85 : 1) * (SHOW[m.p] ?? 1) * MOTION(m.v || 0, t - (m.mvT ?? -99)) * hid * (fm ? 7 : 1) * (1 - M.conceal(X, Y) * (fm ? .5 : .92)) * (m.cv && m.cv < 1 && !(m.v > .5) ? 1 - m.cv * .5 : 1); v = Math.max(v, q); sig += g * q * n + (fm ? .13 : 0); seen.push([i, g * q]);
           }
           if (seen.length) sig = (sig / v + .02) * (ed.stealth ? .5 : 1);
           if (e.cls === 'gun') { const q = this.see(ox, oy, oz, e.x, e.y, M.hAt(e.x, e.y) + (ed.big ? 1.9 : .95), u.id, e.id, 1); if (q > .06) { v = Math.max(v, q); sig += (ed.big ? .9 : .38) * (1 - M.conceal(e.x, e.y) * (fir ? .5 : .92)) * um * (fir ? 2 : 1); } }
@@ -284,7 +284,7 @@ class Sim {
             else { sp.lv = 2; sp.seen = sp.vt = t; sp.x = e.x; sp.y = e.y; sp.los = v; mark(sp); known(sp); }
             continue;
           }
-          if (sp && sp.lv === 2) { sp.los = v; sp.vt = t; if (r.chance(!ev && um < .5 && !fir ? .5 : .75)) { sp.seen = t; sp.x = e.x; sp.y = e.y; mark(sp); known(sp); } continue; } // 이미 본 표적은 쉽게 놓치지 않는다
+          if (sp && sp.lv === 2) { sp.los = v; sp.vt = t; if (r.chance(!ev && um < .5 && !fir ? shutV ? .22 : .5 : .75)) { sp.seen = t; sp.x = e.x; sp.y = e.y; mark(sp); known(sp); } continue; } // 이미 본 표적은 쉽게 놓치지 않는다
         }
       }
       if (sp) { if (ev || !(t - (sp.vt ?? -9) < 2.6)) sp.los = 0; }
@@ -512,7 +512,7 @@ class Sim {
     if (!b) return via ? [tx, ty] : null; let r = null, bd = 1e9; for (const i of [-1, 1]) for (const j of [-1, 1]) { const x = b.x + i * (X(b) + .95), y = b.y + j * (Z(b) + .95), d = Math.hypot(x - m.x, y - m.y); if (d < .7) continue; const v = d + Math.hypot(tx - x, ty - y) + cut(b, m.x, m.y, x, y) * 40 + (M.inB(x, y) ? 25 : 0); if (v < bd) { bd = v; r = [x, y]; } } return r;
   }
   // ---- 간격 인식. 트인 곳에서는 넓게, 숲·건물 곁과 길에서는 좁게, 포격을 받은 뒤에는 더 넓게 벌린다
-  gap(u) { const M = this.map, c = M.cover(u.x, u.y), t = M.type(u.x, u.y); let g = t >= T.ROAD && t <= T.PAVED ? .95 : c > .45 ? .85 : c > .2 ? 1 : 1.2; if (g > .9) for (let i = 0; i < 4; i++) if (M.bldAt(u.x + (i < 2 ? i * 16 - 8 : 0), u.y + (i > 1 ? i * 16 - 40 : 0))) { g = .85; break; } return this.t - (u.shT ?? -99) < 90 ? g * 1.3 : g; }
+  gap(u) { const M = this.map, c = M.cover(u.x, u.y), t = M.type(u.x, u.y); let g = t >= T.ROAD && t <= T.PAVED ? .95 : c > .45 ? .85 : c > .2 ? 1.15 : 1.75; if (g > .9) for (let i = 0; i < 4; i++) if (M.bldAt(u.x + (i < 2 ? i * 16 - 8 : 0), u.y + (i > 1 ? i * 16 - 40 : 0))) { g = .85; break; } return this.t - (u.shT ?? -99) < 90 ? g * (g > 1.5 ? 1.2 : 1.3) : g; }
   // 비켜야 할 덩치: 차량과 잔해, 포 [유닛, cos, sin, 앞뒤 반, 좌우 반]
   hulls(u, now) {
     let L = this._ob; if (!L || now) { L = []; for (const e of this.units) if (e.cls !== 'inf' && e.st !== ST.OFF && e.st !== ST.RIDE && e.st !== ST.GONE) { const d = this.D(e), g = e.cls === 'gun'; L.push([e, Math.cos(e.h), Math.sin(e.h), g ? d.big ? 3.2 : 1.7 : d.dim[0] / 2, g ? d.big ? 1.8 : .9 : d.dim[1] / 2]); } if (!now) this._ob = L; }
@@ -662,6 +662,7 @@ class Sim {
       else if (T0) { tg = T0; cox = T0.light; }
       else if (u.it >= 0 && (u.cls === 'gun' ? u.he > 0 || this.units[u.it].cls === 'gun' && u.ap > 0 : 1)) { e = this.units[u.it]; cox = u.tf && u.tf.light; }
       if (e) tg = e;
+      if (e && u.cls === 'veh' && e.cls === 'inf' && !cox && !(u.tf && u.tf.id === e.id) && this.spare(u, e, d)) cox = 1;
       const still = Math.abs(u.tur) < .02;
       if (tg) {
         const a = Math.atan2(tg.y - u.y, tg.x - u.x), rel = angDiff(u.h, a), lim = d.kind === 'tank' || d.kind === 'car' ? 9 : d.big ? 9 : u.cls === 'gun' ? .45 : .18;
@@ -677,7 +678,7 @@ class Sim {
           if (am && los > .04 && e && !this.aimPt(u, e, tg, d.gun, am)) u.rl = .5; // 보이지만 포탄이 넘어가지 못한다
           else if (am && los > .04 && !this.blocked(u, null, tg, bal(d.gun, am))) {
             u[am]--; u.rl = GUN[d.gun].rl * (1.45 - u.xp * .13) * this.rng.range(.9, 1.15) * (u.crew && u.crew < d.crew ? 1.35 : 1) * (d.cls === 'gun' ? 1 + (1 - this.nOK(u) / u.men.length) : 1) * (gp.recoil ? 2.4 : 1) * (GUN[d.gun].auto ? clamp(.6 + D / 700, .7, 1.8) : 1) + (GUN[d.gun].auto ? 0 : clamp((D - 300) / 400, 0, 2.5)); // 멀면 탄착을 보고 고쳐 겨눈 뒤 쏜다
-            this.shell(u, d.gun, e, tg, am, mv); u.shots++;
+            this.shell(u, d.gun, e, tg, am, mv); u.shots++; if (u.cls === 'veh' && e && e.cls === 'inf' && am === 'he' && !GUN[d.gun].auto && u.shots % 3 === 0) u.rl += 3 + dist2d(u.x, u.y, e.x, e.y) / 160; // 흙먼지가 가라앉기를 기다려 효과를 살핀다
           }
         }
       } else if (!still && !mv) { const r = 8 * DEG * DT; if (u.arc) { const w = angDiff(u.h, u.arc.a), l = d.kind === 'tank' ? 9 : .18; u.tur += clamp(angDiff(u.tur, clamp(w, -l, l)), -r, r); } else u.tur += clamp(-u.tur, -r, r); }
@@ -749,6 +750,13 @@ class Sim {
     }
   }
   // 한 발씩 실제로 날려 보낸다. 겨눈 병사에서 벗어난 탄은 그 방향으로 계속 날아가 다른 병사, 벽, 나무, 땅에 맞는다
+  // 스스로 쏠 때 보병에게 고폭탄을 아끼는가. 직접 찍은 표적과 지면 사격에는 따지지 않는다
+  spare(u, e, d) {
+    const q = this.D(e), D = dist2d(u.x, u.y, e.x, e.y); if (D < 60) return false; const key = q.sup || q.at || e.faust, spg = d.kind === 'spg', n = (this.seenMen(u, e) || []).length;
+    if (e.supp > 85 && !spg) return true; // 이미 머리를 못 든다. 기관총이면 된다
+    if (u.he <= d.he * .25 && !key) return true; // 남은 고폭탄은 기관총과 대전차 화기 몫이다
+    return !key && n < 2 && D > 120;
+  }
   // 이 거리에서 한 번에 쏠 발수, 간격 배수, 끊어 쏠 때의 정확도
   cadence(w, D) {
     const c = cadOf(w), T = CAD[c], d = D * CADH[c] / w.half; let i = 1; while (i < T.length - 1 && d > T[i][0]) i++; const [a, b] = [T[i - 1], T[i]], q = clamp((d - a[0]) / (b[0] - a[0]), 0, 1), f = lerp(a[1], b[1], q);
@@ -785,10 +793,10 @@ class Sim {
   }
   // 탄이 지나갈 길 가까이에 있는 적 병사와 차량
   near(u, x, y, tx, ty, D) {
-    const c = (tx - x) / D, s = (ty - y) / D, I = [], V = [];
+    const c = (tx - x) / D, s = (ty - y) / D, I = [], V = []; // 간격이 넓은 분대는 중심에서 멀리까지 퍼져 있다
     for (const e of this.units) {
-      if (e.st === ST.OFF || e.st === ST.RIDE && !this.ext(e) || e.st === ST.GONE || e.id === u.id) continue; const dx = e.x - x, dy = e.y - y, f = dx * c + dy * s; if (f < 2 - 20 || f > D + 240) continue;
-      if (Math.abs(dy * c - dx * s) > 24 + f * .03) continue;
+      if (e.st === ST.OFF || e.st === ST.RIDE && !this.ext(e) || e.st === ST.GONE || e.id === u.id) continue; const dx = e.x - x, dy = e.y - y, f = dx * c + dy * s; if (f < 2 - 34 || f > D + 240) continue;
+      if (Math.abs(dy * c - dx * s) > 36 + f * .03) continue;
       if (e.cls === 'veh') { if (e.s !== u.s || !this.alive(e)) V.push(e); } else if (e.s !== u.s && this.active(e) && e.st !== ST.SURR) I.push(e);
     }
     return { I, V };
@@ -968,7 +976,7 @@ class Sim {
     if (he >= .1 && M.type(x, y) !== T.WATER) this.haze('d', x, y, .8 + 3.4 * Math.pow(he, .36), 5 + 2.5 * Math.pow(he, .36), { dry: .9, snow: .75, mud: .6 }[this.ground]);
     const hb = M.bldAt(x, y), z0 = M.hAt(x, y) + (air ? 6 : .5); const bf = !hb ? 0 : arc && iz === undefined ? hb.fl - 1 : iz === undefined ? 0 : clamp(Math.floor((iz - hb.z) / 3), 0, hb.fl - 1); if (hb && he >= .4) this.hitBld(hb, he * 14);
     for (const u of this.units) {
-      if (!this.alive(u) && !this.ext(u) || u.id === skip && u.cls === 'veh') continue; const D = dist2d(x, y, u.x, u.y); if (D > fr + 16) continue;
+      if (!this.alive(u) && !this.ext(u) || u.id === skip && u.cls === 'veh') continue; const D = dist2d(x, y, u.x, u.y); if (D > fr + (u.cls === 'veh' ? 16 : 36)) continue;
       if (u.cls === 'veh') {
         const d = this.D(u), S = side !== u.s ? src : -1; if (he > .03 && D < Math.max(R * .5, F * .8) + 2) this.scar(u, x, y, he, cal, arc);
         if (u.ht && D < F * 2.5) { u.hsT = this.t; if (r.chance(.3 * (1 - Math.exp(-.35 * (F / Math.max(D, 1)) ** 2)))) { this.hatchHit(u, TR('파편상')); if (!this.alive(u)) continue; } }
