@@ -27,7 +27,7 @@ const GLSL_SKY = `
 uniform vec3 uSun,uSunC,uAmb,uFogC,uTop,uEye;uniform float uFog,uHb;
 vec3 glow(vec3 d){float s=max(dot(d,uSun),0.);return uSunC*(pow(s,5.)*.09+pow(s,32.)*.14);}
 vec3 skyc(vec3 d){return mix(uFogC,uTop,pow(clamp(d.y,0.,1.),.5));}
-vec3 fog(vec3 c,vec3 w){vec3 d=w-uEye;float l=length(d);d/=l;float a=clamp((w.y-uEye.y)*.016,-12.,12.),g=exp(-clamp((uEye.y-uHb)*.016,-1.,12.))*(abs(a)>.001?(1.-exp(-a))/a:1.);return mix(c,uFogC+glow(d),1.-exp(-pow(l*uFog*mix(1.,min(g,1.6),.75),1.5)));}
+vec3 fog(vec3 c,vec3 w){vec3 d=w-uEye;float l=length(d);d/=l;float a=clamp((w.y-uEye.y)*.016,-12.,12.),g=exp(-clamp((uEye.y-uHb)*.016,-1.,12.))*(abs(a)>.001?(1.-exp(-a))/a:1.);float up=smoothstep(40.,250.,w.y-uEye.y);return mix(c,mix(uFogC,skyc(d),up)+glow(d),1.-exp(-pow(l*uFog*mix(1.,min(g,1.6),mix(.75,.95,up)),1.5)));}
 `;
 const GLSL_LIGHT = GLSL_SKY + `
 uniform vec3 uGnd;uniform vec4 uCs;uniform float uFrm,uEk;uniform samplerCube uEnv;uniform float uSnow,uWet,uSoft,uWarm;uniform mat4 uSM[4];uniform vec4 uSR,uSB;uniform int uSN;uniform highp sampler2DShadow uShadow;uniform highp sampler2D uShRaw;uniform sampler2D uDet;uniform vec4 uLP[10];uniform vec3 uLC[10];uniform int uLN;
@@ -65,7 +65,7 @@ uniform mat4 uVP;uniform float uTime;uniform vec3 uTurf;out vec3 vN,vW,vL,vG;out
 ${EXT_VERT}void main(){int m=int(c.a+.5);vec3 P=p,n=n0;vec2 cs=vec2(1.,0.);if(m==51||m==52)roll(m,c.b,tint.w,P,n,cs);else if(m>=40&&m<48&&c.b>=2.){if(c.b<20.)roll(52,floor(c.b)-2.,tint.w,P,n,cs);else roll(0,c.b-20.,tint.w,P,n,cs);}if(m==24)P*=smoothstep(uTurf.z,uTurf.z*.72,length(vec2(r0.w,r2.w)-uTurf.xy));if(m==3){float f=fract(tint.w)*2.;P.xy+=(c.rg*2.-1.)*.15*f;}vec4 q=vec4(P,1.);vec3 w=vec3(dot(r0,q),dot(r1,q),dot(r2,q));
 if(m==2||(m>=20&&m<28)){float k=m>=24?c.g*.22:p.y*p.y*.0016+.02*c.r;w.x+=(sin(uTime*1.4+w.x*.35+w.z*.27)+.35*sin(uTime*4.3+w.x*2.1+w.z))*k;w.z+=cos(uTime*1.15+w.x*.3+w.z*.4)*k*.6;}
 if(m==17){float k=p.x*.16;w+=vec3(r2.x,0.,r2.z)*0.;w.y+=sin(uTime*5.-p.x*3.)*k*.5;w.z+=sin(uTime*4.2-p.x*2.6)*k;}
-vM=m;vC=c;vL=p;vG=n;vW=w;vN=vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));vR0=vec3(r0.x*cs.x+r0.y*cs.y,r0.y*cs.x-r0.x*cs.y,r0.z);vR1=vec3(r1.x*cs.x+r1.y*cs.y,r1.y*cs.x-r1.x*cs.y,r1.z);vR2=vec3(r2.x*cs.x+r2.y*cs.y,r2.y*cs.x-r2.x*cs.y,r2.z);vT=tint;gl_Position=uVP*vec4(w,1.);}`;
+vM=m;vC=c;vL=p;vG=n;vW=w;vN=vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));vR0=vec3(r0.x*cs.x+r0.y*cs.y,r0.y*cs.x-r0.x*cs.y,r0.z);vR1=vec3(r1.x*cs.x+r1.y*cs.y,r1.y*cs.x-r1.x*cs.y,r1.z);vR2=vec3(r2.x*cs.x+r2.y*cs.y,r2.y*cs.x-r2.x*cs.y,r2.z);vT=tint;gl_Position=uVP*vec4(w,1.);${sh ? 'gl_Position.z=max(gl_Position.z,-gl_Position.w*.9999);' : ''}}`; // 그림자를 그릴 때는 높이 뜬 비행기도 잘리지 않게 앞면에 붙인다
     const LEAF = `uniform sampler2D uLeaf;vec4 leaf(int m,vec2 q){int i=m-20;vec2 b=vec2(float(i%4),float(i/4)),z=clamp(q,.012,.988);z.y=1.-z.y;return texture(uLeaf,(b+z)/vec2(4.,2.),-.4);}`;
     const CUT = `uniform vec4 uFoc;bool cut(vec3 w){if(uFoc.w>.5)return true;vec3 dv=uFoc.xyz-uEye;float L=length(dv);dv/=L;float t=dot(w-uEye,dv);return L<95.&&t<L-1.&&length(w-uEye-dv*t)<min(2.5+L*.16,8.);}`;
     this.pObj = this.prog(objV(0), V + GLSL_NOISE + GLSL_LIGHT + MEADOW_GLSL + LEAF + CUT + WALL_GLSL + `uniform sampler2D uTex,uCb;uniform vec2 uSize;in vec3 vN,vW,vL,vG;in vec4 vC;in vec4 vT;flat in int vM;flat in vec3 vR0,vR1,vR2;uniform sampler2D uVA,uVN;uniform float uBody,uLv;out vec4 o;
