@@ -1,6 +1,6 @@
 // 소스의 TR('…'), TR`…` 문구가 네 사전에 모두 있는지, 끼워 넣는 값 {0} 이 빠지지 않았는지 확인한다:  node tests/lang.js
 const fs = require('fs'), path = require('path'), J = path.join(__dirname, '../js');
-const FILES = ['ui', 'paper', 'game', 'airview', 'armory', 'armor', 'data', 'sim', 'cqb', 'push', 'ride', 'air', 'ai', 'range', 'world', 'map'];
+const FILES = ['ui', 'paper', 'game', 'airview', 'armory', 'armor', 'data', 'sim', 'cqb', 'push', 'ride', 'air', 'ai', 'range', 'order', 'world', 'map'];
 const K = /[가-힣]/, need = new Map(), miss = f => k => need.has(k) || need.set(k, f);
 const text = (t, add) => { if (!K.test(t)) return; const k = /^([\s·]*)([^]*?)(\s*)$/.exec(t)[2]; if (/^\d+년 \d+월 \d+일$/.test(k)) return; const id = []; add(k.replace(/\{(\d+)\}/g, (_, n) => { let i = id.indexOf(n); if (i < 0) i = id.push(n) - 1; return `{${i}}`; })); };
 const html = (s, add) => s.split(/(<(?!\/?b>|br>)[^>]*>)/).forEach((p, i) => { if (i % 2) p.replace(/(title|aria-label)="([^"{]+)"/g, (_, n, v) => text(v, add)); else text(p, add); });
