@@ -1129,7 +1129,7 @@ class Sim {
     }
     if (this.over) return;
     const eff = [0, 1].map(s => 1 - this.loss(s));
-    for (const s of [0, 1]) if (eff[s] < .16) { this.over = { why: TR`${SIDE[s].name}의 전투력이 붕괴했다` }; if (true) for (const o of this.objs) o.own = 1 - s; }
+    for (const s of [0, 1]) if (eff[s] < .16) { this.over = { why: TR`${SIDE[s].name}의 전투력이 붕괴했다`, lose: s }; if (true) for (const o of this.objs) o.own = 1 - s; }
     if (this.t >= this.cfg.turns * TURN - .01) this.over = this.over || { why: TR('제한 시간 종료') };
   }
   loss(s) { let v = 0; for (const u of this.units) if (u.s === s) { const c = this.worth(u); v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }

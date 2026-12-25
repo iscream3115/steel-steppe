@@ -12,6 +12,7 @@ const sent = o => new Map(o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e =
   const r = copy(s.result()), R = new Map(r.units.map(u => [u.id, u])); ok('결과: 부대가 하나도 빠지지 않는다', R.size === E.size && r.no === O.no && [-1, 0, 1].includes(r.own));
   ok('결과: 병사가 늘지 않고 싸우지 않은 부대는 그대로다', [...E.values()].every(e => { const q = R.get(e.id); return !e.men || q.men.every(m => e.men.some(n => n[0] === m[0])) && new Set(q.men.map(m => m[0])).size === q.men.length && (q.st !== 'never' || q.men.length === e.men.length); }));
   ok('결과: 탄약이 늘지 않는다', r.units.every(q => Object.values(q.ammo).every(v => v >= 0 && v <= E.get(q.id).ammo + .01))); ok('뒤 물결이 들어왔다', [...E.values()].some(e => e.w && R.get(e.id).st !== 'never')); ok('그만두면 상대가 차지한다', s.result(1).own === 0);
+  { const g = s.objs[0], ov = s.over; g.cont = 1; g.own = 1; s.over = { why: '', lose: 0 }; const a = s.result().own; s.over = { why: '' }; ok('붕괴하면 상대가 차지하고, 시간이 다 되면 가리지 못한 것이다', a === 1 && s.result().own === -1); s.over = ov; }
 }
 { // 옆에서 온 부대는 옆 가장자리에 서고, 정원에 못 미친 분대도 싸운다
   const o = copy(O); o.units[0].pos = [768, 256]; for (const g of o.units[0].groups) for (const e of g.u) if (e.men && e.men.length > 5) e.men.splice(1, 5); const [s, C] = make(o), L = s.units.filter(u => u.st !== ST.OFF && s.groups[u.g].op === o.units[0].id); ok('옆에서 공격', L.length > 5 && L.every(u => u.y < s.map.H * .2)); ok('줄어든 분대의 값', s.value[1] < make(O)[0].value[1]); run(s, C, 4); ok('NaN 없음', s.units.every(u => isFinite(u.x + u.y + u.supp + u.mor)));
