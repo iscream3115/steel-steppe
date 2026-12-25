@@ -1,6 +1,6 @@
 // 작전 모드 시험: AI끼리 끝까지 돌려 규칙이 깨지지 않는지 보고 실제 결과와 견준다.  node tests/op.js [반복] [자세히 v 또는 -] [시작 시드]
 const fs = require('fs'), path = require('path');
-const src = ['op', 'op_cmd', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+const src = ['op', 'op_cmd', 'op_ask', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
 const { OP, OPS } = new Function(src + '\nreturn {OP,OPS};')(), D = OPS.polunino, N = +process.argv[2] || 40, V = process.argv[3] === 'v', S0 = +process.argv[4] || 1;
 const bad = m => { throw Error(m); }, avg = a => a.reduce((p, q) => p + q, 0) / a.length, sd = a => { const m = avg(a); return Math.sqrt(avg(a.map(v => (v - m) ** 2))); };
 function check(op) {
@@ -44,6 +44,22 @@ for (let q = S0; q < S0 + 10; q++) for (const me of [0, 1]) {
   }
 }
 if (!late || !soon || !held || !moved) bad(`지휘 방식이 쓰이지 않음 ${[late, soon, held, moved]}`); console.log(`지휘 방식: 소련군 계획 ${late}, 독일군 즉시 공격 ${soon}, 예비 출동 ${held}, 화기 넘김 ${moved}`);
+// 상급의 요구: 신임은 포격과 보급만 바꾸고, 부대를 더하거나 빼지 않는다. 거절한 요구는 실패로 다시 벌하지 않는다
+const asked = {};
+for (const me of [0, 1]) for (const how of ['건의 없음', '거절', '미룸']) {
+  const T = []; for (let q = S0; q < S0 + 10; q++) {
+    let op = new OP.Op(D, { seed: q, me }); const seen = new Set();
+    while (!op.S.over) {
+      for (const a of op.openAsks()) { const n = op.S.units.length, t = op.S.trust, due = a.due; if (how === '거절' && op.canTalk(a)) { if (!op.askNo(a) || a.st !== 'no' || op.S.trust > t) bad('거절 오류'); } else if (how === '미룸' && op.canWait(a)) { if (!op.askWait(a) || a.due !== due + 4 || op.askWait(a) || op.askNo(a)) bad('미루기 오류'); } if (op.S.units.length !== n) bad('요구가 부대 수를 바꿈'); }
+      if (op.S.turn % 7 === 3) { const s = op.save(); op = new OP.Op(D, { load: s }); if (op.save() !== s) bad('요구 저장이 달라짐'); }
+      const r = op.advance({ auto: 1 }); check(op); for (const e of r.asks) if (e.ev !== 'new') { const k = e.id + e.ev; if (seen.has(e.id)) bad('요구가 두 번 끝남 ' + k); seen.add(e.id); const o = asked[e.id] = asked[e.id] || { done: 0, fail: 0 }; if (how === '건의 없음') o[e.ev]++; if (op.S.asks.find(a => a.id === e.id).due >= op.S.turn && e.ev === 'fail') bad('기한 전에 실패'); }
+      if (!(op.S.trust >= 0 && op.S.trust <= 100) || op.guns(me) < 1 || op.favor(1 - me) !== 50) bad('신임 값 오류');
+    }
+    if (op.S.asks.some(a => a.st === 'open')) bad('끝나지 않은 요구'); if (op.S.asks.length !== D.asks.filter(a => a.s === me).length) bad('요구 수'); T.push(op.S.trust);
+  }
+  console.log(`상급의 요구: ${me ? '소련군' : '독일군'} ${how}, 끝난 뒤 신임 ${avg(T).toFixed(0)} (${Math.min(...T)}~${Math.max(...T)})`);
+}
+console.log('요구별 이룸/못 이룸: ' + Object.entries(asked).map(([k, o]) => `${k} ${o.done}/${o.fail}`).join(', '));
 // 플레이어가 가만히 있거나 마구 명령해도 규칙이 깨지지 않아야 하고, 소련군이 가만히 있으면 좋은 평가를 받지 못해야 한다
 for (const me of [0, 1]) for (const wild of [0, 1]) {
   const lv = {}, K = Math.max(3, Math.round(N / 5));

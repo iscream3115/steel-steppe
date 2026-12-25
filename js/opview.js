@@ -65,6 +65,8 @@ const OpView = (() => {
     }
     for (const id of S.art[me].fire || []) { const [x, y] = mid(id % D.w, Math.floor(id / D.w)); g.strokeStyle = '#ff5b3d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, c * .44, 0, 7); g.moveTo(x - c * .5, y); g.lineTo(x + c * .5, y); g.moveTo(x, y - c * .5); g.lineTo(x, y + c * .5); g.stroke(); }
     if (last) for (const f of last.fights) { const x = (f.x + .84) * c, y = (f.y + .16) * c; g.fillStyle = '#ffcf4a'; g.strokeStyle = '#7a1f10'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 12; i++) { const r = i % 2 ? c * .08 : c * .17, a = i * Math.PI / 6; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
+    // 상급이 요구한 곳
+    for (const a of op.openAsks()) for (const [X, Y] of op.askDef(a).to) { const x = X * c, y = Y * c; g.fillStyle = '#ffd36b'; g.strokeStyle = '#14150f'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + c * .1, y + c * .98); g.lineTo(x + c * .1, y + c * .62); g.lineTo(x + c * .36, y + c * .71); g.lineTo(x + c * .13, y + c * .82); g.lineTo(x + c * .13, y + c * .98); g.closePath(); g.fill(); g.stroke(); }
     names(); if (hover) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(hover[0] * c + 1, hover[1] * c + 1, c - 2, c - 2); }
   }
   function names() { g.font = `700 ${Math.max(12, c * .26)}px "Malgun Gothic",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; for (const s of D.sites) { const [x, y] = mid(s.x, s.y); g.strokeStyle = 'rgba(20,21,15,.85)'; g.lineWidth = 3.5; const t = s.n + (s.est ? '?' : ''); g.strokeText(t, x, y - c * .38); g.fillStyle = s.key ? '#ffd36b' : '#f1ecda'; g.fillText(t, x, y - c * .38); } }
@@ -90,6 +92,18 @@ const OpView = (() => {
     }
     return h;
   }
+  // 상급의 요구
+  const day = t => { const d = op.date(t); return `${d.m}월 ${d.d}일 ${d.p}`; }, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+  function askUI() {
+    const S = op.S, me = S.me, t = Math.round(op.favor(me)), k = op.favorGuns(me), v = Math.round((op.favorSupply(me) - 1) * 100), O = op.openAsks(); let h = `<h2>${D.boss[me]}의 요구</h2>`;
+    if (!O.length) h += '<p class="dim">지금은 요구가 없습니다.</p>';
+    for (const a of O) {
+      const q = op.askDef(a), left = a.due - S.turn + 1, met = op.askMet(a); h += `<div class="ask"><b>${q.n}${a.kind !== q.kind ? ' (이미 차지했으니 지켜라)' : ''}</b><div class="row"><small>기한 ${day(a.due)}까지${a.wait ? ' (하루 미룸)' : ''}</small><small class="${met ? 'ok' : left <= 1 ? 'late' : ''}">${met ? '지금은 이룬 상태' : left <= 1 ? '이번 턴이 마지막' : left + '턴 남음'}</small></div>`;
+      if (op.canTalk(a) && !met) h += `<div class="acts">${op.canWait(a) ? `<button data-wait="${a.id}">하루 미루기 (신임 ${sg(op.askCost('wait'))})</button>` : ''}<button data-no="${a.id}">거절 (신임 ${sg(op.askCost('no'))})</button></div>`;
+      h += `<details><summary>실제로는</summary><small>${q.why}${q.inf ? ' 명령문은 찾지 못해 전투 기록에서 짐작한 요구다.' : ''}</small></details></div>`;
+    }
+    h += `<div class="row"><span>신임 ${t}</span><small>포격 ${sg(k)}회, 보급 ${sg(v)}%</small></div><div class="bar"><i style="width:${t}%"></i></div>`; if (O.some(a => op.canTalk(a)) && op.worn()) h += '<p class="dim">부대가 지쳐 있어 상급이 사정을 받아들입니다.</p>'; $('ask').innerHTML = h;
+  }
   const pct = v => Math.round(v * 100) + '%';
   function side() {
     const S = op.S, me = S.me, d = op.date(), n = (S.art[me].fire || []).length, k = op.shots(me);
@@ -109,11 +123,12 @@ const OpView = (() => {
   function report() {
     const me = op.S.me; if (!last) { $('rep').innerHTML = `<p>${D.brief[me === 1 ? 0 : 1]}</p>`; return; }
     let h = `<p class="dim">${last.date.m}월 ${last.date.d}일 ${last.date.p}</p><p>이번 턴 손실: 아군 ${last.loss[me]}명</p><p class="dim">작전 전체: 아군 ${op.S.loss[me]}명</p>`; for (const a of last.arrive) if (a.s === me) h += `<div class="f good">${a.to ? `${esc(a.n)}: ${esc(a.to)}에 붙음` : `도착: ${esc(a.n)}`}</div>`;
+    for (const a of last.asks || []) h += `<div class="f ${a.ev === 'done' ? 'good' : a.ev === 'fail' ? 'bad' : 'new'}">${{ new: '새 요구', done: '요구를 이뤘다', fail: '요구를 이루지 못했다' }[a.ev]}: ${op.askDef(a).n}${a.d ? ` <small>(신임 ${sg(a.d)})</small>` : ''}</div>`;
     for (const [x, y] of last.took || []) h += `<div class="f good">목표 점령: ${esc(place(x, y))}</div>`;
     if (!last.fights.length) h += '<p>큰 전투는 없었다.</p>';
     last.fights.forEach((f, i) => { const at = f.s === me, won = f.res === 'win' || f.res === 'rout', s = op.site(f.x, f.y), n = op.at(f.x, f.y), good = at === won; h += `<button class="f ${good ? 'good' : 'bad'}" data-f="${i}"><b>${s ? esc(s.n) : `${f.x + 1}열 ${f.y + 1}행`}: ${at ? '아군 공격' : '적의 공격'}</b><br>${at ? RES[f.res] : { rout: '아군이 무너졌다', win: '아군이 밀려났다', draw: '버티고 있다', fail: '공격을 막아 냈다' }[f.res]}<br><small>${(at ? f.a : f.d).map(esc).join(', ')}${!at && f.came && f.came.length ? `<br>예비가 달려옴: ${f.came.map(esc).join(', ')}` : ''}<br>아군 손실 ${at ? f.la : f.ld}명${(at ? f.ka : f.kd) ? `, 차량 ${at ? f.ka : f.kd}대` : ''} · 적 손실 약 ${Math.round((at ? f.ld : f.la) / 10) * 10}명</small></button>`; }); $('rep').innerHTML = h;
   }
-  const all = () => { side(); report(); draw(); };
+  const all = () => { side(); askUI(); report(); draw(); };
   function tip(e) {
     if (!hover || anim) { $('tip').hidden = true; return; } const [x, y] = hover, S = op.S, me = S.me, s = op.site(x, y), F = op.known(me).filter(q => q.x === x && q.y === y), t = [];
     t.push((s ? s.n + (s.est ? ' (위치 추정)' : '') + ' · ' : '') + (op.wood(x, y) ? '숲' : s ? '마을' : '들판') + (op.has(x, y, 1) ? ', 길' : '') + (op.has(x, y, 2) ? ', 철도' : '')); const f = S.fort[me][op.i(x, y)]; if (S.own[op.i(x, y)] === me && f > .1) t.push(`진지 ${pct(f)}`);
@@ -141,12 +156,12 @@ const OpView = (() => {
   function menu() {
     const s = store.get(); op = null; last = null; dlg(`<small>강철 초원 · 작전 시제품</small><h1>${D.title}</h1><p class="dim">${D.sub}</p><p>${D.brief[0]}</p><button class="side" data-side="1"><b>소련군: 제16근위소총사단</b><br><small>대대 9개와 제255전차여단을 지휘한다. 양옆 사단은 AI가 움직인다.</small></button><button class="side" data-side="0"><b>독일군: 폴루니노 구역</b><br><small>무너진 전선의 중대들과, 하나씩 도착하는 제6사단의 대대들을 지휘한다.</small></button>${s ? '<button class="side" data-side="load"><b>이어하기</b></button>' : ''}<p class="dim">전투는 모두 자동으로 판정한다. 직접 싸우는 전투와는 아직 이어지지 않았다. 지도: © OpenStreetMap contributors (ODbL), 고도: AWS Terrain Tiles.</p>`);
   }
-  function help() { dlg(`<h1>도움말</h1><ul><li><b>왼쪽 클릭</b>: 부대 고르기. Shift를 누르면 더 고른다. 같은 칸의 부대는 왼쪽 판에서 하나씩 켜고 끈다.</li><li><b>오른쪽 클릭</b>: 이동. 적이 보이는 칸이면 공격한다. Shift를 누르면 적이 보이지 않는 적의 땅도 공격한다. 실선은 이번 턴에 갈 수 있는 곳이다.</li><li><b>독일군</b>: 공격 명령이 바로 나간다. 소대와 화기를 옆 부대에 넘기고, 대대에서 중대를 떼어 낸다. 예비로 둔 부대는 두 칸 안의 아군이 공격받으면 스스로 달려간다.</li><li><b>소련군</b>: 공격은 계획으로 한다. 계획을 세우거나 고치면 다음 턴부터 듣고, 미리 준비할수록 첫 공격이 강하다. 제1제대가 지치면 제2제대가 이어받는다. 이동은 바로 된다.</li><li><b>턴 진행</b> (Space): 양쪽이 동시에 움직인다. 하루는 새벽, 낮, 저녁, 밤의 4턴이다.</li><li><b>조직력</b>: 싸우면 떨어지고 쉬면 돌아온다. ${OP.FIT} 아래면 공격하지 못한다.</li><li><b>보급</b>: 길을 따라 자동으로 온다. 왼쪽 판에서 어느 연대가 먼저 받을지 정한다.</li><li><b>포격</b>: 고른 칸의 적을 누른다. 공격할 칸에 함께 쏘면 수비 화력이 준다.</li><li>한 칸에는 대대 3개까지 들어간다.</li></ul><button data-close class="main">닫기</button>`); }
+  function help() { dlg(`<h1>도움말</h1><ul><li><b>왼쪽 클릭</b>: 부대 고르기. Shift를 누르면 더 고른다. 같은 칸의 부대는 왼쪽 판에서 하나씩 켜고 끈다.</li><li><b>오른쪽 클릭</b>: 이동. 적이 보이는 칸이면 공격한다. Shift를 누르면 적이 보이지 않는 적의 땅도 공격한다. 실선은 이번 턴에 갈 수 있는 곳이다.</li><li><b>독일군</b>: 공격 명령이 바로 나간다. 소대와 화기를 옆 부대에 넘기고, 대대에서 중대를 떼어 낸다. 예비로 둔 부대는 두 칸 안의 아군이 공격받으면 스스로 달려간다.</li><li><b>소련군</b>: 공격은 계획으로 한다. 계획을 세우거나 고치면 다음 턴부터 듣고, 미리 준비할수록 첫 공격이 강하다. 제1제대가 지치면 제2제대가 이어받는다. 이동은 바로 된다.</li><li><b>상급의 요구</b>: 지도의 노란 깃발이 요구한 곳이다. 이루면 신임이 오르고, 못 이루면 떨어진다. 신임은 군이 주는 포격과 보급만 바꾸고, 부대 수와 마지막 평가에는 상관없다. 무리한 요구는 미루거나 거절할 수 있고, 부대가 지쳤을 때는 신임을 덜 잃는다.</li><li><b>턴 진행</b> (Space): 양쪽이 동시에 움직인다. 하루는 새벽, 낮, 저녁, 밤의 4턴이다.</li><li><b>조직력</b>: 싸우면 떨어지고 쉬면 돌아온다. ${OP.FIT} 아래면 공격하지 못한다.</li><li><b>보급</b>: 길을 따라 자동으로 온다. 왼쪽 판에서 어느 연대가 먼저 받을지 정한다.</li><li><b>포격</b>: 고른 칸의 적을 누른다. 공격할 칸에 함께 쏘면 수비 화력이 준다.</li><li>한 칸에는 대대 3개까지 들어간다.</li></ul><button data-close class="main">닫기</button>`); }
   function ending() {
     const o = op.S.over, N = { land: ['폴루니노', v => v ? '소련군' : '독일군'], loss: ['제16근위사단 손실', v => v + '명'], deep: ['제16근위사단이 닿은 곳', v => v >= 16 ? '폴루니노 너머' : `폴루니노 북쪽 ${((16 - v) * .512).toFixed(1)}km`] };
-    dlg(`<h1>${{ better: '실제보다 나은 결과', same: '실제와 비슷한 결과', worse: '실제보다 못한 결과' }[o.lv]}</h1><table><tr><th></th><th>이번 작전</th><th>실제</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? '폴루니노 앞' : N[r.k][1](r.h) + (r.k === 'loss' ? ' 이상' : '')}</td></tr>`).join('')}</table><p class="dim">전체 손실: 독일군 ${op.S.loss[0]}명, 소련군 ${op.S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.</p><button data-close>지도 보기</button> <button data-menu class="main">처음으로</button>`);
+    dlg(`<h1>${{ better: '실제보다 나은 결과', same: '실제와 비슷한 결과', worse: '실제보다 못한 결과' }[o.lv]}</h1><table><tr><th></th><th>이번 작전</th><th>실제</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? '폴루니노 앞' : N[r.k][1](r.h) + (r.k === 'loss' ? ' 이상' : '')}</td></tr>`).join('')}</table><p class="dim">전체 손실: 독일군 ${op.S.loss[0]}명, 소련군 ${op.S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.</p>${op.S.asks.length ? `<p class="dim">${D.boss[op.S.me]}의 요구 (평가에는 넣지 않는다): ${op.S.asks.map(a => `${op.askDef(a).n} — ${{ done: '이룸', fail: '못 이룸', no: '거절', open: '진행 중' }[a.st]}`).join(', ')}</p>` : ''}<button data-close>지도 보기</button> <button data-menu class="main">처음으로</button>`);
   }
-  function start(v) { if (v === 'load') op = new OP.Op(D, { load: store.get() }); else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 }); sel.clear(); cell = null; last = null; aim = 0; note = ''; sup = null; gun = false; dlg(''); size(); all(); const u = op.S.units.find(q => op.mine(q)); if (u) $('field').scrollTop = (u.y + .5) * c - $('field').clientHeight / 2; if (op.S.over) ending(); }
+  function start(v) { if (v === 'load') { op = new OP.Op(D, { load: store.get() }); const S = op.S; if (!S.asks) { S.asks = []; S.trust = 50; } } else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 }); sel.clear(); cell = null; last = null; aim = 0; note = ''; sup = null; gun = false; dlg(''); size(); all(); const u = op.S.units.find(q => op.mine(q)); if (u) $('field').scrollTop = (u.y + .5) * c - $('field').clientHeight / 2; if (op.S.over) ending(); }
 
   cv.addEventListener('click', e => { const p = where(e); if (p && !anim) pick(p[0], p[1], e.shiftKey); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); const p = where(e); if (p && !anim && !op.S.over) { if (gun || aim) { gun = false; aim = 0; all(); } else if (sel.size) send(p[0], p[1], e.shiftKey); } });
@@ -155,6 +170,7 @@ const OpView = (() => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.side !== undefined) start(d.side); else if (d.close !== undefined) dlg(''); else if (d.menu !== undefined) menu();
     else if (d.u) { sel.has(d.u) ? sel.delete(d.u) : sel.add(d.u); all(); } else if (d.g) { op.S.pri[d.g] = (op.S.pri[d.g] + 1) % 3; side(); } else if (d.f) { const f = last.fights[d.f]; $('field').scrollTop = (f.y + .5) * c - $('field').clientHeight / 2; hover = [f.x, f.y]; draw(); }
+    else if (d.wait || d.no) { const a = op.S.asks.find(q => q.id === (d.wait || d.no)); d.wait ? op.askWait(a) : op.askNo(a); store.set(op.save()); all(); }
     else if (d.act) {
       const u = op.unit([...sel][0]); if (!u) return; if (d.act === 'res') { op.halt(u); u.res = u.res ? 0 : 1; } else if (d.act === 'split') { const v = op.split(u); if (v) { sel.clear(); sel.add(v.id); cell = [v.x, v.y]; } }
       else { const v = op.unit($('g-to').value), k = $('g-what').value; note = op.give(u, v, k) ? `${OP.PIECE[k][0]}를 ${esc(v.n)}에 넘겼습니다.` : '받을 부대나 그 칸이 꽉 찼습니다.'; } all();

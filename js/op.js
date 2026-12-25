@@ -21,10 +21,10 @@ const OP = (() => {
     constructor(def, o = {}) {
       this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map];
       if (o.load) { this.S = JSON.parse(o.load); return; }
-      const n = this.w * this.h, S = this.S = { v: 2, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
+      const n = this.w * this.h, S = this.S = { v: 2, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
       for (const u of def.units) if (!u.t) this.put(u);
-      this.look();
+      this.look(); this.askNew();
     }
     rnd() { let t = this.S.seed = (this.S.seed + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
     // ---- 지형과 시간 ----
@@ -128,7 +128,7 @@ const OP = (() => {
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
       for (const q of this.d.assets || []) if (q.t === S.turn) this.attach(q, rep);
-      rep.took = S.plans.length ? this.endPlans() : []; this.look(); S.loss[0] += rep.loss[0]; S.loss[1] += rep.loss[1]; S.log.push({ t: rep.t, f: rep.fights, a: rep.arrive, l: rep.loss }); if (S.turn >= this.d.turns) S.over = this.judge(); return rep;
+      rep.took = S.plans.length ? this.endPlans() : []; this.look(); S.loss[0] += rep.loss[0]; S.loss[1] += rep.loss[1]; S.log.push({ t: rep.t, f: rep.fights, a: rep.arrive, l: rep.loss }); rep.asks = this.askTurn(rep); if (S.turn >= this.d.turns) S.over = this.judge(); return rep;
     }
     entry(q) { for (let r = 0; r < 6; r++) for (let x = Math.max(0, q.x - r); x <= Math.min(this.w - 1, q.x + r); x++) if (!this.at(x, q.y, 1 - q.s).length && this.room(x, q.y, q.s, q.sz || 2)) return [x, q.y]; return [q.x, q.y]; }
     // 증강 화기는 가리킨 지점에 가장 가까운 부대에 붙는다
@@ -163,7 +163,7 @@ const OP = (() => {
       return out;
     }
     // 포격: 진영마다 한 턴에 할 수 있는 수가 있고 포탄을 쓴다
-    guns(s) { const g = this.d.art[s].guns; let n = 0; for (const [t, k] of g) if (this.S.turn >= t) n = k; return n; }
+    guns(s) { const g = this.d.art[s].guns; let n = 0; for (const [t, k] of g) if (this.S.turn >= t) n = k; return Math.max(1, n + this.favorGuns(s)); }
     shots(s) { return Math.min(this.guns(s), Math.floor(this.S.art[s].sh / this.d.art[s].use)); }
     battles(hits, rep) {
       const S = this.S, busy = new Set(hits.keys()), left = [this.shots(0), this.shots(1)], spend = (s, n) => { S.art[s].sh -= n * this.d.art[s].use; left[s] -= n; };
@@ -222,8 +222,8 @@ const OP = (() => {
     }
     supply() {
       const S = this.S; for (const s of [0, 1]) {
-        const d = this.reach(s), A = this.d.art[s]; let pool = this.d.dep[s] / 4 * (this.night ? 1.3 : .9);
-        S.art[s].sh = Math.min(A.max, S.art[s].sh + A.day / 4 * (1 - .4 * this.mud));
+        const d = this.reach(s), A = this.d.art[s]; let pool = this.d.dep[s] / 4 * (this.night ? 1.3 : .9) * this.favorSupply(s);
+        S.art[s].sh = Math.min(A.max, S.art[s].sh + A.day / 4 * (1 - .4 * this.mud) * this.favorSupply(s));
         for (const u of S.units.filter(u => u.s === s).sort((a, b) => S.pri[b.g] - S.pri[a.g] || a.ammo - b.ammo)) {
           const c = d[this.i(u.x, u.y)], e = u.sup = c > 1e8 ? 0 : cl(1.15 - c / 60, .1, 1), want = Math.max(0, (S.pri[u.g] > 1 ? 1.5 : 1.2) - u.ammo), got = Math.min(want, pool / u.sz, .3) * e; u.ammo += got; pool = Math.max(0, pool - got * u.sz);
         }
