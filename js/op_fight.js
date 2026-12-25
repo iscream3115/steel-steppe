@@ -2,7 +2,7 @@
 // 작전과 전투 잇기: 맞붙은 전투를 고르고, 부대 명단을 넘기고, 싸운 결과를 돌려받는다. 자료의 모양은 OPERATIONS.md '주고받는 자료'
 // 전투 엔진을 부르지 않는다. brief()가 만든 자료를 엔진에 넘기고, 엔진이 돌려준 자료를 fightDone()에 넣는 것은 화면의 일이다
 {
-  const { Op, EQ } = OP, rep = (w, n) => Array(n).fill(w), CAP = 100, SIDE_CELLS = 3, CELL = 512;
+  const { Op, EQ } = OP, rep = (w, n) => Array(n).fill(w), CAP = 100, HOLD = 35, SIDE_CELLS = 3, CELL = 512;
   // 전투 부대의 정원과 무기. js/data.js 의 UNITS 와 같아야 한다 (tests/op.js 가 견준다). c: 승무원
   const KIT = {
     g_hq: { m: ['mp40', ...rep('k98', 3)] }, g_cohq: { m: ['mp40', 'mp40', ...rep('k98', 3)] }, g_fo: { m: ['mp40', 'k98', 'k98'] },
@@ -105,10 +105,11 @@
       return G;
     },
     // 한꺼번에 싸우는 부대가 CAP 을 넘으면 양쪽을 같은 비율로 나눠 여러 물결(w)로 만든다. 앞 물결에도 병과가 고루 섞인다
+    // 병력 비율로 나누되, 적은 쪽도 HOLD 개까지는 처음부터 선다. 작은 수비대가 본부만 남고 분대는 뒤로 밀리지 않게
     waves(U) {
-      const n = g => g.u.length, T = [0, 1].map(s => sum(U.filter(u => u.s === s), u => sum(u.groups, n))), all = T[0] + T[1];
+      const n = g => g.u.length, T = [0, 1].map(s => sum(U.filter(u => u.s === s), u => sum(u.groups, n))), all = T[0] + T[1], low = s => Math.min(T[s], HOLD);
       for (const s of [0, 1]) {
-        const lim = all <= CAP ? 1e9 : Math.max(6, Math.min(CAP - 6, Math.floor(CAP * T[s] / all))), G = []; for (const u of U) if (u.s === s) for (const g of u.groups) { const same = u.groups.filter(q => q.k === g.k); G.push([g.k === 'hq' ? (g.no - 1) / same.length : (g.no - .5) / same.length, g]); }
+        const lim = all <= CAP ? 1e9 : Math.max(low(s), Math.min(CAP - low(1 - s), Math.floor(CAP * T[s] / all))), G = []; for (const u of U) if (u.s === s) for (const g of u.groups) { const same = u.groups.filter(q => q.k === g.k); G.push([g.k === 'hq' ? (g.no - 1) / same.length : (g.no - .5) / same.length, g]); }
         let w = 0, k = 0; G.sort((a, b) => a[0] - b[0]); for (const [, g] of G) { if (k && k + n(g) > lim) { w++; k = 0; } g.w = w; k += n(g); }
       }
     },
