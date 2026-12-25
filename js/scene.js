@@ -87,10 +87,13 @@ void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=t
   add(k, p, out) {
     const R = this.R, C = out ? 420 : 128, a = Math.floor(p[0] / C), b = Math.floor(p[2] / C), id = k + (out ? '~' : '') + a + ',' + b; let q = this.cell[id]; if (!q) { q = this.cell[id] = R.batch(this.L[k]); R.dyn.pop(); const x = (a + .5) * C, z = (b + .5) * C; q.c = [x, R.hf(x, z) + 5, z, C * .75 + 22, 0]; this.far.push(q); }
     R.putYaw(q, ...p); if (!out || out < 200) { const n = Math.floor(p[0] / 32) * 4096 + Math.floor(p[2] / 32); (this.near[n] || (this.near[n] = [])).push([k, p]); }
+    return { k, p, B: [[q, q.n - 1]] };
   }
+  // 나무 하나를 감추거나 다시 세운다 (쓰러진 나무는 js/world.js 가 그린다). 그림은 땅속 깊이 내려 감춘다
+  show(h, on) { h.p[6] = on ? 0 : 1; for (const [b, i] of h.B) { const o = i * 16 + 7; if (on) b.d[o] += 1e4; else b.d[o] -= 1e4; b.dirty = 1; } }
   // 매 프레임: 모형으로 그릴 나무를 고른다. S 는 가까운 그림자에 쓰는 간단한 모형
   pick(cam, sr) {
-    const R = this.R, e = R.eye, D = this.D = [70, 105, 130][R.q] * Math.min(3, 1 / (R.zk || 1)), F = R.planes(R.VP); for (const k of IMP.K) { this.B[k].n = 0; this.S[k].n = 0; } if (!this.far.length || R.noTree) return; const near = [], t = [0, 0, 0, 5], each = (x, z, r, f) => { for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) { const L = this.near[i * 4096 + j]; if (L) for (const q of L) f(q[0], q[1]); } };
+    const R = this.R, e = R.eye, D = this.D = [70, 105, 130][R.q] * Math.min(3, 1 / (R.zk || 1)), F = R.planes(R.VP); for (const k of IMP.K) { this.B[k].n = 0; this.S[k].n = 0; } if (!this.far.length || R.noTree) return; const near = [], t = [0, 0, 0, 5], each = (x, z, r, f) => { for (let i = Math.floor((x - r) / 32); i <= Math.floor((x + r) / 32); i++) for (let j = Math.floor((z - r) / 32); j <= Math.floor((z + r) / 32); j++) { const L = this.near[i * 4096 + j]; if (L) for (const q of L) if (!q[1][6]) f(q[0], q[1]); } };
     each(e[0], e[2], D, (k, p) => { const d = Math.hypot(p[0] - e[0], p[1] + 5 - e[1], p[2] - e[2]); if (d < D && !F.some(f => f[0] * p[0] + f[1] * (p[1] + 5) + f[2] * p[2] + f[3] < -(R.wat ? 24 : 9))) near.push([d, k, p]); });
     each(cam.x, cam.y, sr, (k, p) => { if (Math.hypot(p[0] - cam.x, p[2] - cam.y) < sr) R.putYaw(this.S[k], ...p); });
     near.sort((a, b) => a[0] - b[0]); for (const [d, k, p] of near) { t[0] = p[5][0]; t[1] = p[5][1]; t[2] = p[5][2]; t[3] = 5 + smooth(D - 14, D, d) * .49; R.putYaw(this.B[k], p[0], p[1], p[2], p[3], p[4], t); }

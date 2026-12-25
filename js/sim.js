@@ -46,7 +46,7 @@ class Sim {
     this.cfg = cfg = Object.assign({ mg: 2 }, cfg); this.map = new GameMap(cfg); // mg: 지도 생성 판. 예전 저장 파일은 1 for (const b of this.map.bld) this.map.wins(b);
     this.rng = new RNG((cfg.seed * 31 + (cfg.rs || 1) * 977) >>> 0);
     this.t = 0; this.tick = 0; this.started = false; this.over = null;
-    this.units = []; this.groups = []; this.batt = []; this.missions = []; this.wing = []; this.sky = []; this.proj = []; this.smokes = []; this.craters = []; this.events = [];
+    this.units = []; this.groups = []; this.batt = []; this.missions = []; this.wing = []; this.sky = []; this.proj = []; this.smokes = []; this.craters = []; this.fell = []; this.events = [];
     this.wx = WEATHER[cfg.weather] || WEATHER.clear;
     this.ground = cfg.season === 'winter' ? 'snow' : (cfg.season === 'autumn' || cfg.season === 'spring' || this.wx.rain) ? 'mud' : 'dry';
     this.known = [{}, {}]; this.msgs = []; this.mcount = 0;
@@ -445,7 +445,13 @@ class Sim {
     return [[0, .3, -2.6, -3.4, -4.6, -5.4, -6][k] ?? -6, [0, -.62, 1.9, -2.1, 3.4, -3.8, .4][k] ?? 0];
   }
   // 나무 둥치 위치 (화면에 그리는 나무와 같은 식)
-  trunks(x, y, f) { const m = this.map, s = this.cfg.seed, a = Math.floor(x / CELL), b = Math.floor(y / CELL); for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { if (i < 0 || j < 0 || i >= m.nx || j >= m.ny) continue; const k = j * m.nx + i; if (m.t[k] === T.FOREST) for (let q = 0; q < 2; q++) f((i + hash2(k, q, s)) * CELL, (j + hash2(k, q + 40, s)) * CELL); } }
+  trunks(x, y, f) { const m = this.map, s = this.cfg.seed, a = Math.floor(x / CELL), b = Math.floor(y / CELL); for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { if (i < 0 || j < 0 || i >= m.nx || j >= m.ny) continue; const k = j * m.nx + i; if (m.t[k] === T.FOREST) for (let q = 0; q < 2; q++) if (!(m.down[k] >> q & 1)) f((i + hash2(k, q, s)) * CELL, (j + hash2(k, q + 40, s)) * CELL); } }
+  // 큰 폭탄은 둘레의 나무를 바깥쪽으로 쓰러뜨린다. fell: [칸, 둥치, 시각, 넘어가는 방향, 0 부러짐 · 1 산산조각 · 2 뿌리째 뽑힘]
+  fellBy(x, y, he) {
+    const m = this.map, s = this.cfg.seed, R = 2 * Math.cbrt(he), a0 = Math.max(0, Math.floor((x - R * 1.3) / CELL)), a1 = Math.min(m.nx - 1, Math.floor((x + R * 1.3) / CELL)), b0 = Math.max(0, Math.floor((y - R * 1.3) / CELL)), b1 = Math.min(m.ny - 1, Math.floor((y + R * 1.3) / CELL));
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const k = j * m.nx + i, t = m.t[k]; if (t !== T.FOREST && t !== T.ORCHARD) continue;
+      for (const q of t === T.FOREST ? [0, 1] : [2]) { if (q < 2 && m.down[k] >> q & 1) continue; const X = (i + (q < 2 ? hash2(k, q, s) : .5)) * CELL, Y = (j + (q < 2 ? hash2(k, q + 40, s) : .5)) * CELL, d = Math.hypot(X - x, Y - y); if (d > R * (.7 + .6 * hash2(k, q + 90, s))) continue; m.fellTree(k, q); this.fell.push([k, q, ...R3([this.t, Math.atan2(Y - y, X - x) + (hash2(k, q + 91, s) - .5) * .8]), d < R * .35 ? 1 : d < 3.4 * Math.pow(he, .19) ? 2 : 0]); } }
+  }
   // 멈춘 분대의 자리 잡기: 위협 방향을 보고 구덩이·참호·나무·벽 뒤를 고른다
   settle(u) {
     const M = this.map, n = u.men.length, c = Math.cos(u.h), s = Math.sin(u.h), bl = M.bldAt(u.x, u.y), [nt, per] = this.teams(u), kd = this.mvKind(u), G = []; u.gs = 1; u.gh = u.h; let ord = 0; const gap = this.gap(u), OB = u.cls === 'inf' ? this.hulls(u, 1) : [];
@@ -986,6 +992,7 @@ class Sim {
     const M = this.map, r = this.rng, R = he > 10 ? 34.2 * Math.cbrt(he / 10) : 13 * Math.pow(he, .42), F = this.fragR(cal, fk), wood = M.type(x, y) === T.FOREST, side = src >= 0 ? this.units[src].s : -1, air = arc && wood && cal > 70 && he < 10, big = he > 10, fr = Math.max(R * 1.7, F * 3), Rs = Math.max(R * 1.05, F * 1.6);
     this.ev('boom', { x, y, he, cal, a: arc, f: +F.toFixed(1) });
     if (he > .3 && x > 0 && y > 0 && x < M.W && y < M.H && ![T.WATER, T.BLDG, T.BRIDGE].includes(M.type(x, y))) this.craters.push({ x, y, r: he > 10 ? 2.6 * Math.pow(he, .19) : .9 + Math.pow(he, .5) * 1.25, t: this.t });
+    if (big) this.fellBy(x, y, he);
     if (he >= .1 && M.type(x, y) !== T.WATER) this.haze('d', x, y, .8 + 3.4 * Math.pow(he, .36), 5 + 2.5 * Math.pow(he, .36), { dry: .9, snow: .75, mud: .6 }[this.ground]);
     const hb = M.bldAt(x, y), z0 = M.hAt(x, y) + (air ? 6 : .5); const bf = !hb ? 0 : arc && iz === undefined ? hb.fl - 1 : iz === undefined ? 0 : clamp(Math.floor((iz - hb.z) / 3), 0, hb.fl - 1); if (hb && he >= .4) this.hitBld(hb, he * 14); if (big) for (const b of M.bld) if (b !== hb && !b.dead) { const q = Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w * 4), Math.max(0, Math.abs(y - b.y) - b.h * 4)); if (q < 40) this.hitBld(b, he * 5 * Math.exp(-q / 5)); } // 큰 폭탄은 옆 건물도 무너뜨린다
     for (const u of this.units) {
@@ -1120,14 +1127,14 @@ class Sim {
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai']) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai']) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }
   static load(js) {
     const o = JSON.parse(js), s = new Sim(Object.assign({ mg: 1 }, o.cfg));
     for (const k in o) if (!['v', 'rs', 'bl', 'ft'].includes(k)) s[k] = o[k];
-    s.rng.s = o.rs; o.bl.forEach((b, i) => { s.map.bld[i].hp = b[0]; if (b[2]) { s.map.bld[i].br = b[2]; s.map.bld[i].gt = null; } if (b[1]) s.map.collapse(s.map.bld[i], b[1]); }); for (const i of o.ft) s.map.fort[i] = 1; for (const u of s.units) { const b = s.map.bldAt(u.x, u.y); if (b) s.map.wins(b); }
+    s.rng.s = o.rs; o.bl.forEach((b, i) => { s.map.bld[i].hp = b[0]; if (b[2]) { s.map.bld[i].br = b[2]; s.map.bld[i].gt = null; } if (b[1]) s.map.collapse(s.map.bld[i], b[1]); }); for (const f of s.fell) s.map.fellTree(f[0], f[1]); for (const i of o.ft) s.map.fort[i] = 1; for (const u of s.units) { const b = s.map.bldAt(u.x, u.y); if (b) s.map.wins(b); }
     for (const u of s.units) { u.cm = u.cm || 0; for (const m of u.men) { if (m.w === 'pistol') m.w = u.s === GE ? 'p38' : 'tt33'; if (m.w === 'scope') m.w = u.s === GE ? 'k98s' : 'pu'; if (m.mag === undefined) m.mag = SA[m.w].mag; } } // 이전 판 저장 파일
     if (!o.v) for (const u of s.units) { const b = u.cls === 'inf' && s.map.bldAt(u.x, u.y); if (!b) continue; const W = s.map.wins(b), k = W.findIndex(w => w.f === b.fl - 1); u.f = u.wbf = b.fl - 1; for (const m of u.men) { if (s.map.inB(m.x, m.y)) m.z = u.f * 3; if (m.wi >= 0) m.wi += k; } } // 맨 위층에만 서던 이전 판
     for (const u of s.units) if (u.st === ST.RIDE && u.men.some(m => m.ok && m.sl === undefined)) { const c = s.units[u.car]; if (s.allot(u, c)) for (const m of u.men) { if (m.ok) m.sg = 2; } else { s.offCar(u); u.st = ST.OK; s.place(u, c.x - Math.cos(c.h) * 6, c.y - Math.sin(c.h) * 6, c.h); } }

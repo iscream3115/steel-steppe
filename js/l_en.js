@@ -781,4 +781,5 @@ LANGS.en = {
  "{0} 편대를 불렀습니다. 곧 도착합니다": "{0} flight called. It will arrive shortly",
  "{0} 편대를 불렀습니다. 약 {1}분 뒤에 도착합니다": "{0} flight called. It should arrive in about {1} min",
  "본부나 관측반을 고르면 포격과 항공지원도 부를 수 있습니다. 사격장에서는 비행기가 곧바로 옵니다.": "Select a headquarters or observer team to call artillery and air support. On the range, aircraft arrive almost at once.",
+ "쓰러진 나무": "Fallen trees",
 };
