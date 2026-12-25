@@ -3,7 +3,7 @@
 import os, shutil, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'dist'); O = os.path.join(D, 'SteelSteppe')
 if os.path.isdir(O): shutil.rmtree(O)
-os.makedirs(os.path.join(O, 'js'))
+os.makedirs(os.path.join(O, 'js')); shutil.copytree(os.path.join(R, 'maps'), os.path.join(O, 'maps'))
 for f in ['index.html', 'style.css', 'NOTICE.txt']: shutil.copy2(os.path.join(R, f), O)
 for f in sorted(os.listdir(os.path.join(R, 'js'))):
     if f.endswith('.js'): shutil.copy2(os.path.join(R, 'js', f), os.path.join(O, 'js'))

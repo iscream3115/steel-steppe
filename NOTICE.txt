@@ -7,3 +7,4 @@ Stability AI Community License: https://stability.ai/license
 작전 지도(폴루니노): 도로, 물길, 철도, 숲은 (c) OpenStreetMap contributors, Open Database License(https://www.openstreetmap.org/copyright). 고도는 AWS Terrain Tiles(https://registry.opendata.aws/terrain-tiles/)에서 뽑았다.
 
 시나리오는 실제 상황에서 착상한 가상의 교전이다.
+메뉴의 작전 지도 9장: 직접 그렸다. 지형과 강, 철길은 Natural Earth(퍼블릭 도메인)에서 가져왔다. 자세한 것은 maps/NOTICE.txt 에 있다.

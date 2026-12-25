@@ -51,7 +51,9 @@
 | `js/audio.js` | 총기별 합성 효과음, 카메라 거리별 음색. 나는 소리도 카메라를 따라 바뀐다(`pump`, `follow`) |
 | `js/loops.js` | 엔진음과 전장 배경음 (opus, 반복 재생) |
 | `js/samples.js` | 녹음·AI 음원 묶음 (비어 있으면 합성음 사용) |
-| `js/game.js` | 진행, 입력, 화면 표시 |
+| `js/game.js` | 진행, 입력, 카메라 |
+| `js/ui.js` | 전투 화면, 메뉴, 전장 위 표시 |
+| `js/paper.js` | 종이 지도, 부대 기호, 초시계, 작전 지도 |
 
 그래픽이 무거우면 메뉴에서 품질을 낮춘다.
 
@@ -121,6 +123,7 @@
 
 ## 검증
     node tests/battle.js s43z 8    # AI끼리 8회 전투 (세 번째 인자는 시작 시드)
+    node tests/lang.js             # 화면 문구가 네 언어 사전에 모두 있는지
     node tests/accuracy.js [inf|gun] # 거리별 보병 명중률, 전차 첫 발과 넷째 발 명중률
     node tests/cadence.js            # 거리별 연발 수와 발사 간격, 탄이 박히는 곳
     node tests/ragdoll.js            # 쓰러지는 병사의 관절, 떨림, 벽과 나무 충돌
