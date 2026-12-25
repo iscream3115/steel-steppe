@@ -3,8 +3,8 @@
 const OpView = (() => {
   const $ = id => document.getElementById(id), KEY = 'steppe.op', COL = ['#8fa6b8', '#c96a54'], D = OPS.polunino, esc = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
   const KIND = { inf: '보병', mot: '차량화보병', eng: '공병', rec: '정찰', tank: '전차', at: '대전차포' }, SIZE = { 1: '중대', 2: '대대', 5: '연대' }, RES = { rout: '적이 무너져 흩어졌다', win: '적을 밀어냈다', draw: '결판이 나지 않았다', fail: '공격이 막혔다' };
-  let op, sel = new Set(), cell = null, hover = null, gun = false, sup = null, c = 44, bg = null, anim = null, last = null, dpr = 1;
-  const cv = $('map'), g = cv.getContext('2d'), store = { get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (e) { /* 저장 불가 환경 */ } } };
+  let op, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1;
+  const cv = $('map'), g = cv.getContext('2d'), store = { get() { try { const v = localStorage.getItem(KEY); return v && JSON.parse(v).v === 2 ? v : null; } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (e) { /* 저장 불가 환경 */ } } };
 
   // ---- 바탕: 고도의 음영, 숲, 물길, 길 ----
   function ground() {
@@ -37,6 +37,7 @@ const OpView = (() => {
       g.font = `600 ${c * .22}px sans-serif`; g.fillText(o.men, px, y + h * .74);
       if (o.org !== undefined) { g.fillStyle = '#14150f'; g.fillRect(x, y + h - 4, w, 4); g.fillStyle = o.org > 55 ? '#b9d98f' : o.org > 25 ? '#e8b84c' : '#e8674c'; g.fillRect(x, y + h - 4, w * o.org / 100, 4); }
     }
+    if (o.res) { g.fillStyle = '#f1ecda'; g.font = `700 ${c * .2}px sans-serif`; g.fillText('예비', x + w / 2, y - c * .06); }
     if (o.mine && !o.go) { g.fillStyle = '#ffd36b'; g.beginPath(); g.arc(x + w - 3, y + 3, 2.6, 0, 7); g.fill(); } g.globalAlpha = 1;
   }
   const mid = (x, y) => [(x + .5) * c, (y + .5) * c];
@@ -51,10 +52,17 @@ const OpView = (() => {
     for (const s of D.sites) { const [x, y] = mid(s.x, s.y); g.fillStyle = s.key ? '#ffd36b' : '#e9e4d3'; g.fillRect(x - c * .3, y - c * .3, c * .6, c * .6); g.fillStyle = '#4b3a28'; for (const [a, b] of [[-.2, -.18], [.05, -.22], [-.08, .06], [.12, .08]]) g.fillRect(x + a * c, y + b * c, c * .13, c * .11); }
     if (anim) { const t = Math.min(1, (performance.now() - anim.t0) / 900); const seen = {}; for (const id in anim.m) { const p = anim.m[id], u = anim.u[id], q = Math.min(p.length - 1.0001, t * (p.length - 1)), i = Math.max(0, Math.floor(q)), a = p[i], b = p[i + 1] || a, f = Math.max(0, q - i), [x, y] = mid(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); const k = Math.round(x) + ',' + Math.round(y); if (seen[k]) continue; seen[k] = 1; counter(x, y, { s: u.s, type: u.type, sz: u.sz, n: 1, men: u.men }); } names(); if (t < 1) { requestAnimationFrame(draw); return; } anim = null; draw(); return; }
     const own = S.units.filter(u => u.s === me), foe = op.known(me), P = new Map(); for (const u of own) { const k = op.i(u.x, u.y); (P.get(k) || P.set(k, []).get(k)).push(u); }
-    for (const L of P.values()) { const u = L.slice().sort((a, b) => b.sz - a.sz)[0], m = L.filter(q => op.mine(q)), [x, y] = mid(u.x, u.y); counter(x, y, { s: me, type: u.type, sz: u.sz, n: L.length, men: L.reduce((a, q) => a + q.men, 0), org: L.reduce((a, q) => a + q.org, 0) / L.length, on: L.some(q => sel.has(q.id)), dim: !m.length, mine: m.length, go: !m.length || m.every(q => q.path.length) }); }
+    for (const L of P.values()) { const u = L.slice().sort((a, b) => b.sz - a.sz)[0], m = L.filter(q => op.mine(q)), [x, y] = mid(u.x, u.y); counter(x, y, { s: me, type: u.type, sz: u.sz, n: L.length, men: L.reduce((a, q) => a + q.men, 0), org: L.reduce((a, q) => a + q.org, 0) / L.length, on: L.some(q => sel.has(q.id)), dim: !m.length, mine: m.length, go: !m.length || m.every(q => q.path.length || q.res || op.planOf(q)), res: L.some(q => q.res) }); }
     const F = new Map(); for (const e of foe) { const k = op.i(e.x, e.y); (F.get(k) || F.set(k, []).get(k)).push(e); }
     for (const L of F.values()) { const e = L.slice().sort((a, b) => b.lv - a.lv || b.sz - a.sz)[0], [x, y] = mid(e.x, e.y), all = L.every(q => q.lv > 2); counter(x, y, { s: 1 - me, lv: e.lv, type: e.type, sz: e.sz, n: L.length, men: all ? L.reduce((a, q) => a + op.unit(q.id).men, 0) : '약 ' + Math.max(1, Math.round(L.reduce((a, q) => a + ({ 1: 140, 2: 550, 5: 1800 })[q.sz], 0) / 100)) * 100, dim: e.t < S.turn }); }
     for (const u of own) if (u.path.length && op.mine(u)) arrow(u, sel.has(u.id));
+    // 공격 계획: 제1제대는 실선, 제2제대는 점선
+    if (me === 1) for (const p of S.plans) {
+      const T = p.to.map(([x, y]) => mid(x, y)), hot = p.id === aim || [...p.u1, ...p.u2].some(i => sel.has(i)); g.lineWidth = hot ? 3.5 : 2; g.strokeStyle = '#ff5b3d';
+      for (const id of [...p.u1, ...p.u2]) { const u = op.unit(id); if (!u) continue; g.setLineDash(p.u2.includes(id) ? [4, 6] : []); g.beginPath(); g.moveTo(...mid(u.x, u.y)); g.lineTo(...T[0]); g.stroke(); }
+      g.setLineDash([10, 5]); g.beginPath(); T.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...q)); g.stroke(); g.setLineDash([]);
+      T.forEach(([x, y], i) => { g.beginPath(); g.arc(x + c * .34, y + c * .32, c * .17, 0, 7); g.fillStyle = '#7a1f10'; g.fill(); g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#fff'; g.font = `700 ${c * .22}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x + c * .34, y + c * .33); });
+    }
     for (const id of S.art[me].fire || []) { const [x, y] = mid(id % D.w, Math.floor(id / D.w)); g.strokeStyle = '#ff5b3d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, c * .44, 0, 7); g.moveTo(x - c * .5, y); g.lineTo(x + c * .5, y); g.moveTo(x, y - c * .5); g.lineTo(x, y + c * .5); g.stroke(); }
     if (last) for (const f of last.fights) { const x = (f.x + .84) * c, y = (f.y + .16) * c; g.fillStyle = '#ffcf4a'; g.strokeStyle = '#7a1f10'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 12; i++) { const r = i % 2 ? c * .08 : c * .17, a = i * Math.PI / 6; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
     names(); if (hover) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(hover[0] * c + 1, hover[1] * c + 1, c - 2, c - 2); }
@@ -62,26 +70,48 @@ const OpView = (() => {
   function names() { g.font = `700 ${Math.max(12, c * .26)}px "Malgun Gothic",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; for (const s of D.sites) { const [x, y] = mid(s.x, s.y); g.strokeStyle = 'rgba(20,21,15,.85)'; g.lineWidth = 3.5; const t = s.n + (s.est ? '?' : ''); g.strokeText(t, x, y - c * .38); g.fillStyle = s.key ? '#ffd36b' : '#f1ecda'; g.fillText(t, x, y - c * .38); } }
 
   // ---- 옆 판 ----
+  const when = t => { const d = op.date(t); return `${d.m}/${d.d} ${d.p}`; }, place = (x, y) => { const s = op.site(x, y); return s ? s.n : `${x + 1}열 ${y + 1}행`; };
+  const planned = () => op.S.me === 1 ? op.S.plans.reduce((a, p) => a + (op.S.turn >= p.h ? p.art : 0), 0) : 0;
+  // 독일군: 고른 부대 하나를 떼고 붙인다
+  function groupUI() {
+    if (op.cmd(op.S.me) !== 'kg' || !sel.size) return ''; if (sel.size > 1) return '<h2>전투단 편성</h2><p class="dim">떼고 붙이려면 위에서 부대를 하나만 켜 두세요.</p>'; const u = op.unit([...sel][0]); if (!u) return '';
+    const P = op.pieces(u), T = op.takers(u), M = op.at(u.x, u.y, u.s).filter(v => op.canMerge(u, v)); let h = `<h2>전투단 편성</h2><div class="acts"><button data-act="res" aria-pressed="${!!u.res}">예비로 두기</button><button data-act="split" ${op.canSplit(u) ? '' : 'disabled'}>중대 떼어 내기</button></div>`;
+    if (P.length && T.length) h += `<div class="give"><select id="g-what" aria-label="넘길 것">${P.map(k => `<option value="${k}">${OP.PIECE[k][0]}</option>`).join('')}</select><select id="g-to" aria-label="받을 부대">${T.map(v => `<option value="${v.id}">${esc(v.n)}</option>`).join('')}</select><button data-act="give">넘기기</button></div>`;
+    else h += '<p class="dim">넘기려면 같은 칸이나 옆 칸에 아군이 있어야 합니다.</p>';
+    for (const v of M) h += `<button class="u" data-join="${v.id}">${esc(v.n)} 합치기 <small>(${v.men}명)</small></button>`; return h;
+  }
+  // 소련군: 공격 계획
+  function planUI() {
+    if (op.cmd(op.S.me) !== 'ech') return ''; const S = op.S; let h = '<h2>공격 계획</h2>'; if (!S.plans.length) return h + `<p class="dim">부대를 고르고 적이 있는 칸을 오른쪽 클릭하면 계획이 생깁니다. ${S.turn ? '공격은 빨라도 다음 턴에 시작합니다.' : '첫 공격은 미리 준비해 두어 이번 턴에 바로 시작합니다.'}</p>`;
+    for (const p of S.plans) {
+      const lock = op.locked(p), q = { ...p, ...(p.chg || {}) }, E = (L, t, k) => `<small>${t}</small>` + L.map(id => op.unit(id)).filter(Boolean).map(u => `<button class="e" data-ech="${p.id}:${u.id}" title="누르면 ${k === 1 ? '제2' : '제1'}제대로 옮긴다">${esc(u.n)} <small>조직력 ${Math.round(u.org)}</small></button>`).join(''), ready = Math.max(0, Math.min(3, p.h - p.made));
+      h += `<div class="plan"><b>${q.to.map(([x, y]) => esc(place(x, y))).join(' → ')}</b><div class="row"><small>${lock ? '공격하는 중' : '시작'}</small><span>${lock ? '' : `<button data-h="${p.id}:-1" ${p.h <= op.lead() ? 'disabled' : ''} aria-label="한 턴 일찍">−</button> `}${when(p.h)}${lock ? '' : ` <button data-h="${p.id}:1" ${p.h >= D.turns - 1 ? 'disabled' : ''} aria-label="한 턴 늦게">+</button>`}</span></div>${lock ? '' : `<small>준비 ${ready}턴: 첫 공격의 화력 +${ready * 6}%</small>`}`
+        + E(q.u1, '제1제대', 1) + (q.u2.length ? E(q.u2, '제2제대', 2) : '') + `<div class="row"><small>제2제대 투입</small><button data-gap="${p.id}">${q.gap < 0 ? '앞 제대가 지치면' : q.gap ? q.gap + '턴 뒤 또는 지치면' : '함께 공격'}</button></div><div class="row"><small>턴마다 포격</small><button data-art="${p.id}">${q.art}회</button></div><div class="acts"><button data-next="${p.id}" aria-pressed="${aim === p.id}">다음 목표</button><button data-end="${p.id}">${p.end ? '그만두는 중' : '그만두기'}</button></div>${p.chg ? '<small class="late">바꾼 내용은 다음 턴부터 듣습니다.</small>' : ''}</div>`;
+    }
+    return h;
+  }
   const pct = v => Math.round(v * 100) + '%';
   function side() {
     const S = op.S, me = S.me, d = op.date(), n = (S.art[me].fire || []).length, k = op.shots(me);
-    $('o-name').textContent = D.title + ' · ' + D.names[me]; $('o-date').textContent = `${d.m}월 ${d.d}일 ${d.p} (${S.turn + 1}/${D.turns}턴)`; $('o-wx').textContent = op.mud > .9 ? '큰비, 깊은 진흙' : op.mud > .5 ? '진흙' : '땅이 조금 마름'; $('o-art').textContent = `포격 ${n}/${k}회, 포탄 ${S.art[me].sh.toFixed(2)}정량`;
+    $('o-name').textContent = D.title + ' · ' + D.names[me]; $('o-date').textContent = `${d.m}월 ${d.d}일 ${d.p} (${S.turn + 1}/${D.turns}턴)`; $('o-wx').textContent = op.mud > .9 ? '큰비, 깊은 진흙' : op.mud > .5 ? '진흙' : '땅이 조금 마름'; $('o-art').textContent = `포격 ${Math.min(k, n + planned())}/${k}회, 포탄 ${S.art[me].sh.toFixed(2)}정량`;
     const L = cell ? op.at(cell[0], cell[1], me) : []; let h = '<h2>고른 부대</h2>';
     if (!L.length) h += '<p class="dim">지도에서 아군 말을 누르세요. 노란 점은 아직 명령이 없는 부대입니다.</p>';
     for (const u of L) {
       const eq = Object.entries(u.eq).filter(([k, v]) => v && OP.EQ[k].n).map(([k, v]) => `${OP.EQ[k].n} ${v}`).join(', '), br = Object.values(u.broke).reduce((a, b) => a + b, 0);
-      h += `<button class="u${sel.has(u.id) ? ' on' : ''}" data-u="${u.id}" ${op.mine(u) ? '' : 'disabled'} aria-pressed="${sel.has(u.id)}"><b><span>${esc(u.n)}</span><span>${u.men}명</span></b><small>${KIND[u.type]} ${SIZE[u.sz]}${op.mine(u) ? '' : ' · AI가 지휘'}${u.est ? ' · 추정 편성' : ''}${u.sup === 0 ? ' · 보급이 끊김' : ''}<br>${eq}${br ? `<br>고장 차량 ${br}대` : ''}</small><div class="row"><small>조직력 ${Math.round(u.org)}</small><small>탄약 ${u.ammo.toFixed(2)}정량</small></div><div class="bar"><i style="width:${u.org}%"></i></div><div class="bar a"><i style="width:${Math.min(100, u.ammo / 1.5 * 100)}%"></i></div></button>`;
+      h += `<button class="u${sel.has(u.id) ? ' on' : ''}" data-u="${u.id}" ${op.mine(u) ? '' : 'disabled'} aria-pressed="${sel.has(u.id)}"><b><span>${esc(u.n)}</span><span>${u.men}명</span></b><small>${KIND[u.type]} ${SIZE[u.sz]}${op.mine(u) ? '' : ' · AI가 지휘'}${u.res ? ' · 예비' : ''}${u.s === 1 && op.planOf(u) ? ' · 공격 계획에 있음' : ''}${u.est ? ' · 추정 편성' : ''}${u.sup === 0 ? ' · 보급이 끊김' : ''}<br>${eq}${br ? `<br>고장 차량 ${br}대` : ''}</small><div class="row"><small>조직력 ${Math.round(u.org)}</small><small>탄약 ${u.ammo.toFixed(2)}정량</small></div><div class="bar"><i style="width:${u.org}%"></i></div><div class="bar a"><i style="width:${Math.min(100, u.ammo / 1.5 * 100)}%"></i></div></button>`;
     }
+    if (note) h += `<p class="note" role="status">${note}</p>`;
     if (sel.size) h += `<div class="acts"><button id="a-halt">명령 취소</button><button id="a-none">고르기 해제</button></div>`;
-    h += `<div class="acts"><button id="a-gun" aria-pressed="${gun}" ${k ? '' : 'disabled'}>포격 지점 고르기 (${k - n}회 남음)</button></div>`; $('sel').innerHTML = h;
+    h += `<div class="acts"><button id="a-gun" aria-pressed="${gun}" ${k ? '' : 'disabled'}>포격 지점 고르기 (${Math.max(0, k - n - planned())}회 남음)</button></div>`; h += groupUI() + planUI(); $('sel').innerHTML = h;
     let p = '<h2>보급 순서</h2>'; const G = [...new Set(S.units.filter(u => op.mine(u)).map(u => u.g))]; for (const q of G) { const U = S.units.filter(u => u.s === me && u.g === q); p += `<div class="row"><span>${esc(q)}<br><small>${U.reduce((a, u) => a + u.men, 0)}명, 탄약 ${(U.reduce((a, u) => a + u.ammo, 0) / U.length).toFixed(2)}</small></span><button data-g="${esc(q)}">${['나중', '보통', '먼저'][S.pri[q]]}</button></div>`; } $('pri').innerHTML = p;
     $('b-go').disabled = !!S.over || !!anim; $('b-sup').setAttribute('aria-pressed', !!sup);
   }
   function report() {
     const me = op.S.me; if (!last) { $('rep').innerHTML = `<p>${D.brief[me === 1 ? 0 : 1]}</p>`; return; }
     let h = `<p class="dim">${last.date.m}월 ${last.date.d}일 ${last.date.p}</p><p>이번 턴 손실: 아군 ${last.loss[me]}명</p><p class="dim">작전 전체: 아군 ${op.S.loss[me]}명</p>`; for (const a of last.arrive) if (a.s === me) h += `<div class="f good">${a.to ? `${esc(a.n)}: ${esc(a.to)}에 붙음` : `도착: ${esc(a.n)}`}</div>`;
+    for (const [x, y] of last.took || []) h += `<div class="f good">목표 점령: ${esc(place(x, y))}</div>`;
     if (!last.fights.length) h += '<p>큰 전투는 없었다.</p>';
-    last.fights.forEach((f, i) => { const at = f.s === me, won = f.res === 'win' || f.res === 'rout', s = op.site(f.x, f.y), n = op.at(f.x, f.y), good = at === won; h += `<button class="f ${good ? 'good' : 'bad'}" data-f="${i}"><b>${s ? esc(s.n) : `${f.x + 1}열 ${f.y + 1}행`}: ${at ? '아군 공격' : '적의 공격'}</b><br>${at ? RES[f.res] : { rout: '아군이 무너졌다', win: '아군이 밀려났다', draw: '버티고 있다', fail: '공격을 막아 냈다' }[f.res]}<br><small>${(at ? f.a : f.d).map(esc).join(', ')}<br>아군 손실 ${at ? f.la : f.ld}명${(at ? f.ka : f.kd) ? `, 차량 ${at ? f.ka : f.kd}대` : ''} · 적 손실 약 ${Math.round((at ? f.ld : f.la) / 10) * 10}명</small></button>`; }); $('rep').innerHTML = h;
+    last.fights.forEach((f, i) => { const at = f.s === me, won = f.res === 'win' || f.res === 'rout', s = op.site(f.x, f.y), n = op.at(f.x, f.y), good = at === won; h += `<button class="f ${good ? 'good' : 'bad'}" data-f="${i}"><b>${s ? esc(s.n) : `${f.x + 1}열 ${f.y + 1}행`}: ${at ? '아군 공격' : '적의 공격'}</b><br>${at ? RES[f.res] : { rout: '아군이 무너졌다', win: '아군이 밀려났다', draw: '버티고 있다', fail: '공격을 막아 냈다' }[f.res]}<br><small>${(at ? f.a : f.d).map(esc).join(', ')}${!at && f.came && f.came.length ? `<br>예비가 달려옴: ${f.came.map(esc).join(', ')}` : ''}<br>아군 손실 ${at ? f.la : f.ld}명${(at ? f.ka : f.kd) ? `, 차량 ${at ? f.ka : f.kd}대` : ''} · 적 손실 약 ${Math.round((at ? f.ld : f.la) / 10) * 10}명</small></button>`; }); $('rep').innerHTML = h;
   }
   const all = () => { side(); report(); draw(); };
   function tip(e) {
@@ -93,15 +123,17 @@ const OpView = (() => {
   }
   // ---- 입력 ----
   const where = e => { const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / c), y = Math.floor((e.clientY - r.top) / c); return op && op.inn(x, y) ? [x, y] : null; };
+  const plan = id => op.S.plans.find(p => p.id === +id), late = r => { note = r === 'late' ? '이미 명령이 내려갔습니다. 바꾼 내용은 다음 턴부터 듣습니다.' : ''; all(); };
   function pick(x, y, add) {
+    note = ''; if (aim) { const p = plan(aim); aim = 0; if (p) return late(op.planEdit(p, { to: [...(p.chg && p.chg.to || p.to), [x, y]] })); }
     if (gun) { const S = op.S, a = S.art[S.me].fire = S.art[S.me].fire || [], id = op.i(x, y), k = a.indexOf(id); if (a.length < op.shots(S.me)) a.push(id); else if (k >= 0) S.art[S.me].fire = a.filter(q => q !== id); return all(); }
     const L = op.at(x, y, op.S.me).filter(u => op.mine(u)); if (!add) sel.clear(); L.forEach(u => sel.add(u.id)); cell = [x, y]; all();
   }
-  function send(x, y) { const foe = op.known(op.S.me).some(e => e.x === x && e.y === y); let bad = 0; for (const id of sel) { const u = op.unit(id); if (!u) continue; if (u.x === x && u.y === y) op.halt(u); else if (!op.order(u, x, y, foe)) bad++; } all(); if (bad) { $('tip').textContent = '갈 수 있는 길이 없습니다.'; $('tip').hidden = false; } }
+  function send(x, y, force) { const U = [...sel].map(id => op.unit(id)).filter(Boolean); if (!U.length) return; const r = op.command(U, x, y, force); note = r === 'none' ? '갈 수 있는 길이 없습니다.' : r === 'locked' ? '이 부대는 이미 공격 명령을 받았습니다. 계획을 그만두면 다음 턴부터 움직일 수 있습니다.' : r === 'plan' ? `공격 계획을 세웠습니다. ${op.S.turn ? '빨라도 다음 턴에 시작합니다.' : '이번 턴에 시작합니다.'}` : ''; all(); }
   function go() {
     if (!op || op.S.over || anim) return; const me = op.S.me, U = {}; for (const u of op.S.units) U[u.id] = { s: u.s, type: u.type, sz: u.sz, men: u.men }; const saw = new Set(op.known(me).map(e => e.id)); last = op.advance(); const now = new Set(op.known(me).map(e => e.id)), m = {};
     for (const id in last.moves) if (U[id].s === me || saw.has(id) && now.has(id)) m[id] = last.moves[id]; // 보지 못한 적의 움직임은 보여 주지 않는다
-    last.fights = last.fights.filter(f => f.s === me || op.S.own[op.i(f.x, f.y)] === me || op.S.units.some(u => u.s === me && u.bat === last.t)); for (const id of [...sel]) if (!op.unit(id)) sel.delete(id); sel.clear(); gun = false; if (sup) sup = op.reach(me); store.set(op.save());
+    last.fights = last.fights.filter(f => f.s === me || op.S.own[op.i(f.x, f.y)] === me || op.S.units.some(u => u.s === me && u.bat === last.t)); for (const id of [...sel]) if (!op.unit(id)) sel.delete(id); sel.clear(); gun = false; aim = 0; note = ''; if (sup) sup = op.reach(me); store.set(op.save());
     $('tip').hidden = true; anim = { t0: performance.now(), m, u: U }; all(); setTimeout(() => { anim = null; all(); if (op.S.over) ending(); }, 1000);
   }
   // ---- 창 ----
@@ -109,23 +141,32 @@ const OpView = (() => {
   function menu() {
     const s = store.get(); op = null; last = null; dlg(`<small>강철 초원 · 작전 시제품</small><h1>${D.title}</h1><p class="dim">${D.sub}</p><p>${D.brief[0]}</p><button class="side" data-side="1"><b>소련군: 제16근위소총사단</b><br><small>대대 9개와 제255전차여단을 지휘한다. 양옆 사단은 AI가 움직인다.</small></button><button class="side" data-side="0"><b>독일군: 폴루니노 구역</b><br><small>무너진 전선의 중대들과, 하나씩 도착하는 제6사단의 대대들을 지휘한다.</small></button>${s ? '<button class="side" data-side="load"><b>이어하기</b></button>' : ''}<p class="dim">전투는 모두 자동으로 판정한다. 직접 싸우는 전투와는 아직 이어지지 않았다. 지도: © OpenStreetMap contributors (ODbL), 고도: AWS Terrain Tiles.</p>`);
   }
-  function help() { dlg(`<h1>도움말</h1><ul><li><b>왼쪽 클릭</b>: 부대 고르기. Shift를 누르면 더 고른다. 같은 칸의 부대는 왼쪽 판에서 하나씩 켜고 끈다.</li><li><b>오른쪽 클릭</b>: 이동. 적이 보이는 칸이면 공격한다. 실선은 이번 턴에 갈 수 있는 곳이다.</li><li><b>턴 진행</b> (Space): 양쪽이 동시에 움직인다. 하루는 새벽, 낮, 저녁, 밤의 4턴이다.</li><li><b>조직력</b>: 싸우면 떨어지고 쉬면 돌아온다. ${OP.FIT} 아래면 공격하지 못한다.</li><li><b>보급</b>: 길을 따라 자동으로 온다. 왼쪽 판에서 어느 연대가 먼저 받을지 정한다.</li><li><b>포격</b>: 고른 칸의 적을 누른다. 공격할 칸에 함께 쏘면 수비 화력이 준다.</li><li>한 칸에는 대대 3개까지 들어간다.</li></ul><button data-close class="main">닫기</button>`); }
+  function help() { dlg(`<h1>도움말</h1><ul><li><b>왼쪽 클릭</b>: 부대 고르기. Shift를 누르면 더 고른다. 같은 칸의 부대는 왼쪽 판에서 하나씩 켜고 끈다.</li><li><b>오른쪽 클릭</b>: 이동. 적이 보이는 칸이면 공격한다. Shift를 누르면 적이 보이지 않는 적의 땅도 공격한다. 실선은 이번 턴에 갈 수 있는 곳이다.</li><li><b>독일군</b>: 공격 명령이 바로 나간다. 소대와 화기를 옆 부대에 넘기고, 대대에서 중대를 떼어 낸다. 예비로 둔 부대는 두 칸 안의 아군이 공격받으면 스스로 달려간다.</li><li><b>소련군</b>: 공격은 계획으로 한다. 계획을 세우거나 고치면 다음 턴부터 듣고, 미리 준비할수록 첫 공격이 강하다. 제1제대가 지치면 제2제대가 이어받는다. 이동은 바로 된다.</li><li><b>턴 진행</b> (Space): 양쪽이 동시에 움직인다. 하루는 새벽, 낮, 저녁, 밤의 4턴이다.</li><li><b>조직력</b>: 싸우면 떨어지고 쉬면 돌아온다. ${OP.FIT} 아래면 공격하지 못한다.</li><li><b>보급</b>: 길을 따라 자동으로 온다. 왼쪽 판에서 어느 연대가 먼저 받을지 정한다.</li><li><b>포격</b>: 고른 칸의 적을 누른다. 공격할 칸에 함께 쏘면 수비 화력이 준다.</li><li>한 칸에는 대대 3개까지 들어간다.</li></ul><button data-close class="main">닫기</button>`); }
   function ending() {
     const o = op.S.over, N = { land: ['폴루니노', v => v ? '소련군' : '독일군'], loss: ['제16근위사단 손실', v => v + '명'], deep: ['제16근위사단이 닿은 곳', v => v >= 16 ? '폴루니노 너머' : `폴루니노 북쪽 ${((16 - v) * .512).toFixed(1)}km`] };
     dlg(`<h1>${{ better: '실제보다 나은 결과', same: '실제와 비슷한 결과', worse: '실제보다 못한 결과' }[o.lv]}</h1><table><tr><th></th><th>이번 작전</th><th>실제</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? '폴루니노 앞' : N[r.k][1](r.h) + (r.k === 'loss' ? ' 이상' : '')}</td></tr>`).join('')}</table><p class="dim">전체 손실: 독일군 ${op.S.loss[0]}명, 소련군 ${op.S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.</p><button data-close>지도 보기</button> <button data-menu class="main">처음으로</button>`);
   }
-  function start(v) { if (v === 'load') op = new OP.Op(D, { load: store.get() }); else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 }); sel.clear(); cell = null; last = null; sup = null; gun = false; dlg(''); size(); all(); const u = op.S.units.find(q => op.mine(q)); if (u) $('field').scrollTop = (u.y + .5) * c - $('field').clientHeight / 2; if (op.S.over) ending(); }
+  function start(v) { if (v === 'load') op = new OP.Op(D, { load: store.get() }); else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 }); sel.clear(); cell = null; last = null; aim = 0; note = ''; sup = null; gun = false; dlg(''); size(); all(); const u = op.S.units.find(q => op.mine(q)); if (u) $('field').scrollTop = (u.y + .5) * c - $('field').clientHeight / 2; if (op.S.over) ending(); }
 
   cv.addEventListener('click', e => { const p = where(e); if (p && !anim) pick(p[0], p[1], e.shiftKey); });
-  cv.addEventListener('contextmenu', e => { e.preventDefault(); const p = where(e); if (p && !anim && !op.S.over) { if (gun) { gun = false; all(); } else if (sel.size) send(p[0], p[1]); } });
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); const p = where(e); if (p && !anim && !op.S.over) { if (gun || aim) { gun = false; aim = 0; all(); } else if (sel.size) send(p[0], p[1], e.shiftKey); } });
   cv.addEventListener('mousemove', e => { const p = where(e), k = p + ''; if (k !== hover + '') { hover = p; draw(); } if (op) tip(e); }); cv.addEventListener('mouseleave', () => { hover = null; $('tip').hidden = true; draw(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.side !== undefined) start(d.side); else if (d.close !== undefined) dlg(''); else if (d.menu !== undefined) menu();
     else if (d.u) { sel.has(d.u) ? sel.delete(d.u) : sel.add(d.u); all(); } else if (d.g) { op.S.pri[d.g] = (op.S.pri[d.g] + 1) % 3; side(); } else if (d.f) { const f = last.fights[d.f]; $('field').scrollTop = (f.y + .5) * c - $('field').clientHeight / 2; hover = [f.x, f.y]; draw(); }
-    else if (b.id === 'a-halt') { sel.forEach(id => { const u = op.unit(id); if (u) op.halt(u); }); all(); } else if (b.id === 'a-none') { sel.clear(); cell = null; all(); } else if (b.id === 'a-gun') { gun = !gun; all(); }
+    else if (d.act) {
+      const u = op.unit([...sel][0]); if (!u) return; if (d.act === 'res') { op.halt(u); u.res = u.res ? 0 : 1; } else if (d.act === 'split') { const v = op.split(u); if (v) { sel.clear(); sel.add(v.id); cell = [v.x, v.y]; } }
+      else { const v = op.unit($('g-to').value), k = $('g-what').value; note = op.give(u, v, k) ? `${OP.PIECE[k][0]}를 ${esc(v.n)}에 넘겼습니다.` : '받을 부대나 그 칸이 꽉 찼습니다.'; } all();
+    } else if (d.join) { op.merge(op.unit([...sel][0]), op.unit(d.join)); all(); }
+    else if (d.ech) { const [p, id] = d.ech.split(':'), r = op.planEch(plan(p), id); if (r) late(r); else { note = '제1제대에는 부대가 하나 있어야 합니다.'; all(); } }
+    else if (d.h) { const [p, k] = d.h.split(':'), q = plan(p); late(op.planEdit(q, { h: q.h + +k })); }
+    else if (d.gap) { const p = plan(d.gap), v = p.chg && p.chg.gap !== undefined ? p.chg.gap : p.gap; late(op.planEdit(p, { gap: v >= 3 ? -1 : v + 1 })); }
+    else if (d.art) { const p = plan(d.art), v = p.chg && p.chg.art !== undefined ? p.chg.art : p.art; late(op.planEdit(p, { art: (v + 1) % 5 })); }
+    else if (d.next) { aim = aim === +d.next ? 0 : +d.next; note = aim ? '지도에서 다음 목표를 누르세요.' : ''; all(); } else if (d.end) late(op.planEnd(plan(d.end)));
+    else if (b.id === 'a-halt') { note = ''; sel.forEach(id => { const u = op.unit(id), p = u && op.planOf(u); if (!u) return; if (p && op.locked(p)) { note = '이미 공격 명령을 받은 부대는 계획에서 그만두기를 누르세요.'; return; } if (p) op.leave(u); op.halt(u); }); all(); } else if (b.id === 'a-none') { sel.clear(); cell = null; all(); } else if (b.id === 'a-gun') { gun = !gun; all(); }
     else if (b.id === 'b-go') go(); else if (b.id === 'b-help') help(); else if (b.id === 'b-quit') menu(); else if (b.id === 'b-sup') { sup = sup ? null : op.reach(op.S.me); all(); }
   });
-  document.addEventListener('keydown', e => { if ($('dlg').innerHTML) { if (e.key === 'Escape' && op) dlg(''); return; } if (e.key === ' ') { e.preventDefault(); if (e.target.blur) e.target.blur(); go(); } else if (e.key === 'Escape') { gun = false; sel.clear(); all(); } });
+  document.addEventListener('keydown', e => { if ($('dlg').innerHTML) { if (e.key === 'Escape' && op) dlg(''); return; } if (e.key === ' ') { e.preventDefault(); if (e.target.blur) e.target.blur(); go(); } else if (e.key === 'Escape') { gun = false; aim = 0; note = ''; sel.clear(); all(); } });
   addEventListener('resize', () => { if (op) size(); }); menu(); return { get op() { return op; } };
 })();

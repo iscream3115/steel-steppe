@@ -21,7 +21,7 @@ const OP = (() => {
     constructor(def, o = {}) {
       this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map];
       if (o.load) { this.S = JSON.parse(o.load); return; }
-      const n = this.w * this.h, S = this.S = { v: 1, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
+      const n = this.w * this.h, S = this.S = { v: 2, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
       for (const u of def.units) if (!u.t) this.put(u);
       this.look();
@@ -45,7 +45,7 @@ const OP = (() => {
     }
     // ---- 부대 ----
     put(q) {
-      const S = this.S, u = { id: q.id, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
+      const S = this.S, u = { id: q.id, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, res: 0, prep: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
       if (!(u.g in S.pri)) S.pri[u.g] = 1;
       if (q.dug) { const i = this.i(u.x, u.y); S.fort[u.s][i] = Math.max(S.fort[u.s][i], q.dug); }
       S.units.push(u); return u;
@@ -105,27 +105,30 @@ const OP = (() => {
       const shock = av * .2 * (1 - stop) * (1 - .35 * this.mud);
       // 공격하는 보병은 움직이느라 화기를 다 쓰지 못한다 (.8)
       const wide = as < 22 ? as : 22 + (as - 22) * .45; // 512m 정면에 한꺼번에 나설 수 있는 병력은 한정된다
-      const pa = (wide * .8 + shock) * (1 + .15 * (dirs - 1)) * dim, pd = ds * quiet * cov + defArt * 2;
+      const pa = (wide * .8 + shock) * (1 + .15 * (dirs - 1)) * dim * (1 + .06 * Math.max(...A.map(u => u.prep || 0))), pd = ds * quiet * cov + defArt * 2;
       return { pa, pd, r: pa / Math.max(.4, pd), ds: ds * quiet, dh: dh * quiet, as, ah, av, cov };
     }
-    helpers(x, y, s, not) { return this.S.units.filter(u => u.s === s && Math.abs(u.x - x) + Math.abs(u.y - y) === 1 && this.fit(u) && !(not && not.has(this.i(u.x, u.y)))).map(u => [u, .25]); }
+    // 전투단은 옆 칸의 전투를 더 빨리 돕는다
+    aid(s) { return this.d.cmd[s] === 'kg' ? .32 : .2; }
+    helpers(x, y, s, not) { return this.S.units.filter(u => u.s === s && Math.abs(u.x - x) + Math.abs(u.y - y) === 1 && this.fit(u) && !(not && not.has(this.i(u.x, u.y)))).map(u => [u, this.aid(s)]); }
     // 아는 만큼만으로 하는 예상
     guess(A, x, y, sup) {
       const s = A[0].s, D = [], G = (e, k) => { const u = this.unit(e.id); D.push([e.lv >= 3 && u ? u : { men: [0, 140, 550, 0, 0, 1800][e.sz] || 550, eq: { mg34: 8 * e.sz, mor8: 2 * e.sz }, org: 75, ammo: 1 }, k]); };
-      for (const e of this.known(s)) { const d = Math.abs(e.x - x) + Math.abs(e.y - y); if (!d) G(e, 1); else if (d === 1) G(e, .25); }
+      for (const e of this.known(s)) { const d = Math.abs(e.x - x) + Math.abs(e.y - y); if (!d) G(e, 1); else if (d === 1) G(e, this.aid(1 - s)); }
       return D.length ? this.weigh(A, D, x, y, sup, 1) : null;
     }
     // ---- 한 턴 ----
     advance(o = {}) {
       const S = this.S; if (S.over) return null; const rep = { t: S.turn, date: this.date(), moves: {}, fights: [], arrive: [], loss: [0, 0] };
       for (const s of [0, 1]) this.think(s, o.auto || s !== S.me);
+      if (S.plans.length) this.runPlans();
       for (const u of S.units) { rep.moves[u.id] = [[u.x, u.y]]; u.moved = 0; }
       const hits = this.move(rep); this.battles(hits, rep, o); this.rest(); this.supply();
       S.art.forEach(a => { a.fire = []; });
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
       for (const q of this.d.assets || []) if (q.t === S.turn) this.attach(q, rep);
-      this.look(); S.loss[0] += rep.loss[0]; S.loss[1] += rep.loss[1]; S.log.push({ t: rep.t, f: rep.fights, a: rep.arrive, l: rep.loss }); if (S.turn >= this.d.turns) S.over = this.judge(); return rep;
+      rep.took = S.plans.length ? this.endPlans() : []; this.look(); S.loss[0] += rep.loss[0]; S.loss[1] += rep.loss[1]; S.log.push({ t: rep.t, f: rep.fights, a: rep.arrive, l: rep.loss }); if (S.turn >= this.d.turns) S.over = this.judge(); return rep;
     }
     entry(q) { for (let r = 0; r < 6; r++) for (let x = Math.max(0, q.x - r); x <= Math.min(this.w - 1, q.x + r); x++) if (!this.at(x, q.y, 1 - q.s).length && this.room(x, q.y, q.s, q.sz || 2)) return [x, q.y]; return [q.x, q.y]; }
     // 증강 화기는 가리킨 지점에 가장 가까운 부대에 붙는다
@@ -170,7 +173,7 @@ const OP = (() => {
       for (const s of [0, 1]) for (const [id, k] of plan[s]) { const n = Math.min(k, left[s]); if (n < 1) { plan[s].delete(id); continue; } plan[s].set(id, n); spend(s, n); shell(s, id, n); }
       const list = [...hits.entries()].sort((a, b) => b[1].length - a[1].length);
       for (const [id, A0] of list) {
-        const x = id % this.w, y = Math.floor(id / this.w), A = A0.filter(u => S.units.includes(u) && u.men > 0 && Math.abs(u.x - x) + Math.abs(u.y - y) === 1); if (!A.length) continue; const s = 1 - A[0].s, Du = this.at(x, y, s);
+        const x = id % this.w, y = Math.floor(id / this.w), A = A0.filter(u => S.units.includes(u) && u.men > 0 && Math.abs(u.x - x) + Math.abs(u.y - y) === 1); if (!A.length) continue; const s = 1 - A[0].s, had = this.at(x, y, s).length, came = had ? this.reserve(x, y, s, busy, rep) : [], Du = this.at(x, y, s);
         const enter = () => { for (const u of A.sort((p, q) => q.org - p.org)) if (this.room(x, y, u.s, u.sz)) { u.x = x; u.y = y; u.path = u.path.slice(1); if (!u.path.length) u.atk = 0; S.own[id] = u.s; rep.moves[u.id].push([x, y]); } };
         if (!Du.length) { enter(); continue; }
         // 수비 쪽 포병은 남은 사격으로 스스로 돕는다
@@ -183,7 +186,7 @@ const OP = (() => {
         const ka = this.wreck(A, Math.min(w.av * .4, w.dh * .55)), kd = this.wreck(Du, w.ah * .1 + w.av * .05);
         const res = r > 3 ? 'rout' : r > 1.5 ? 'win' : r > .8 ? 'draw' : 'fail';
         for (const u of [...A, ...Du]) { u.bat = S.turn; u.org = cl(u.org, 3, 100); u.ammo = Math.max(0, u.ammo); }
-        rep.fights.push({ x, y, s: 1 - s, a: A.map(u => u.n), d: Du.map(u => u.n), res, la: rep.loss[1 - s] - a0[1 - s], ld: rep.loss[s] - a0[s], ka, kd });
+        rep.fights.push({ x, y, came, s: 1 - s, a: A.map(u => u.n), d: Du.map(u => u.n), res, la: rep.loss[1 - s] - a0[1 - s], ld: rep.loss[s] - a0[s], ka, kd });
         if (res === 'win' || res === 'rout') { const f = rep.fights[rep.fights.length - 1], b = rep.loss[s]; for (const u of Du) this.fall(u, A, res === 'rout', rep); f.ld += rep.loss[s] - b; if (!this.at(x, y, s).length) enter(); }
         else for (const u of A) this.halt(u);
       }
@@ -202,7 +205,7 @@ const OP = (() => {
     }
     rest() {
       const S = this.S; for (const u of S.units) {
-        const z = this.zoc(u.x, u.y, u.s), i = this.i(u.x, u.y);
+        u.prep = 0; const z = this.zoc(u.x, u.y, u.s), i = this.i(u.x, u.y);
         if (u.bat !== S.turn || S.turn === 0 && !z) u.org = Math.min(95, u.org + (z ? 5 : u.moved ? 4 : 10) * (u.ammo > .15 ? 1 : .4));
         if (!u.moved && u.bat !== S.turn) S.fort[u.s][i] = Math.min(1, S.fort[u.s][i] + (u.type === 'eng' ? .25 : .14) * (z ? .7 : 1)); else if (!u.moved) S.fort[u.s][i] = Math.min(1, S.fort[u.s][i] + .03);
         if (this.night && !z) for (const k in u.broke) { let n = 0; for (let j = 0; j < u.broke[k]; j++) if (this.rnd() < .5) n++; u.broke[k] -= n; u.eq[k] += n; }

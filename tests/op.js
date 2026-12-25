@@ -1,6 +1,6 @@
 // 작전 모드 시험: AI끼리 끝까지 돌려 규칙이 깨지지 않는지 보고 실제 결과와 견준다.  node tests/op.js [반복] [자세히 v 또는 -] [시작 시드]
 const fs = require('fs'), path = require('path');
-const src = ['op', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+const src = ['op', 'op_cmd', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
 const { OP, OPS } = new Function(src + '\nreturn {OP,OPS};')(), D = OPS.polunino, N = +process.argv[2] || 40, V = process.argv[3] === 'v', S0 = +process.argv[4] || 1;
 const bad = m => { throw Error(m); }, avg = a => a.reduce((p, q) => p + q, 0) / a.length, sd = a => { const m = avg(a); return Math.sqrt(avg(a.map(v => (v - m) ** 2))); };
 function check(op) {
@@ -30,12 +30,26 @@ const f = (n, a, h) => console.log(`${n.padEnd(22)} ${avg(a).toFixed(2)} ± ${sd
 console.log(`${N}번, ${Date.now() - t0}ms, 평가 ${JSON.stringify(lv)}`);
 f('첫날 나아간 줄(y)', R.day1, '15 (폴루니노 북쪽 500m)'); console.log(`8일 안에 폴루니노 점령  ${(R.key.filter(v => v < 99).length / N * 100).toFixed(0)}%   실제 못 함`);
 f('16근위 손실', R.div, '4000 이상'); f('소련 전체 손실', R.su, '자료 없음'); f('독일 손실', R.ge, '자료 없음'); f('16근위 탄약(정량)', R.ammo, '0.7'); f('소련 포탄(정량)', R.sh, '0.33~0.5'); f('255여단 남은 전차', R.tank, '자료 없음');
+// 지휘 방식: 소련군의 공격은 한 턴 늦고, 독일군의 공격은 바로 나간다. 떼고 붙여도 병력과 화기의 합은 그대로다
+const sum = (op, s) => { const o = { men: 0 }; for (const u of op.S.units) if (u.s === s) { o.men += u.men; for (const k in u.eq) if (u.eq[k]) o[k] = (o[k] || 0) + u.eq[k]; for (const k in u.broke) if (u.broke[k]) o['x' + k] = (o['x' + k] || 0) + u.broke[k]; } return JSON.stringify(Object.entries(o).sort()); };
+let late = 0, soon = 0, held = 0, moved = 0;
+for (let q = S0; q < S0 + 10; q++) for (const me of [0, 1]) {
+  const op = new OP.Op(D, { seed: q, me }); let r = q + 3; const R = n => (r = (r * 48271) % 2147483647) % n;
+  while (!op.S.over) {
+    const S = op.S, mine = S.units.filter(u => op.mine(u) && op.fit(u)), foe = op.known(me); let u, e; for (const v of mine) { const f = foe.find(f => Math.abs(f.x - v.x) + Math.abs(f.y - v.y) === 1); if (f && !(me && op.planOf(v))) { u = v; e = f; break; } }
+    if (me && S.plans.length) { const p = S.plans[R(S.plans.length)], was = JSON.stringify([p.to, p.art, p.u1]), k = R(5), lock = op.locked(p); k === 0 ? op.planEdit(p, { h: p.h + 1 }) : k === 1 ? op.planEdit(p, { art: R(5) }) : k === 2 ? op.planEdit(p, { to: [...p.to, [R(16), R(24)]] }) : k === 3 ? op.planEch(p, [...p.u1, ...p.u2][0]) : op.planEnd(p); if (lock && JSON.stringify([p.to, p.art, p.u1]) !== was) bad('내려간 명령이 바로 바뀜'); }
+    if (!me) for (const v of mine.slice()) { if (!S.units.includes(v)) continue; const a = sum(op, 0), P = op.pieces(v), T = op.takers(v); if (P.length && T.length && !R(2) && op.give(v, T[R(T.length)], P[R(P.length)])) moved++; if (!R(6)) op.split(v); const w = op.at(v.x, v.y, 0).find(w => op.canMerge(v, w)); if (w && !R(3)) op.merge(v, w); if (!R(4)) v.res = 1; if (sum(op, 0) !== a) bad('떼고 붙이다 병력이나 화기가 바뀜'); check(op); if (new Set(S.units.map(x => x.id)).size !== S.units.length) bad('이름표가 겹침'); }
+    let free = null; if (u && S.units.includes(u)) { const t = S.turn, w = op.command([u], e.x, e.y); if (me) { if (w === 'plan') { const p = op.planOf(u); if (t && p.h <= t) bad('소련군 공격이 바로 나감'); if (t) { free = u.n; late++; } } } else { if (w !== 'attack' || !u.atk) bad('독일군 공격이 나가지 않음'); soon++; } }
+    const s1 = op.save(), b = new OP.Op(D, { load: s1 }); const rep = op.advance(); b.advance(); if (b.save() !== op.save()) bad('이어한 결과가 다름'); if (free && rep.fights.some(f => f.s === 1 && f.a.includes(free))) bad('계획한 턴에 공격함 ' + free); for (const f of rep.fights) if (f.came) held += f.came.length; check(op);
+  }
+}
+if (!late || !soon || !held || !moved) bad(`지휘 방식이 쓰이지 않음 ${[late, soon, held, moved]}`); console.log(`지휘 방식: 소련군 계획 ${late}, 독일군 즉시 공격 ${soon}, 예비 출동 ${held}, 화기 넘김 ${moved}`);
 // 플레이어가 가만히 있거나 마구 명령해도 규칙이 깨지지 않아야 하고, 소련군이 가만히 있으면 좋은 평가를 받지 못해야 한다
 for (const me of [0, 1]) for (const wild of [0, 1]) {
   const lv = {}, K = Math.max(3, Math.round(N / 5));
   for (let q = S0; q < S0 + K; q++) {
     const op = new OP.Op(D, { seed: q, me }); let r = q + 7; const R = n => (r = (r * 48271) % 2147483647) % n;
-    while (!op.S.over) { if (wild) for (const u of op.S.units) if (op.mine(u) && !R(3)) { const x = R(16), y = R(24); op.order(u, x, y, op.known(me).some(e => e.x === x && e.y === y)); } op.advance(); check(op); }
+    while (!op.S.over) { if (wild) for (const u of op.S.units) if (op.mine(u) && !R(3)) { const x = R(16), y = R(24); op.command([u], x, y); } op.advance(); check(op); }
     lv[op.S.over.lv] = (lv[op.S.over.lv] || 0) + 1; if (op.S.over.lv === 'better') bad('제대로 싸우지 않았는데 좋은 평가');
   }
   console.log(`${me ? '소련군' : '독일군'} ${wild ? '마구 명령' : '가만히'}: ${JSON.stringify(lv)}`);
