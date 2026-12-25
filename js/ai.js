@@ -5,7 +5,7 @@ class Commander {
   mine() { return this.sim.units.filter(u => u.s === this.s && this.sim.alive(u)); }
   // 배치 구역 [x0,x1]
   static zone(sim, s) {
-    const W = sim.map.W, t = sim.cfg.type; let a, b; if (sim.cfg.range) return (s === GE) === (s === sim.cfg.att) ? [0, 200] : [W - 200, W];
+    const W = sim.map.W, t = sim.cfg.type; let a, b; if (sim.cfg.order) { const q = s === sim.cfg.att ? ORD.edge : .62; return s === GE ? [0, q * W] : [W - q * W, W]; } if (sim.cfg.range) return (s === GE) === (s === sim.cfg.att) ? [0, 200] : [W - 200, W];
     if (t !== 'attack') { a = 0; b = .17; } else if (s === sim.cfg.att) { a = 0; b = .16; } else { a = 0; b = sim.cfg.big ? .48 : .6; }
     return s === GE ? [a * W, b * W] : [W - b * W, W - a * W];
   }
@@ -25,11 +25,12 @@ class Commander {
     const us = sim.units.filter(u => u.s === this.s && u.st !== ST.OFF), groups = sim.groups.filter(g => g.s === this.s && !g.arr);
     const defend = sim.def === this.s; const inZ = x => x >= z0 + 3 && x <= z1 - 3;
     for (const u of us) u.put = 0;
+    if (sim.cfg.order && !defend) return this.lineUp(groups);
     if (defend) {
       const ap = []; const O = sim.objs; for (const o of O) for (let k = 0; k < 7; k++) ap.push([clamp(o.x + dir * this.r.range(120, 330), 5, m.W - 5), clamp(o.y + this.r.range(-200, 200), 5, m.H - 5)]);
       let oi = 0;
       for (const g of groups) {
-        const d0 = UNITS[F[g.key].u[0]], o = O[(sim.cfg.big ? [0, 3, 1, 0, 2, 3, 0, 1, 2] : [0, 1, 0, 2, 0, 1])[oi++ % (sim.cfg.big ? 9 : 6)] % O.length], armor = d0.cls === 'veh';
+        const d0 = sim.D(sim.units[g.u[0]]), o = sim.cfg.order ? this.post(oi++, groups.length, d0) : O[(sim.cfg.big ? [0, 3, 1, 0, 2, 3, 0, 1, 2] : [0, 1, 0, 2, 0, 1])[oi++ % (sim.cfg.big ? 9 : 6)] % O.length], armor = d0.cls === 'veh';
         for (const id of g.u) {
           const u = sim.units[id], d = sim.D(u), kind = sim.mvKind(u), back = armor ? 55 : d.mort ? 60 : 0, fwd = armor || d.mort || d.hq === 2 ? 0 : 26;
           if (sim.cfg.road === g.key) { const X = m.W * .52, q = m.roads[0].pts.reduce((a, c) => Math.abs(c[0] - X) < Math.abs(a[0] - X) ? c : a); sim.place(u, q[0], q[1], dir > 0 ? 0 : Math.PI); u.put = 1; u.keep = 1; continue; } // 길을 막고 선 전차
@@ -43,8 +44,21 @@ class Commander {
     } else {
       const eyes = sim.objs.map(o => [o.x, o.y]).concat([[m.W / 2, m.H * .25], [m.W / 2, m.H * .5], [m.W / 2, m.H * .75]]);
       const n = groups.length; groups.forEach((g, i) => {
-        const cy = m.H * (.14 + .72 * ((i * 2 + 1) % (2 * n)) / (2 * n)) , d0 = UNITS[F[g.key].u[0]], cx = this.s === GE ? lerp(z0, z1, d0.cls === 'veh' ? .5 : .7) : lerp(z1, z0, d0.cls === 'veh' ? .5 : .7);
+        const cy = m.H * (.14 + .72 * ((i * 2 + 1) % (2 * n)) / (2 * n)) , d0 = sim.D(sim.units[g.u[0]]), cx = this.s === GE ? lerp(z0, z1, d0.cls === 'veh' ? .5 : .7) : lerp(z1, z0, d0.cls === 'veh' ? .5 : .7);
         for (const id of g.u) { const u = sim.units[id]; const p = u.cls === 'gun' && !sim.D(u).mv ? this.bestPos(lerp(z0, z1, .6), m.H / 2, m.H * .42, (x, y) => inZ(x) && m.type(x, y) !== T.FOREST ? this.view(x, y, 1.8, eyes) * 3 + m.conceal(x, y) : -99, 'inf', 14, 160) : this.bestPos(cx, cy, 58, (x, y) => inZ(x) ? m.conceal(x, y) + m.cover(x, y) - dist2d(x, y, cx, cy) * .006 - this.view(x, y, 2, eyes) * 2.5 : -99, sim.mvKind(u), u.cls === 'veh' ? 13 : 14) || this.bestPos(cx, cy, 140, (x) => inZ(x) ? 0 : -99, sim.mvKind(u), 9) || [cx, cy]; sim.place(u, p[0], p[1], dir > 0 ? 0 : Math.PI); u.put = 1; }
+      });
+    }
+  }
+  // 작전에서 넘어온 전투의 수비: 다투는 칸의 가운데를 둘러싸고 두 줄로 선다. 화포와 박격포, 본부는 뒷줄
+  post(i, n, d) { const o = this.sim.objs[0], m = this.sim.map, f = this.s === GE ? 1 : -1, back = d.mort || d.hq === 2 ? -110 : d.cls === 'veh' ? -70 : i % 3 === 2 ? -45 : 50, y = ((i * 5 % n) + .5) / n - .5; return { x: clamp(o.x + f * back, 60, m.W - 60), y: clamp(o.y + y * 620, 50, m.H - 50) }; }
+  // 공격: 저마다 온 쪽의 가장자리에 늘어선다. 옆에서 온 부대는 옆에 선다
+  lineUp(groups) {
+    const sim = this.sim, m = sim.map, E = {}; for (const g of groups) { const [a, e] = sim.side(g), k = a * 2 + e; (E[k] = E[k] || []).push(g); }
+    for (const k in E) {
+      const a = k >> 1, e = k & 1, L = E[k], N = a ? m.H : m.W, W = a ? m.W : m.H, dep = q => a ? (e ? m.H - q.y : q.y) : (e ? m.W - q.x : q.x), dist = (x, y) => dep({ x, y }), inn = (x, y) => { const q = dist(x, y); return q > 5 && q < N * ORD.edge - 3; };
+      L.forEach((g, i) => {
+        const d0 = sim.D(sim.units[g.u[0]]), s0 = a ? .2 : .1, c = W * (s0 + (1 - 2 * s0) * ((i * 5 % L.length) + .5) / L.length), q = N * ORD.edge * (d0.mort || d0.hq === 2 || d0.cls === 'gun' ? .3 : .68), b = e ? N - q : q, cx = a ? c : b, cy = a ? b : c;
+        for (const id of g.u) { const u = sim.units[id], kd = sim.mvKind(u), p = this.bestPos(cx, cy, 60, (x, y) => inn(x, y) ? m.conceal(x, y) + m.cover(x, y) - dist2d(x, y, cx, cy) * .008 : -99, kd, u.cls === 'veh' ? 13 : 12) || this.bestPos(cx, cy, 160, (x, y) => inn(x, y) ? 0 : -99, kd, 8) || [cx, cy]; sim.place(u, p[0], p[1], Math.atan2(sim.objs[0].y - p[1], sim.objs[0].x - p[0])); u.put = 1; }
       });
     }
   }

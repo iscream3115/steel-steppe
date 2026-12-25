@@ -53,7 +53,7 @@ class GameMap {
   hAt(x, y) { return this.t[this.ci(x, y)] === T.BRIDGE ? this.deck : this.rawH(x, y); }
 
   gen() {
-    if (this.p.range) return this.genRange();
+    if (this.p.range) return this.genRange(); if (this.p.order) return this.genField();
     const p = this.p, r = new RNG(p.seed), { nx, ny, W, H, t } = this, s = p.seed;
     const th = p.theme, winter = p.season === 'winter';
     const amp = { steppe: 27, village: 19, forest: 19, marsh: 7, town: 12, city: 5 }[th];
@@ -141,24 +141,7 @@ class GameMap {
     }
     // 건물
     const ruin = th === 'city' || p.y > 45;
-    const free = (i, j, w, h, pad = 0) => {
-      for (let b = j - pad; b < j + h + pad; b++) for (let a = i - pad; a < i + w + pad; a++) {
-        if (a < 1 || b < 1 || a >= nx - 1 || b >= ny - 1) return false;
-        const c = t[b * nx + a];
-        if (p.mg >= 2 && pad && (c === T.ROAD || c === T.PAVED) && (a < i || b < j || a >= i + w || b >= j + h)) continue; // 둘레의 길은 괜찮다. 나머지 칸도 마저 살펴 집이 겹치지 않게 한다
-        if (c === T.ROAD || c === T.PAVED || c === T.WATER || c === T.ICE || c === T.BRIDGE || c === T.BLDG || c === T.MARSH || c >= T.DITCH) return pad && (c === T.ROAD || c === T.PAVED) && (a < i || b < j || a >= i + w || b >= j + h) ? true : false;
-      }
-      return true;
-    };
-    const put = (i, j, w, h, fl, kind) => {
-      const id = this.bld.length, hp = kind === 'wood' ? 26 * w * h : 60 * w * h;
-      this.bld.push({ id, i, j, w, h, fl, kind, hp, hp0: hp, dead: 0, x: (i + w / 2) * CELL, y: (j + h / 2) * CELL });
-      let hm = 0; for (let b = j; b <= j + h; b++) for (let a = i; a <= i + w; a++) hm += this.vh[b * w1 + a];
-      hm /= (w + 1) * (h + 1);
-      for (let b = j; b <= j + h; b++) for (let a = i; a <= i + w; a++) this.vh[b * w1 + a] = hm;
-      this.bld[id].z = hm;
-      for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) { t[b * nx + a] = T.BLDG; this.b[b * nx + a] = id; }
-    };
+    const free = (...a) => this.free(...a), put = (...a) => this.put(...a);
     if (th === 'city') {
       for (let j = 1; j < ny - 2; j++) for (let i = 1; i < nx - 2; i++) {
         if (!r.chance(p.mg >= 2 ? .3 : .16)) continue;
@@ -204,6 +187,65 @@ class GameMap {
     this.objs.push({ x: bx, y: by, r: 36, n: th === 'city' ? TR('북측 공장') : TR`${Math.round(100 + bh)} 고지`, pts: 2 });
     if (riverX) { const pt = main.find(q => q[0] >= riverX(q[1])); this.objs.push({ x: pt[0], y: pt[1], r: 32, n: TR('다리'), pts: 2 }); }
     else if (cs[1] && dist2d(cs[1][0], cs[1][1], bx, by) > 90) this.objs.push({ x: cs[1][0], y: cs[1][1], r: 32, n: TR('외곽 부락'), pts: 1 });
+  }
+  // 이 자리에 집을 지을 수 있는가
+  free(i, j, w, h, pad = 0) {
+    const { t, nx, ny, p } = this;
+      for (let b = j - pad; b < j + h + pad; b++) for (let a = i - pad; a < i + w + pad; a++) {
+        if (a < 1 || b < 1 || a >= nx - 1 || b >= ny - 1) return false;
+        const c = t[b * nx + a];
+        if (p.mg >= 2 && pad && (c === T.ROAD || c === T.PAVED) && (a < i || b < j || a >= i + w || b >= j + h)) continue; // 둘레의 길은 괜찮다. 나머지 칸도 마저 살펴 집이 겹치지 않게 한다
+        if (c === T.ROAD || c === T.PAVED || c === T.WATER || c === T.ICE || c === T.BRIDGE || c === T.BLDG || c === T.MARSH || c >= T.DITCH) return pad && (c === T.ROAD || c === T.PAVED) && (a < i || b < j || a >= i + w || b >= j + h) ? true : false;
+      }
+      return true;
+  }
+  put(i, j, w, h, fl, kind) {
+    const { t, nx } = this, w1 = nx + 1;
+      const id = this.bld.length, hp = kind === 'wood' ? 26 * w * h : 60 * w * h;
+      this.bld.push({ id, i, j, w, h, fl, kind, hp, hp0: hp, dead: 0, x: (i + w / 2) * CELL, y: (j + h / 2) * CELL });
+      let hm = 0; for (let b = j; b <= j + h; b++) for (let a = i; a <= i + w; a++) hm += this.vh[b * w1 + a];
+      hm /= (w + 1) * (h + 1);
+      for (let b = j; b <= j + h; b++) for (let a = i; a <= i + w; a++) this.vh[b * w1 + a] = hm;
+      this.bld[id].z = hm;
+      for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) { t[b * nx + a] = T.BLDG; this.b[b * nx + a] = id; }
+  }
+  // 작전 지도의 한 조각으로 만든 전장 (OPERATIONS.md 의 field). 고도, 길, 물길, 숲, 마을은 자료대로, 밭과 덤불은 theme 과 seed 로 채운다
+  genField() {
+    const p = this.p, f = p.field || p.order.field, s = f.seed, r = new RNG(s), { nx, ny, W, H, t } = this, w1 = nx + 1, n = f.z.n, Z = f.z.m, winter = p.season === 'winter', z0 = Math.min(...Z) - 4; this.z0 = z0;
+    // 64m 격자를 부드럽게 잇는다. 작은 굴곡은 엎드린 병사를 가려 줄 만큼만
+    const zat = (i, j) => Z[clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)], cub = (a, b, c, d, q) => b + .5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - d + q * (3 * (b - c) + d - a)));
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = i * CELL, y = j * CELL, u = x / W * (n - 1), v = y / H * (n - 1), a = Math.min(n - 2, Math.floor(u)), b = Math.min(n - 2, Math.floor(v)), q = [-1, 0, 1, 2].map(e => cub(zat(a - 1, b + e), zat(a, b + e), zat(a + 1, b + e), zat(a + 2, b + e), u - a)); this.vh[j * w1 + i] = cub(...q, v - b) - z0 + 3.4 * (fbm(x / 95, y / 95, s + 9, 3) - .5) + 1.1 * (fbm(x / 34, y / 34, s + 19, 2) - .5); }
+    const near = (L, x, y) => { let d = 1e9; for (let i = 0; i + 1 < L.length; i++) { const [ax, ay] = L[i], bx = L[i + 1][0] - ax, by = L[i + 1][1] - ay, q = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1), 0, 1); d = Math.min(d, Math.hypot(x - ax - bx * q, y - ay - by * q)); } return d; };
+    const inside = (P, x, y) => { let c = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) if (P[i][1] > y !== P[k][1] > y && x < (P[k][0] - P[i][0]) * (y - P[i][1]) / (P[k][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+    for (const w of f.water) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const d = near(w.p, i * CELL, j * CELL); if (d < 26) this.vh[j * w1 + i] -= (w.w > 4 ? 1.5 : .9) * (1 - smooth(w.w / 2 + 1, 26, d)); } // 물길이 파 놓은 골
+    const V = f.vil.map(v => [v.pos[0], v.pos[1], v.r || 120, v]);
+    for (const [cx, cy, R] of V) { const h0 = this.rawH(clamp(cx, 0, W), clamp(cy, 0, H)); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const d = dist2d(i * CELL, j * CELL, cx, cy), k = j * w1 + i; if (d < R * 1.4) this.vh[k] = lerp(lerp(this.vh[k], h0, .35), this.vh[k], smooth(R * .5, R * 1.4, d)); } }
+    // 숲은 자료대로. 덤불과 키 큰 풀은 난수로
+    const bT = { steppe: .66, village: .62, forest: .57, marsh: .58, town: .64, city: .66 }[f.theme] || .62;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = (i + .5) * CELL, y = (j + .5) * CELL, k = j * nx + i, jx = x + 18 * (fbm(x / 40, y / 40, s + 60, 2) - .5) * 2, jy = y + 18 * (fbm(x / 40, y / 40, s + 70, 2) - .5) * 2, wd = f.wood.some(P => inside(P, jx, jy));
+      let b = fbm(x / 120, y / 120, s + 100); for (const [cx, cy, R] of V) b -= .2 * (1 - smooth(R * .8, R * 1.6, dist2d(x, y, cx, cy)));
+      t[k] = wd ? (hash2(i, j, s + 3) < .06 ? T.BRUSH : T.FOREST) : b > bT + .05 ? T.FOREST : b > bT ? T.BRUSH : fbm(x / 70, y / 70, s + 200) > .6 && !winter ? T.TALL : hash2(i, j, s) < .02 ? T.BRUSH : T.GRASS;
+    }
+    const nf = Math.round(({ steppe: 11, village: 9, forest: 3, marsh: 3, town: 6 }[f.theme] || 5) * W * H / 9e5);
+    for (let q = 0; q < nf; q++) {
+      const fw = r.int(10, 30), fh = r.int(9, 24), fi = r.int(0, nx - fw), fj = r.int(0, ny - fh), ty = p.season === 'summer' ? (r.chance(.75) ? T.WHEAT : T.PLOW) : winter ? T.GRASS : r.chance(.6) ? T.PLOW : T.TALL; this.fields.push({ x: fi * CELL, y: fj * CELL, w: fw * CELL, h: fh * CELL, ty, dir: r.chance(.5) });
+      for (let j = fj; j < fj + fh; j++) for (let i = fi; i < fi + fw; i++) { const k = j * nx + i; if (t[k] === T.FOREST) continue; t[k] = (j === fj || i === fi) && hash2(i, j, s + 5) < .3 ? T.BRUSH : ty; }
+    }
+    // 물길: 걸어서 건너는 개울은 늪 칸으로 놓는다. 깊은 물은 강이고 길이 건너는 곳에 다리가 선다
+    for (const w of f.water) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const d = near(w.p, (i + .5) * CELL, (j + .5) * CELL), k = j * nx + i; if (d < Math.max(w.w / 2, 4.2)) t[k] = w.wade ? T.MARSH : winter ? T.ICE : T.WATER; else if (d < 17 && hash2(i, j, s + 7) < .4) t[k] = T.BRUSH; }
+    for (const L of f.rail) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (near(L, (i + .5) * CELL, (j + .5) * CELL) < 4.2) t[j * nx + i] = T.RAIL;
+    const dense = L => { const O = [L[0]]; for (let i = 0; i + 1 < L.length; i++) { const [a, b] = L[i], [c, d] = L[i + 1], m = Math.max(1, Math.ceil(dist2d(a, b, c, d) / 8)); for (let q = 1; q <= m; q++) O.push([lerp(a, c, q / m), lerp(b, d, q / m)]); } return O; };
+    for (const L of f.road) this.addRoad(dense(L.p), L.k === 'paved' ? T.PAVED : T.ROAD, L.k === 'paved' ? 6.5 : 5); if (!this.roads.length) this.roads.push({ pts: dense([[-8, H / 2], [W + 8, H / 2]]), ty: T.GRASS, w: 0 }); // 길이 없는 전장: 증원이 들어오는 줄로만 쓴다
+    for (const [cx, cy, R, v] of V) {
+      const P = this.roads.filter(q => q.w).flatMap(q => q.pts).filter(q => dist2d(q[0], q[1], cx, cy) < R), cap = Math.round(R / 3); let made = 0;
+      for (let q = 0; q < 2500 && made < cap; q++) {
+        const pt = P.length > 6 && q < 1800 ? r.pick(P) : [cx + r.range(-R, R) * .7, cy + r.range(-R, R) * .7], i = Math.floor((pt[0] + r.range(-24, 24)) / CELL), j = Math.floor((pt[1] + r.range(-24, 24)) / CELL), brick = r.chance(v.kind === 'brick' ? .8 : .06), barn = !brick && r.chance(.25), w = brick ? r.int(1, 3) : barn ? 2 : 1, h = brick ? r.int(1, 2) : 1;
+        if (!this.free(i, j, w, h, 1)) continue; if (r.chance(.12)) { for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) t[b * nx + a] = T.RUBBLE; } else this.put(i, j, w, h, brick ? r.int(2, 3) : 1, brick ? 'brick' : 'wood'); made++;
+      }
+      for (let q = 0; q < R / 9; q++) { const i = Math.floor((cx + r.range(-R, R)) / CELL), j = Math.floor((cy + r.range(-R, R)) / CELL); if (this.free(i, j, 2, 2)) for (let b = j; b < j + 2; b++) for (let a = i; a < i + 2; a++) t[b * nx + a] = r.chance(.5) ? T.ORCHARD : T.BRUSH; }
+    }
+    const g = p.order.goal, [gx, gy] = g.pos; this.objs.push({ x: gx, y: gy, r: g.r, n: g.n || TR`${Math.round(z0 + this.rawH(gx, gy))} 고지`, pts: 3 });
   }
   // 점들을 부드럽게 잇는 길
   curve(P, n) {

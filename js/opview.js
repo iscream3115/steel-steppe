@@ -5,8 +5,6 @@ const OpView = (() => {
   const KIND = { inf: TR('보병'), mot: TR('차량화보병'), eng: TR('공병'), rec: TR('정찰'), tank: TR('전차'), at: TR('대전차포') }, SIZE = { 1: TR('중대'), 2: TR('대대'), 5: TR('연대') }, PH = [TR('새벽'), TR('낮'), TR('저녁'), TR('밤')];
   const RES = { rout: TR('적이 무너져 흩어졌다'), win: TR('적을 밀어냈다'), draw: TR('결판이 나지 않았다'), fail: TR('공격이 막혔다') }, DEF = { rout: TR('아군이 무너졌다'), win: TR('아군이 밀려났다'), draw: TR('버티고 있다'), fail: TR('공격을 막아 냈다') };
   let op, on = false, side = 1, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1, cv, g, loop0, own = new Set();
-  // 직접 싸우기가 전투 엔진과 이어질 때까지는 모두 자동이다. 주소에 hand 를 붙이면 교전 선택부터 전투 명령서까지 볼 수 있다
-  const HAND = new URLSearchParams(location.search).has('hand');
   const store = { get() { try { const v = localStorage.getItem(KEY); return v && JSON.parse(v).v === 2 ? v : null; } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (e) { /* 저장 불가 환경 */ } } };
 
   // ---- 바탕: 등고선, 숲, 물길, 길. 한 칸이 q 화소인 종이 지도
@@ -163,9 +161,9 @@ const OpView = (() => {
   }
   function send(x, y, force) { const U = [...sel].map(id => op.unit(id)).filter(Boolean); if (!U.length) return; if (op.S.hold) { note = TR('맞붙은 전투를 먼저 판정해야 합니다.'); return all(); } const r = op.command(U, x, y, force); note = r === 'none' ? TR('갈 수 있는 길이 없습니다.') : r === 'locked' ? TR('이 부대는 이미 공격 명령을 받았습니다. 계획을 그만두면 다음 턴부터 움직일 수 있습니다.') : r === 'plan' ? TR('공격 계획을 세웠습니다.') + ' ' + (op.S.turn ? TR('빨라도 다음 턴에 시작합니다.') : TR('이번 턴에 시작합니다.')) : ''; all(); }
   function go() {
-    if (!op || op.S.over || anim) return; if (op.S.hold) return resume(); const me = op.S.me, U = {}; for (const u of op.S.units) U[u.id] = { s: u.s, type: u.type, sz: u.sz, men: u.men }; const saw = new Set(op.known(me).map(e => e.id)), rep = op.advance(HAND ? { hand: 1 } : {}), now = new Set(op.known(me).map(e => e.id)), m = {}, mv = rep.hold ? op.S.hold.rep.moves : rep.moves;
+    if (!op || op.S.over || anim) return; if (op.S.hold) return resume(); const me = op.S.me, U = {}; for (const u of op.S.units) U[u.id] = { s: u.s, type: u.type, sz: u.sz, men: u.men }; const saw = new Set(op.known(me).map(e => e.id)), rep = op.advance({ hand: 1 }), now = new Set(op.known(me).map(e => e.id)), m = {}, mv = rep.hold ? op.S.hold.rep.moves : rep.moves;
     for (const id in mv) if (U[id].s === me || saw.has(id) && now.has(id)) m[id] = mv[id]; // 보지 못한 적의 움직임은 보여 주지 않는다
-    own.clear(); sel.clear(); gun = false; aim = 0; note = ''; settle(rep); const a = anim = { t0: performance.now(), m, u: U }; all(); setTimeout(() => { if (anim !== a) return; anim = null; if (!on) return; all(); resume(); }, 1000);
+    own.clear(); saved(null); sel.clear(); gun = false; aim = 0; note = ''; settle(rep); const a = anim = { t0: performance.now(), m, u: U }; all(); setTimeout(() => { if (anim !== a) return; anim = null; if (!on) return; all(); resume(); }, 1000);
   }
   // 규칙이 돌려준 것을 받아 저장한다. 멈췄으면 S.hold 에 까닭이 남고, 턴이 끝났으면 보고가 온다
   function settle(rep) {
@@ -174,10 +172,19 @@ const OpView = (() => {
   }
   const step = rep => { if (rep.err) { note = esc(rep.err); return all(); } settle(rep); all(); resume(); };
   // 멈춘 자리의 창을 연다. 창을 닫고 지도를 보다가 다시 열 때와 저장한 작전을 이어할 때도 쓴다
-  function resume() { if (op.S.over) return ending(); const p = op.pending(); if (!p) return; if (p.hold === 'pick') clash(p.fights, HAND, ids => step(op.fightPick(ids))); else orders(p.order); }
+  function resume() { if (op.S.over) return ending(); const p = op.pending(); if (!p) return; if (p.hold === 'pick') clash(p.fights, ids => step(op.fightPick(ids))); else orders(p.order); }
+  // ---- 직접 싸우기: 작전 화면을 접고 전장(js/game.js)을 연다. 싸우던 전투는 시나리오의 저장과 다른 자리에 둔다
+  const FK = 'steppe.opb', saved = v => { try { if (v === null) return localStorage.removeItem(FK); const q = localStorage.getItem(FK), no = op.S.hold && op.S.hold.cur && op.brief().no; return q && no && JSON.parse(q).cfg.order.no === no ? q : null; } catch (e) { return null; } };
+  function hide() { on = false; anim = null; $('#op').hidden = true; if (loop0) { Game.loop = loop0; loop0 = null; } }
+  function fight(o) { const q = saved(); store.set(op.save()); hide(); q ? Game.resume(q) : Game.begin(Sim.fromOrder(o), o.me, 'wego'); }
+  // 전장에서 돌아온다. res 가 없으면 싸우다 저장했거나 아직 시작하지 않은 것이라 명령서로 간다
+  function home(res) { Game.quit(); show(); if (res) back(res); else resume(); }
+  const gone = () => Game.sim.cfg.out ? [Game.sim.cfg.order.me] : [];
+  // 보고서의 제목. 가리지 못한 땅은 막던 쪽이 지킨 것이다
+  function verdict() { const s = Game.sim, o = s.cfg.order, w = s.result(...gone()).own, good = (w < 0 ? 1 - o.att : w) === o.me, at = o.att === o.me; return { t: at ? good ? TR('목표를 차지했다') : TR('목표를 차지하지 못했다') : good ? TR('목표를 지켜 냈다') : TR('목표를 빼앗겼다'), p: TR('살아남은 병사와 남은 탄약은 작전 지도로 돌아갑니다.') }; }
   // 엔진이 돌려준 결과(OPERATIONS.md 의 result)를 반영하고 결과 창을 보인 뒤 다음 전투나 보고로 간다
   function back(res) {
-    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); step(rep); return rep; } const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
+    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); step(rep); return rep; } saved(null); const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
   }
 
   // ---- 창 ----
@@ -201,14 +208,14 @@ const OpView = (() => {
     dlg(`<div class="hd"><span>${TR('작전 결과 보고')}</span><span>${D.title}</span></div><h1>${{ better: TR('실제보다 나은 결과'), same: TR('실제와 비슷한 결과'), worse: TR('실제보다 못한 결과') }[o.lv]}</h1><div class="sc"><table><tr><th></th><th>${TR('이번 작전')}</th><th>${TR('실제')}</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? TR('폴루니노 앞') : r.k === 'loss' ? TR`${r.h}명 이상` : N[r.k][1](r.h)}</td></tr>`).join('')}</table><p>${TR`전체 손실: 독일군 ${S.loss[0]}명, 소련군 ${S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.`}</p>${S.asks.length ? `<h2>${TR`${D.boss[S.me]}의 요구`}</h2><p class="dim">${TR('평가에는 넣지 않는다.')}</p><table>${S.asks.map(a => `<tr><td>${op.askDef(a).n}</td><td>${{ done: TR('이룸'), fail: TR('못 이룸'), no: TR('거절'), open: TR('진행 중') }[a.st]}</td></tr>`).join('')}</table>` : ''}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="stamp" data-quit>${TR('메뉴로')}</button></div>`);
   }
   // ---- 교전 선택: 맞붙은 전투마다 직접 싸울지 맡길지 고른다
-  // L: op.fights() 의 전투들, ok: 직접 싸울 수 있는가, done(직접 싸울 전투의 번호들)
-  function clash(L, ok, done) {
+  // L: op.fights() 의 전투들, done(직접 싸울 전투의 번호들)
+  function clash(L, done) {
     const me = op.S.me, line = u => `<div>${esc(u.n)} <small class="dim">${TR`${u.men}명`} · ${TR`조직력 ${Math.round(u.org)}`}</small></div>`; L.forEach(f => { if (f.pick) own.add(f.id); });
     const show = () => {
       const top = $('#opd .sc') ? $('#opd .sc').scrollTop : 0, n = L.filter(f => own.has(f.id)).length;
-      dlg(`<div class="hd"><span>${TR('교전 보고')}</span><span>${day(op.S.turn)}</span></div><h1>${TR`${L.length}곳에서 맞붙었습니다`}</h1><p>${ok ? TR('직접 싸울 전투를 고르세요. 나머지는 자동으로 판정합니다.') : TR('직접 싸우기는 아직 이어지지 않았습니다. 모두 자동으로 판정합니다.')}</p><div class="sc">${L.map((f, i) => {
+      dlg(`<div class="hd"><span>${TR('교전 보고')}</span><span>${day(op.S.turn)}</span></div><h1>${TR`${L.length}곳에서 맞붙었습니다`}</h1><p>${TR('직접 싸울 전투를 고르세요. 나머지는 자동으로 판정합니다.')}</p><div class="sc">${L.map((f, i) => {
         const at = f.att === me, k = f.guns, o = own.has(f.id);
-        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${f.r === null ? '' : ` · ${TR`예상: ${odds(f.r)}`}`}${k ? ` · ${TR`포격 ${k}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${f.own.map(q => op.unit(q)).filter(Boolean).map(line).join('')}</div><div><h4 class="e">${TR('알려진 적')}</h4>${f.foe.length ? f.foe.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${o ? 'on' : ''}" aria-pressed="${o}" ${dis(ok)}>${TR('직접 싸우기')}</button><button data-auto="${i}" class="${o ? '' : 'on'}" aria-pressed="${!o}">${TR('자동 판정')}</button></span></div>`;
+        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${f.r === null ? '' : ` · ${TR`예상: ${odds(f.r)}`}`}${k ? ` · ${TR`포격 ${k}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${f.own.map(q => op.unit(q)).filter(Boolean).map(line).join('')}</div><div><h4 class="e">${TR('알려진 적')}</h4>${f.foe.length ? f.foe.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${o ? 'on' : ''}" aria-pressed="${o}">${TR('직접 싸우기')}</button><button data-auto="${i}" class="${o ? '' : 'on'}" aria-pressed="${!o}">${TR('자동 판정')}</button></span></div>`;
       }).join('')}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><span class="dim">${n ? TR`직접 ${n}곳, 자동 ${L.length - n}곳` : TR('모두 자동 판정')}</span><button class="stamp" id="cl-go">${n ? TR('전장으로') : TR('판정')}</button></div>`, 1);
       $('#opd .sc').scrollTop = top; $('#opd').querySelectorAll('[data-c]').forEach(e => crop(e, L[e.dataset.c]));
       $('#opd').querySelectorAll('[data-own],[data-auto]').forEach(b => b.onclick = () => { const o = b.dataset.own !== undefined, f = L[o ? b.dataset.own : b.dataset.auto]; o ? own.add(f.id) : own.delete(f.id); show(); }); $('#cl-go').onclick = () => { dlg(''); done(L.filter(f => own.has(f.id)).map(f => f.id)); };
@@ -222,11 +229,12 @@ const OpView = (() => {
   }
   // ---- 전투 명령서: 직접 싸우기로 한 전투의 시작 화면. o.units 에는 적의 전부가 있으므로 적은 o.seen 에 있는 것만 보인다
   function orders(o) {
-    const me = o.me, at = o.att === me, W = WEATHER[o.weather], num = L => L.reduce((a, g) => a + g.u.length, 0), men = L => L.reduce((a, g) => a + g.u.reduce((b, e) => b + (e.men ? e.men.length : e.crew), 0), 0), us = o.units.filter(u => u.s === me), G = us.flatMap(u => u.groups), rest = num(G.filter(g => g.w)), kn = op.known(me).filter(e => o.seen.some(q => q.id === e.id)), ar = o.arty.filter(a => a.s === me);
+    const me = o.me, at = o.att === me, sv = saved(), W = WEATHER[o.weather], num = L => L.reduce((a, g) => a + g.u.length, 0), men = L => L.reduce((a, g) => a + g.u.reduce((b, e) => b + (e.men ? e.men.length : e.crew), 0), 0), us = o.units.filter(u => u.s === me), G = us.flatMap(u => u.groups), rest = num(G.filter(g => g.w)), kn = op.known(me).filter(e => o.seen.some(q => q.id === e.id)), ar = o.arty.filter(a => a.s === me);
     dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${o.goal.n ? esc(o.goal.n) : TR('이름 없는 땅')}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${o.mud > .9 ? TR('깊은 진흙') : o.mud > .5 ? TR('진흙') : TR('땅이 조금 마름')} · ${TR`제한 시간 ${o.turns}분`}</p>
       <div class="ob"><div><canvas id="ob-map"></canvas><small class="dim">${TR`가로세로 ${(o.field.w / 1000).toFixed(1)}km. 붉은 원이 목표입니다.`}</small></div><div class="sc"><h2>${TR('아군')}</h2><table>${us.map(u => `<tr><td>${esc(u.n)}<br><small class="dim">${KIND[u.type]} · ${TR`조직력 ${u.org}`}</small></td><td class="n">${TR`${men(u.groups)}명`}</td><td class="n">${TR`${num(u.groups)}개 반`}</td></tr>`).join('')}</table>${rest ? `<p class="note">${TR`처음에는 ${num(G) - rest}개 반이 싸우고, 나머지 ${rest}개 반은 예비로 남습니다.`}</p>` : ''}<p>${ar.length ? TR`포병 지원: ${ar.map(a => ARTY[a.k].n).join(', ')}` : TR('포병 지원 없음')}</p><h2>${TR('알려진 적')}</h2>${kn.length ? kn.map(e => `<div>${esc(foeT(e))}</div>`).join('') : `<p class="dim">${TR('아직 모름')}</p>`}</div></div>
-      <div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="slipb" id="ob-auto">${TR('자동 판정으로 넘기기')}</button><button class="stamp" id="ob-go" disabled title="${TR('직접 싸우기는 아직 이어지지 않았습니다.')}">${TR('전투 개시')}</button></div>`, 1);
-    field($('#ob-map'), o, kn); $('#ob-auto').onclick = () => { dlg(''); step(op.fightAuto()); };
+      <div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button>${sv ? `<span class="dim">${TR('싸우던 전투가 저장되어 있습니다.')}</span>` : `<button class="slipb" id="ob-auto">${TR('자동 판정으로 넘기기')}</button>`}<button class="stamp" id="ob-go">${sv ? TR('이어서 싸우기') : TR('전투 개시')}</button></div>`, 1);
+    field($('#ob-map'), o, kn); if (!sv) $('#ob-auto').onclick = () => { dlg(''); step(op.fightAuto()); };
+    $('#ob-go').onclick = e => { const b = e.currentTarget; b.disabled = true; b.textContent = TR('전장을 만드는 중'); setTimeout(() => fight(o), 40); };
   }
   // 전장의 약도. 소련군이 늘 동쪽에 오게 돌린 지도라서 북쪽 화살표를 넣는다
   function field(e, o, kn) {
@@ -254,7 +262,7 @@ const OpView = (() => {
     const sv = store.get(), G = []; UI.skin(side); Menu.wall({ id: D.id, name: D.title }, [{ id: D.id, name: D.title }], 0); for (const u of D.units) if (u.s === side) { const q = G.find(v => v[0] === u.g && v[3] === (u.t || 0)); q ? (q[1]++, q[2] += u.men) : G.push([u.g, 1, u.men, u.t || 0]); }
     Menu.put('', `<h3>${TR('이어지는 작전')}</h3><ul data-k="op"><li><button class="on"><i>1</i>${D.title}<small>${D.start[0]}. ${D.start[1] + 1}</small></button></li></ul>`,
       `<section class="p order"><div class="hd"><span>${TR('작전 명령서')}</span></div><h2>${D.title}</h2><div class="meta"><span>${D.sub}</span><span>${TR`${D.turns}턴`}</span></div><p>${D.brief[side ? 0 : 1]}</p><div class="num"><b>${TR('지휘할 진영')}</b>${Menu.box('os', Menu.SD, side)}<b>${TR('맡은 부대')}</b><span>${side ? TR('제16근위소총사단과 제255전차여단. 양옆 사단은 AI가 움직인다.') : TR('무너진 전선의 중대들과, 하나씩 도착하는 제6사단의 대대들')}</span></div>
-      <div class="sk opsk"><canvas id="opsk"></canvas><div data-k="of"><h3>${D.names[side]}</h3><ul>${G.map(q => `<li><span>${esc((D.gn || {})[q[0]] || q[0])}</span><b>${TR`${q[2]}명`}</b>${q[3] ? `<em>${TR`${q[3] + 1}턴 도착`}</em>` : ''}</li>`).join('')}</ul></div></div><p class="credit">${TR('전투는 아직 모두 자동으로 판정합니다.')} © OpenStreetMap contributors (ODbL), AWS Terrain Tiles</p>
+      <div class="sk opsk"><canvas id="opsk"></canvas><div data-k="of"><h3>${D.names[side]}</h3><ul>${G.map(q => `<li><span>${esc((D.gn || {})[q[0]] || q[0])}</span><b>${TR`${q[2]}명`}</b>${q[3] ? `<em>${TR`${q[3] + 1}턴 도착`}</em>` : ''}</li>`).join('')}</ul></div></div><p class="credit">© OpenStreetMap contributors (ODbL), AWS Terrain Tiles</p>
       <div class="go">${sv ? `<button class="slipb" id="op-load">${TR('저장한 작전 이어하기')}<small>${(s => { const d = new Date(Date.UTC(...D.start) + Math.floor(s.turn / 4) * 864e5); return `${SIDE[s.me].name}, ${dm({ m: d.getUTCMonth() + 1, d: d.getUTCDate() }, s.turn % 4)}`; })(JSON.parse(sv))}</small></button>` : ''}<button class="stamp" id="op-go">${TR('작전 개시')}</button></div></section>`);
     $('#mp').querySelectorAll('[data-os]').forEach(b => b.onclick = () => { side = +b.dataset.os; page(); }); $('#op-go').onclick = () => open(side); if (sv) $('#op-load').onclick = () => open('load');
     const e = $('#opsk'), h = clamp(e.parentNode.clientHeight, 150, 520), w = Math.min(290, h * D.w / D.h) | 0, H = w * D.h / D.w | 0, q = w / D.w; e.style.width = w + 'px'; e.style.height = H + 'px'; e.width = w * 2; e.height = H * 2; const b = e.getContext('2d'); b.scale(2, 2); b.drawImage(ground(40), 0, 0, w, H); front(b, Array.from({ length: D.w * D.h }, (_, i) => D.line(i % D.w, Math.floor(i / D.w))), q); for (const a of D.axis) { const P = a.to.map(([x, y]) => [(x + .5) * q, (y + .5) * q]); P.unshift([P[0][0], P[0][1] - q * 2]); Paper.pencil(b, P, SC[1], 2.4); const [x, y] = P[P.length - 1], [i, j] = P[P.length - 2], r = Math.atan2(y - j, x - i); for (const v of [-2.6, 2.6]) Paper.pencil(b, [[x, y], [x + Math.cos(r + v) * 9, y + Math.sin(r + v) * 9]], SC[1], 2.4); }
@@ -288,10 +296,13 @@ const OpView = (() => {
   addEventListener('resize', () => { if (on) size(); });
   function open(v) {
     if (v === 'load') { op = new OP.Op(D, { load: store.get() }); const S = op.S; if (!S.asks) { S.asks = []; S.trust = 50; } } else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 });
-    side = op.S.me; if (!cv) build(); on = true; sel.clear(); cell = hover = last = sup = anim = null; aim = 0; note = ''; gun = false; UI.skin(side); $('#menu').hidden = true; $('#op').hidden = false; dlg(''); if (!loop0) { loop0 = Game.loop; Game.loop = t => { Game.last = t; requestAnimationFrame(q => Game.loop(q)); }; }
-    own.clear(); all(); size(); const u = op.S.units.find(q => op.mine(q)); if (u) look(u.x, u.y); resume();
+    last = null; own.clear(); show(); resume();
   }
-  function quit() { if (op && (op.S.turn || !store.get())) store.set(op.save()); /* 방금 연 새 작전이 예전 저장을 지우지 않게 한다 */ on = false; anim = null; $('#op').hidden = true; $('#menu').hidden = false; if (loop0) { Game.loop = loop0; loop0 = null; } Menu.show('op'); }
-  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, page, open, quit, back };
+  function show() {
+    side = op.S.me; if (!cv) build(); on = true; sel.clear(); cell = hover = sup = anim = null; aim = 0; note = ''; gun = false; UI.skin(side); $('#menu').hidden = true; $('#op').hidden = false; dlg(''); if (!loop0) { loop0 = Game.loop; Game.loop = t => { Game.last = t; requestAnimationFrame(q => Game.loop(q)); }; }
+    all(); size(); const B = op.S.hold, u = op.S.units.find(q => op.mine(q)); if (B && B.cur) look(...op.xy(B.cur.id)); else if (u) look(u.x, u.y);
+  }
+  function quit() { if (op && (op.S.turn || !store.get())) store.set(op.save()); /* 방금 연 새 작전이 예전 저장을 지우지 않게 한다 */ hide(); $('#menu').hidden = false; Menu.show('op'); }
+  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, page, open, quit, back, home, gone, verdict };
 })();
 if (new URLSearchParams(location.search).has('op') && Menu.tab) Menu.show('op'); // 예전 주소 op.html
