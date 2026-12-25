@@ -43,6 +43,6 @@ Object.assign(Sim.prototype, {
       else { q.men = u.men.filter(m => m.ok).map(m => [m.no, m.w]); if (d.gun || d.mort) q.gun = u.gunOut || u.wk && !u.wk.ab ? 0 : 1; }
       q.ammo = ammo; L.push(q);
     }
-    return { v: 1, no: o.no, own: quit === 0 || quit === 1 ? 1 - quit : g.cont ? -1 : g.own, units: L };
+    return { v: 1, no: o.no, own: quit === 0 || quit === 1 ? 1 - quit : g.cont && this.over?.lose === undefined ? -1 : g.own, units: L };
   }
 });
