@@ -117,19 +117,21 @@
     field(x, y, rot) {
       const m = this.m, N = SIDE_CELLS, W = N * CELL, x0 = Math.max(0, Math.min(this.w - N, x - 1)), y0 = Math.max(0, Math.min(this.h - N, y - 1)), h = W / 2;
       const spin = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [-b, a], [-a, -b], [b, -a]][rot]; return [p + h, q + h]; }, back = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [b, -a], [-a, -b], [-b, a]][rot]; return [p + h, q + h]; };
-      const at = (cx, cy) => spin((cx - x0 + .5) * CELL, (cy - y0 + .5) * CELL).map(Math.round), pad = 200, P = {};
+      const at = (cx, cy) => spin((cx - x0 + .5) * CELL, (cy - y0 + .5) * CELL).map(Math.round), pad = 200, P = {}, G = { vil: { r: 120, kind: 'wood' }, road: 'dirt', river: [1e9, 6], brook: 3, wade: 1, theme: 'steppe', ...this.d.land };
       for (const k of ['road', 'rail', 'water', 'wood']) {
         P[k] = []; for (const L of m.lines[k] || []) {
+          // 길은 { k 종류, p }, 물길은 { w 폭, wade 걸어서 건넘, p }
+          let km = 0; if (k === 'water') for (let i = 2; i < L.length; i += 2) km += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]); const dress = p => k === 'road' ? { k: G.road, p } : k === 'water' ? { w: km > G.river[0] ? G.river[1] : G.brook, wade: G.wade, p } : p;
           const q = []; for (let i = 0; i < L.length; i += 2) q.push([L[i] * 1000 - x0 * CELL, L[i + 1] * 1000 - y0 * CELL]);
           if (k === 'wood') { let a = q; for (const [i, v, sg] of [[0, -pad, 1], [0, W + pad, -1], [1, -pad, 1], [1, W + pad, -1]]) a = cutPoly(a, i, v, sg); if (a.length > 2) P[k].push(a.map(p => spin(p[0], p[1]).map(Math.round))); continue; }
-          let run = []; const end = () => { if (run.length > 1) P[k].push(run.map(p => spin(p[0], p[1]).map(Math.round))); run = []; };
+          let run = []; const end = () => { if (run.length > 1) P[k].push(dress(run.map(p => spin(p[0], p[1]).map(Math.round)))); run = []; };
           for (let i = 0; i + 1 < q.length; i++) { const c = cutLine(q[i], q[i + 1], -pad, W + pad); if (!c) { end(); continue; } if (!run.length || run[run.length - 1] + '' !== c[0] + '') { end(); run.push(c[0]); } run.push(c[1]); } end();
         }
       }
       const raw = this.raw = this.raw || (typeof atob === 'function' ? atob(m.e) : Buffer.from(m.e, 'base64').toString('latin1')), kx = m.ew / this.w, ky = m.eh / this.h, E = (i, j) => raw.charCodeAt(Math.max(0, Math.min(m.eh - 1, j)) * m.ew + Math.max(0, Math.min(m.ew - 1, i))) / 3 + 150;
       const n = 25, z = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [a, b] = back(i * W / (n - 1), j * W / (n - 1)), u = (x0 + a / CELL) * kx - .5, v = (y0 + b / CELL) * ky - .5, p = Math.floor(u), q = Math.floor(v), s = u - p, t = v - q; z.push(+((E(p, q) * (1 - s) + E(p + 1, q) * s) * (1 - t) + (E(p, q + 1) * (1 - s) + E(p + 1, q + 1) * s) * t).toFixed(1)); }
-      const vil = this.d.sites.filter(s => s.x >= x0 && s.x < x0 + N && s.y >= y0 && s.y < y0 + N).map(s => ({ n: s.n, pos: at(s.x, s.y) }));
-      return { at, data: { w: W, h: W, x0, y0, rot, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
+      const vil = this.d.sites.filter(s => s.x >= x0 && s.x < x0 + N && s.y >= y0 && s.y < y0 + N).map(s => ({ n: s.n, pos: at(s.x, s.y), r: s.r || G.vil.r, kind: s.kind || G.vil.kind }));
+      return { at, data: { w: W, h: W, x0, y0, rot, theme: G.theme, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
     },
 
     // ---- 돌려받는 자료를 확인하고 반영한다. 틀리면 { err } 를 돌려주고 아무것도 바꾸지 않는다 ----
@@ -139,7 +141,7 @@
       for (const u of o.units) for (const g of u.groups) for (const e of g.u) {
         const r = M.get(e.id); if (!r) return '돌아오지 않은 부대 ' + e.id; M.delete(e.id); if (!['ok', 'out', 'surr', 'never'].includes(r.st)) return '모르는 상태 ' + e.id;
         if (e.men) { if (!Array.isArray(r.men)) return '병사 명단이 없다 ' + e.id; const had = new Set(e.men.map(m => m[0])); for (const m of r.men) if (typeof m[1] !== 'string' || !had.delete(m[0])) return '넘기지 않은 병사 ' + e.id + '/' + m[0]; if (r.st === 'never' && r.men.length !== e.men.length) return '싸우지 않은 부대의 병사가 줄었다 ' + e.id; }
-        else { if (!Number.isInteger(r.crew) || r.crew < 0 || r.crew > e.crew) return '승무원 수 ' + e.id; if (r.st === 'never' && r.crew !== e.crew) return '싸우지 않은 전차의 승무원이 줄었다 ' + e.id; if (r.st !== 'never' && !['ok', 'immob', 'gun', 'dead', 'burn'].includes(r.veh)) return '차량 상태 ' + e.id; }
+        else { if (!Number.isInteger(r.crew) || r.crew < 0 || r.crew > e.crew) return '승무원 수 ' + e.id; if (r.st === 'never' && r.crew !== e.crew) return '싸우지 않은 전차의 승무원이 줄었다 ' + e.id; if (r.st !== 'never' && !['ok', 'immob', 'gun', 'left', 'dead', 'burn'].includes(r.veh)) return '차량 상태 ' + e.id; }
         for (const k in r.ammo || {}) if (!(r.ammo[k] >= 0 && r.ammo[k] <= e.ammo + .01)) return '탄약이 늘었다 ' + e.id;
       }
       return M.size ? '넘기지 않은 부대 ' + [...M.keys()][0] : '';
@@ -158,7 +160,7 @@
             dead += was - e.m.length; if (!KIT[e.k].sq && !e.q && key || !e.m.length) { r.rear += e.m.length; r.L.splice(r.L.indexOf(e), 1); }
           } else {
             e.c = gone ? 0 : x.crew; dead += was - e.c; const go = gone && x.veh === 'ok' ? 'immob' : x.veh; // 버린 차량은 땅을 지킨 쪽이 되찾는다
-            if (go !== 'ok') { const fix = go === 'gun' && !gone || held && (go === 'gun' || go === 'immob' || go === 'dead' && this.rnd() < .45); u.eq[key]--; lost[u.s]++; if (fix) { u.broke[key] = (u.broke[key] || 0) + 1; e.b = 1; } else { r.rear += e.c; r.L.splice(r.L.indexOf(e), 1); } }
+            if (go !== 'ok') { const fix = go === 'gun' && !gone || held && (go === 'gun' || go === 'immob' || go === 'left' || go === 'dead' && this.rnd() < .45); u.eq[key]--; lost[u.s]++; if (fix) { u.broke[key] = (u.broke[key] || 0) + 1; e.b = 1; } else { r.rear += e.c; r.L.splice(r.L.indexOf(e), 1); } }
           }
           const A = Object.values(x.ammo || {}); if (A.length) used += p.ammo - sum(A, v => v) / A.length;
         }
