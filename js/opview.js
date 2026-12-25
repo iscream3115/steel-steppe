@@ -4,7 +4,9 @@ const OpView = (() => {
   const KEY = 'steppe.op', D = OPS.polunino, M = 20; // M: 지도 둘레의 칸 번호 자리
   const KIND = { inf: TR('보병'), mot: TR('차량화보병'), eng: TR('공병'), rec: TR('정찰'), tank: TR('전차'), at: TR('대전차포') }, SIZE = { 1: TR('중대'), 2: TR('대대'), 5: TR('연대') }, PH = [TR('새벽'), TR('낮'), TR('저녁'), TR('밤')];
   const RES = { rout: TR('적이 무너져 흩어졌다'), win: TR('적을 밀어냈다'), draw: TR('결판이 나지 않았다'), fail: TR('공격이 막혔다') }, DEF = { rout: TR('아군이 무너졌다'), win: TR('아군이 밀려났다'), draw: TR('버티고 있다'), fail: TR('공격을 막아 냈다') };
-  let op, on = false, side = 1, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1, cv, g, loop0;
+  let op, on = false, side = 1, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1, cv, g, loop0, own = new Set();
+  // 직접 싸우기가 전투 엔진과 이어질 때까지는 모두 자동이다. 주소에 hand 를 붙이면 교전 선택부터 전투 명령서까지 볼 수 있다
+  const HAND = new URLSearchParams(location.search).has('hand');
   const store = { get() { try { const v = localStorage.getItem(KEY); return v && JSON.parse(v).v === 2 ? v : null; } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (e) { /* 저장 불가 환경 */ } } };
 
   // ---- 바탕: 등고선, 숲, 물길, 길. 한 칸이 q 화소인 종이 지도
@@ -80,7 +82,7 @@ const OpView = (() => {
       T.forEach(([x, y], i) => { g.fillStyle = RED; g.strokeStyle = PAP; g.lineWidth = 1.5; g.beginPath(); g.arc(x + c * .38, y + c * .36, c * .17, 0, TAU); g.fill(); g.stroke(); g.fillStyle = PAP; g.font = MONO(c * .24); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x + c * .38, y + c * .37); });
     }
     for (const id of S.art[me].fire || []) { const [x, y] = mid(id % D.w, Math.floor(id / D.w)), r = c * .54; Paper.pencil(g, Paper.circ(x, y, c * .46), RED, 2.4); for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) Paper.pencil(g, [[x + a * r * .7, y + b * r * .7], [x + a * r * 1.05, y + b * r * 1.05]], RED, 2.4); }
-    if (last) for (const f of last.fights) { const x = (f.x + .1) * c, y = (f.y + .13) * c, r = c * .13; for (const q of [-1, 1]) Paper.pencil(g, [[x - r, y - r * q], [x + r, y + r * q]], RED, 2.6); }
+    if (last && !S.hold) for (const f of last.fights) { const x = (f.x + .1) * c, y = (f.y + .13) * c, r = c * .13; for (const q of [-1, 1]) Paper.pencil(g, [[x - r, y - r * q], [x + r, y + r * q]], RED, 2.6); }
     // 상급이 요구한 곳: 깃발
     for (const a of op.openAsks()) for (const [X, Y] of op.askDef(a).to) { const x = X * c, y = Y * c; g.fillStyle = RED; g.strokeStyle = PAP; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + c * .06, y + c * .99); g.lineTo(x + c * .06, y + c * .6); g.lineTo(x + c * .36, y + c * .7); g.lineTo(x + c * .1, y + c * .81); g.lineTo(x + c * .1, y + c * .99); g.closePath(); g.stroke(); g.fill(); }
     if (hover) { g.strokeStyle = INK; g.lineWidth = 1.5; g.strokeRect(hover[0] * c + 1, hover[1] * c + 1, c - 2, c - 2); } g.restore();
@@ -115,8 +117,10 @@ const OpView = (() => {
       if (op.canTalk(a) && !met) h += `<div class="acts">${op.canWait(a) ? `<button data-wait="${a.id}">${TR`하루 미루기 (신임 ${sg(op.askCost('wait'))})`}</button>` : ''}<button data-no="${a.id}">${TR`거절 (신임 ${sg(op.askCost('no'))})`}</button></div>`;
       h += `<details><summary>${TR('실제로는')}</summary><small>${q.why}${q.inf ? ' ' + TR('명령문은 찾지 못해 전투 기록에서 짐작한 요구다.') : ''}</small></details></div>`;
     }
-    h += `<div class="tr">${bar(TR('신임'), t, t, t <= 35)}<small class="dim">${TR`이번 배분: 포격 ${sg(k)}회, 보급 ${sg(v)}%`}</small></div>`; if (O.some(a => op.canTalk(a)) && op.worn()) h += `<p class="dim">${TR('부대가 지쳐 있어 상급이 사정을 받아들입니다.')}</p>`; setH($('#o-ask'), h);
+    h += `<div class="tr">${bar(TR('신임'), t, t, t <= 35)}<small class="dim">${TR`이번 배분: 포격 ${sg(k)}회, 보급 ${sg(v)}%`}</small></div>`; if (O.some(a => op.canTalk(a)) && op.worn()) h += `<p class="dim">${TR('부대가 지쳐 있어 상급이 사정을 받아들입니다.')}</p>`; setH($('#o-ask'), lock(h));
   }
+  // 멈춘 동안에는 명령을 받지 않는다. 부대를 눌러 살펴볼 수는 있다
+  const lock = h => op.S.hold ? h.replace(/<(button|select)(?! class="u")/g, '<$1 disabled') : h;
   function side1() {
     const S = op.S, me = S.me, n = (S.art[me].fire || []).length, k = op.shots(me), left = Math.max(0, k - n - planned());
     setH($('#o-top'), `<b>${D.title}</b><span>${D.names[me]}</span><span class="dim">${op.mud > .9 ? TR('큰비, 깊은 진흙') : op.mud > .5 ? TR('진흙') : TR('땅이 조금 마름')}</span><span>${TR`포격 ${Math.min(k, n + planned())}/${k}회`}</span><span>${TR`포탄 ${S.art[me].sh.toFixed(2)}정량`}</span>`);
@@ -126,17 +130,17 @@ const OpView = (() => {
       h += `<button class="u" data-u="${u.id}" ${dis(op.mine(u))} aria-pressed="${sel.has(u.id)}"><span class="h"><span>${esc(u.n)}</span><span>${TR`${u.men}명`}</span></span><small>${T}${u.sup === 0 ? ` · <span class="late">${TR('보급이 끊김')}</span>` : ''}<br>${eq}${br ? `<br>${TR`고장 차량 ${br}대`}` : ''}</small>${bar(TR('조직력'), u.org, Math.round(u.org), u.org <= OP.FIT)}${bar(TR('탄약'), u.ammo / 1.5 * 100, u.ammo.toFixed(2), u.ammo < .3)}</button>`;
     }
     if (note) h += `<p class="note" role="status">${note}</p>`; if (sel.size) h += `<div class="acts"><button id="a-halt">${TR('명령 취소')}</button><button id="a-none">${TR('고르기 해제')}</button></div>`;
-    h += `<div class="acts"><button id="a-gun" aria-pressed="${gun}" ${dis(k)}>${TR`포격 지점 고르기 (${left}회 남음)`}</button></div>` + groupUI() + planUI(); setH($('#o-sel'), h);
-    let p = `<h2>${TR('보급 순서')}</h2>`; for (const q of new Set(S.units.filter(u => op.mine(u)).map(u => u.g))) { const U = S.units.filter(u => u.s === me && u.g === q); p += `<div class="ln2"><span>${esc(q)}<br><small class="dim">${TR`${U.reduce((a, u) => a + u.men, 0)}명, 탄약 ${(U.reduce((a, u) => a + u.ammo, 0) / U.length).toFixed(2)}`}</small></span><button class="tg" data-g="${esc(q)}">${[TR('나중'), TR('보통§보급 순서'), TR('먼저')][S.pri[q]]}</button></div>`; } setH($('#o-pri'), p);
-    setH($('#o-turn'), `<div class="when"><span>${day(S.turn)}</span><span class="ty">${Math.min(S.turn + 1, D.turns)}/${D.turns}</span></div><button class="stamp" id="o-go" ${dis(!S.over && !anim)}>${TR('턴 진행')}</button>`); $('#o-sup').setAttribute('aria-pressed', !!sup);
+    h += `<div class="acts"><button id="a-gun" aria-pressed="${gun}" ${dis(k)}>${TR`포격 지점 고르기 (${left}회 남음)`}</button></div>` + groupUI() + planUI(); setH($('#o-sel'), lock(h));
+    let p = `<h2>${TR('보급 순서')}</h2>`; for (const q of new Set(S.units.filter(u => op.mine(u)).map(u => u.g))) { const U = S.units.filter(u => u.s === me && u.g === q); p += `<div class="ln2"><span>${esc(q)}<br><small class="dim">${TR`${U.reduce((a, u) => a + u.men, 0)}명, 탄약 ${(U.reduce((a, u) => a + u.ammo, 0) / U.length).toFixed(2)}`}</small></span><button class="tg" data-g="${esc(q)}">${[TR('나중'), TR('보통§보급 순서'), TR('먼저')][S.pri[q]]}</button></div>`; } setH($('#o-pri'), lock(p));
+    setH($('#o-turn'), `<div class="when"><span>${day(S.turn)}</span><span class="ty">${Math.min(S.turn + 1, D.turns)}/${D.turns}</span></div><button class="stamp" id="o-go" ${dis(!S.over && !anim)}>${S.hold ? S.hold.cur ? TR('전투 명령서') : TR('교전 보고') : TR('턴 진행')}</button>`); $('#o-sup').setAttribute('aria-pressed', !!sup);
   }
   const fightT = f => { const at = f.s === op.S.me; return [at, at === (f.res === 'win' || f.res === 'rout'), at ? RES[f.res] : DEF[f.res]]; };
   function report() {
-    const S = op.S, me = S.me; let h = `<h2>${TR('보고')}</h2>`; if (!last) { setH($('#o-rep'), h + `<p>${D.brief[me === 1 ? 0 : 1]}</p>`); return; }
+    const S = op.S, me = S.me; let h = `<h2>${TR('보고')}</h2>`; if (S.hold) { setH($('#o-rep'), h + `<p>${TR('부대가 맞붙어 턴이 멈춰 있습니다. 전투를 모두 판정하면 이번 턴의 보고가 올라옵니다.')}</p>`); return; } if (!last) { setH($('#o-rep'), h + `<p>${D.brief[me === 1 ? 0 : 1]}</p>`); return; }
     h += `<p><b>${day(last.t)}</b></p><p>${TR`이번 턴 손실 ${last.loss[me]}명, 작전 전체 ${S.loss[me]}명`}</p>`; for (const a of last.arrive) if (a.s === me) h += `<div class="f good">${a.to ? TR`${esc(a.n)}: ${esc(a.to)}에 붙음` : TR`도착: ${esc(a.n)}`}</div>`;
     for (const a of last.asks || []) h += `<div class="f ${a.ev === 'done' ? 'good' : a.ev === 'fail' ? 'bad' : 'new'}"><b>${{ new: TR('새 요구'), done: TR('요구를 이뤘다'), fail: TR('요구를 이루지 못했다') }[a.ev]}</b><br>${op.askDef(a).n}${a.d ? ` <small>(${TR`신임 ${sg(a.d)}`})</small>` : ''}</div>`;
     for (const [x, y] of last.took || []) h += `<div class="f good">${TR`목표 점령: ${esc(place(x, y))}`}</div>`; if (!last.fights.length) h += `<p class="dim">${TR('큰 전투는 없었다.')}</p>`;
-    last.fights.forEach((f, i) => { const [at, good, t] = fightT(f), car = at ? f.ka : f.kd; h += `<button class="f ${good ? 'good' : 'bad'}" data-f="${i}"><b>${esc(place(f.x, f.y))}: ${at ? TR('아군 공격') : TR('적의 공격')}</b><br>${t}<br><small>${(at ? f.a : f.d).map(esc).join(', ')}${!at && f.came && f.came.length ? `<br>${TR`예비가 달려옴: ${f.came.map(esc).join(', ')}`}` : ''}<br>${TR`아군 손실 ${at ? f.la : f.ld}명`}${car ? `, ${TR`차량 ${car}대`}` : ''} · ${TR`적 손실 약 ${Math.round((at ? f.ld : f.la) / 10) * 10}명`}</small></button>`; }); setH($('#o-rep'), h);
+    last.fights.forEach((f, i) => { const [at, good, t] = fightT(f), car = at ? f.ka : f.kd; h += `<button class="f ${good ? 'good' : 'bad'}" data-f="${i}"><b>${esc(place(f.x, f.y))}: ${at ? TR('아군 공격') : TR('적의 공격')}</b>${f.hand ? ` <small>(${TR('직접 지휘')})</small>` : ''}<br>${t}<br><small>${(at ? f.a : f.d).map(esc).join(', ')}${!at && f.came && f.came.length ? `<br>${TR`예비가 달려옴: ${f.came.map(esc).join(', ')}`}` : ''}<br>${TR`아군 손실 ${at ? f.la : f.ld}명`}${car ? `, ${TR`차량 ${car}대`}` : ''} · ${TR`적 손실 약 ${Math.round((at ? f.ld : f.la) / 10) * 10}명`}</small></button>`; }); setH($('#o-rep'), h);
   }
   const all = () => { side1(); askUI(); report(); draw(); };
   const odds = r => r > 1.9 ? TR('유리') : r > 1.3 ? TR('조금 유리') : r > .8 ? TR('팽팽함') : TR('불리');
@@ -157,12 +161,23 @@ const OpView = (() => {
     if (gun) { const S = op.S, a = S.art[S.me].fire = S.art[S.me].fire || [], id = op.i(x, y), k = a.indexOf(id); if (a.length < op.shots(S.me)) a.push(id); else if (k >= 0) S.art[S.me].fire = a.filter(q => q !== id); return all(); }
     const L = op.at(x, y, op.S.me).filter(u => op.mine(u)); if (!add) sel.clear(); L.forEach(u => sel.add(u.id)); cell = [x, y]; all();
   }
-  function send(x, y, force) { const U = [...sel].map(id => op.unit(id)).filter(Boolean); if (!U.length) return; const r = op.command(U, x, y, force); note = r === 'none' ? TR('갈 수 있는 길이 없습니다.') : r === 'locked' ? TR('이 부대는 이미 공격 명령을 받았습니다. 계획을 그만두면 다음 턴부터 움직일 수 있습니다.') : r === 'plan' ? TR('공격 계획을 세웠습니다.') + ' ' + (op.S.turn ? TR('빨라도 다음 턴에 시작합니다.') : TR('이번 턴에 시작합니다.')) : ''; all(); }
+  function send(x, y, force) { const U = [...sel].map(id => op.unit(id)).filter(Boolean); if (!U.length) return; if (op.S.hold) { note = TR('맞붙은 전투를 먼저 판정해야 합니다.'); return all(); } const r = op.command(U, x, y, force); note = r === 'none' ? TR('갈 수 있는 길이 없습니다.') : r === 'locked' ? TR('이 부대는 이미 공격 명령을 받았습니다. 계획을 그만두면 다음 턴부터 움직일 수 있습니다.') : r === 'plan' ? TR('공격 계획을 세웠습니다.') + ' ' + (op.S.turn ? TR('빨라도 다음 턴에 시작합니다.') : TR('이번 턴에 시작합니다.')) : ''; all(); }
   function go() {
-    if (!op || op.S.over || anim) return; const me = op.S.me, U = {}; for (const u of op.S.units) U[u.id] = { s: u.s, type: u.type, sz: u.sz, men: u.men }; const saw = new Set(op.known(me).map(e => e.id)); last = op.advance(); const now = new Set(op.known(me).map(e => e.id)), m = {};
-    for (const id in last.moves) if (U[id].s === me || saw.has(id) && now.has(id)) m[id] = last.moves[id]; // 보지 못한 적의 움직임은 보여 주지 않는다
-    last.fights = last.fights.filter(f => f.s === me || op.S.own[op.i(f.x, f.y)] === me || op.S.units.some(u => u.s === me && u.bat === last.t)); sel.clear(); gun = false; aim = 0; note = ''; if (sup) sup = op.reach(me); store.set(op.save());
-    $('#opt').hidden = true; const mv = anim = { t0: performance.now(), m, u: U }; all(); setTimeout(() => { if (anim !== mv) return; anim = null; if (!on) return; all(); if (op.S.over) ending(); }, 1000);
+    if (!op || op.S.over || anim) return; if (op.S.hold) return resume(); const me = op.S.me, U = {}; for (const u of op.S.units) U[u.id] = { s: u.s, type: u.type, sz: u.sz, men: u.men }; const saw = new Set(op.known(me).map(e => e.id)), rep = op.advance(HAND ? { hand: 1 } : {}), now = new Set(op.known(me).map(e => e.id)), m = {}, mv = rep.hold ? op.S.hold.rep.moves : rep.moves;
+    for (const id in mv) if (U[id].s === me || saw.has(id) && now.has(id)) m[id] = mv[id]; // 보지 못한 적의 움직임은 보여 주지 않는다
+    own.clear(); sel.clear(); gun = false; aim = 0; note = ''; settle(rep); const a = anim = { t0: performance.now(), m, u: U }; all(); setTimeout(() => { if (anim !== a) return; anim = null; if (!on) return; all(); resume(); }, 1000);
+  }
+  // 규칙이 돌려준 것을 받아 저장한다. 멈췄으면 S.hold 에 까닭이 남고, 턴이 끝났으면 보고가 온다
+  function settle(rep) {
+    if (!rep.hold) { const me = op.S.me; last = rep; last.fights = last.fights.filter(f => f.s === me || op.S.own[op.i(f.x, f.y)] === me || op.S.units.some(u => u.s === me && u.bat === last.t)); }
+    if (sup) sup = op.reach(op.S.me); store.set(op.save()); $('#opt').hidden = true;
+  }
+  const step = rep => { if (rep.err) { note = esc(rep.err); return all(); } settle(rep); all(); resume(); };
+  // 멈춘 자리의 창을 연다. 창을 닫고 지도를 보다가 다시 열 때와 저장한 작전을 이어할 때도 쓴다
+  function resume() { if (op.S.over) return ending(); const p = op.pending(); if (!p) return; if (p.hold === 'pick') clash(p.fights, HAND, ids => step(op.fightPick(ids))); else orders(p.order); }
+  // 엔진이 돌려준 결과(OPERATIONS.md 의 result)를 반영하고 결과 창을 보인 뒤 다음 전투나 보고로 간다
+  function back(res) {
+    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); step(rep); return rep; } const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
   }
 
   // ---- 창 ----
@@ -186,25 +201,52 @@ const OpView = (() => {
     dlg(`<div class="hd"><span>${TR('작전 결과 보고')}</span><span>${D.title}</span></div><h1>${{ better: TR('실제보다 나은 결과'), same: TR('실제와 비슷한 결과'), worse: TR('실제보다 못한 결과') }[o.lv]}</h1><div class="sc"><table><tr><th></th><th>${TR('이번 작전')}</th><th>${TR('실제')}</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? TR('폴루니노 앞') : r.k === 'loss' ? TR`${r.h}명 이상` : N[r.k][1](r.h)}</td></tr>`).join('')}</table><p>${TR`전체 손실: 독일군 ${S.loss[0]}명, 소련군 ${S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.`}</p>${S.asks.length ? `<h2>${TR`${D.boss[S.me]}의 요구`}</h2><p class="dim">${TR('평가에는 넣지 않는다.')}</p><table>${S.asks.map(a => `<tr><td>${op.askDef(a).n}</td><td>${{ done: TR('이룸'), fail: TR('못 이룸'), no: TR('거절'), open: TR('진행 중') }[a.st]}</td></tr>`).join('')}</table>` : ''}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="stamp" data-quit>${TR('메뉴로')}</button></div>`);
   }
   // ---- 교전 선택: 맞붙은 전투마다 직접 싸울지 맡길지 고른다
-  // L: [{ id, x, y, s(공격 진영), a, d(부대 번호), guns }], ok: 직접 싸울 수 있는가, done(직접 싸울 전투의 번호들)
+  // L: op.fights() 의 전투들, ok: 직접 싸울 수 있는가, done(직접 싸울 전투의 번호들)
   function clash(L, ok, done) {
-    const me = op.S.me, own = new Set(), line = u => `<div>${esc(u.n)} <small class="dim">${TR`${u.men}명`} · ${TR`조직력 ${Math.round(u.org)}`}</small></div>`, us = a => a.map(i => op.unit(i)).filter(Boolean);
+    const me = op.S.me, line = u => `<div>${esc(u.n)} <small class="dim">${TR`${u.men}명`} · ${TR`조직력 ${Math.round(u.org)}`}</small></div>`; L.forEach(f => { if (f.pick) own.add(f.id); });
     const show = () => {
-      const top = $('#opd .sc') ? $('#opd .sc').scrollTop : 0;
+      const top = $('#opd .sc') ? $('#opd .sc').scrollTop : 0, n = L.filter(f => own.has(f.id)).length;
       dlg(`<div class="hd"><span>${TR('교전 보고')}</span><span>${day(op.S.turn)}</span></div><h1>${TR`${L.length}곳에서 맞붙었습니다`}</h1><p>${ok ? TR('직접 싸울 전투를 고르세요. 나머지는 자동으로 판정합니다.') : TR('직접 싸우기는 아직 이어지지 않았습니다. 모두 자동으로 판정합니다.')}</p><div class="sc">${L.map((f, i) => {
-        const at = f.s === me, mine = us(at ? f.a : f.d), kn = op.known(me).filter(q => (at ? f.d : f.a).includes(q.id)), w = at ? op.guess(mine, f.x, f.y, f.guns || 0) : null;
-        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${w ? ` · ${TR`예상: ${odds(w.r)}`}` : ''}${f.guns ? ` · ${TR`포격 ${f.guns}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${mine.map(line).join('')}</div><div><h4 class="e">${TR('알려진 적')}</h4>${kn.length ? kn.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${own.has(f.id) ? 'on' : ''}" aria-pressed="${own.has(f.id)}" ${dis(ok)}>${TR('직접 싸우기')}</button><button data-auto="${i}" class="${own.has(f.id) ? '' : 'on'}" aria-pressed="${!own.has(f.id)}">${TR('자동 판정')}</button></span></div>`;
-      }).join('')}</div><div class="go"><span class="dim">${own.size ? TR`직접 ${own.size}곳, 자동 ${L.length - own.size}곳` : TR('모두 자동 판정')}</span><button class="stamp" id="cl-go">${own.size ? TR('전장으로') : TR('판정')}</button></div>`, 1);
+        const at = f.att === me, k = at ? op.sup(op.S.hold, me, f.id) : 0, o = own.has(f.id);
+        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${f.r === null ? '' : ` · ${TR`예상: ${odds(f.r)}`}`}${k ? ` · ${TR`포격 ${k}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${f.own.map(q => op.unit(q)).filter(Boolean).map(line).join('')}</div><div><h4 class="e">${TR('알려진 적')}</h4>${f.foe.length ? f.foe.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${o ? 'on' : ''}" aria-pressed="${o}" ${dis(ok)}>${TR('직접 싸우기')}</button><button data-auto="${i}" class="${o ? '' : 'on'}" aria-pressed="${!o}">${TR('자동 판정')}</button></span></div>`;
+      }).join('')}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><span class="dim">${n ? TR`직접 ${n}곳, 자동 ${L.length - n}곳` : TR('모두 자동 판정')}</span><button class="stamp" id="cl-go">${n ? TR('전장으로') : TR('판정')}</button></div>`, 1);
       $('#opd .sc').scrollTop = top; $('#opd').querySelectorAll('[data-c]').forEach(e => crop(e, L[e.dataset.c]));
-      $('#opd').querySelectorAll('[data-own],[data-auto]').forEach(b => b.onclick = () => { const o = b.dataset.own !== undefined, f = L[o ? b.dataset.own : b.dataset.auto]; o ? own.add(f.id) : own.delete(f.id); show(); }); $('#cl-go').onclick = () => { dlg(''); done([...own]); };
+      $('#opd').querySelectorAll('[data-own],[data-auto]').forEach(b => b.onclick = () => { const o = b.dataset.own !== undefined, f = L[o ? b.dataset.own : b.dataset.auto]; o ? own.add(f.id) : own.delete(f.id); show(); }); $('#cl-go').onclick = () => { dlg(''); done(L.filter(f => own.has(f.id)).map(f => f.id)); };
     }; show();
   }
-  // 지도에서 그 자리 둘레를 오려 붙인다
-  function crop(e, f) { const w = e.clientWidth, h = e.clientHeight, k = c * 3.4 / w, W = w * k * dpr, H = h * k * dpr, x = clamp((M + (f.x + .5) * c) * dpr - W / 2, 0, cv.width - W), y = clamp((M + (f.y + .5) * c) * dpr - H / 2, 0, cv.height - H); e.width = w * 2; e.height = h * 2; const q = e.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(cv, x, y, W, H, 0, 0, e.width, e.height); }
-  // ---- 직접 싸운 전투의 결과. f: 보고의 전투 하나에 us 를 더한 것. us: [{ n, men0, men, org0, org, ammo0, ammo, lost: { 화기: 수 } }]
+  // 지도에서 그 자리 둘레를 오려 붙이고, 공격이 들어오는 쪽에 화살표를 긋는다
+  function crop(e, f) {
+    const w = e.clientWidth, h = e.clientHeight, k = c * 3.4 / w, W = w * k * dpr, H = h * k * dpr, x = clamp((M + (f.x + .5) * c) * dpr - W / 2, 0, cv.width - W), y = clamp((M + (f.y + .5) * c) * dpr - H / 2, 0, cv.height - H); e.width = w * 2; e.height = h * 2; const q = e.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(cv, x, y, W, H, 0, 0, e.width, e.height);
+    const z = e.width / W * dpr, at = (X, Y) => [(M + (X + .5) * c) * z - x * z / dpr, (M + (Y + .5) * c) * z - y * z / dpr], r = c * z; q.lineCap = 'round';
+    for (const [X, Y] of f.from || f.foe.map(u => [u.x, u.y])) { const a = at(X, Y), b = at(f.x, f.y), n = Math.atan2(b[1] - a[1], b[0] - a[0]), p = [a[0] + (b[0] - a[0]) * .36, a[1] + (b[1] - a[1]) * .36], t = [a[0] + (b[0] - a[0]) * .66, a[1] + (b[1] - a[1]) * .66]; for (const [col, lw] of [[PAP, 13], [RED, 7]]) { q.strokeStyle = col; q.lineWidth = lw; q.beginPath(); q.moveTo(...p); q.lineTo(...t); for (const v of [-2.5, 2.5]) { q.moveTo(...t); q.lineTo(t[0] + Math.cos(n + v) * r * .17, t[1] + Math.sin(n + v) * r * .17); } q.stroke(); } }
+  }
+  // ---- 전투 명령서: 직접 싸우기로 한 전투의 시작 화면. o.units 에는 적의 전부가 있으므로 적은 o.seen 에 있는 것만 보인다
+  function orders(o) {
+    const me = o.me, at = o.att === me, W = WEATHER[o.weather], num = L => L.reduce((a, g) => a + g.u.length, 0), men = L => L.reduce((a, g) => a + g.u.reduce((b, e) => b + (e.men ? e.men.length : e.crew), 0), 0), us = o.units.filter(u => u.s === me), G = us.flatMap(u => u.groups), rest = num(G.filter(g => g.w)), kn = op.known(me).filter(e => o.seen.some(q => q.id === e.id)), ar = o.arty.filter(a => a.s === me);
+    dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${o.goal.n ? esc(o.goal.n) : TR('이름 없는 땅')}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${o.mud > .9 ? TR('깊은 진흙') : o.mud > .5 ? TR('진흙') : TR('땅이 조금 마름')} · ${TR`제한 시간 ${o.turns}분`}</p>
+      <div class="ob"><div><canvas id="ob-map"></canvas><small class="dim">${TR`가로세로 ${(o.field.w / 1000).toFixed(1)}km. 붉은 원이 목표입니다.`}</small></div><div class="sc"><h2>${TR('아군')}</h2><table>${us.map(u => `<tr><td>${esc(u.n)}<br><small class="dim">${KIND[u.type]} · ${TR`조직력 ${u.org}`}</small></td><td class="n">${TR`${men(u.groups)}명`}</td><td class="n">${TR`${num(u.groups)}개 반`}</td></tr>`).join('')}</table>${rest ? `<p class="note">${TR`처음에는 ${num(G) - rest}개 반이 싸우고, 나머지 ${rest}개 반은 예비로 남습니다.`}</p>` : ''}<p>${ar.length ? TR`포병 지원: ${ar.map(a => ARTY[a.k].n).join(', ')}` : TR('포병 지원 없음')}</p><h2>${TR('알려진 적')}</h2>${kn.length ? kn.map(e => `<div>${esc(foeT(e))}</div>`).join('') : `<p class="dim">${TR('아직 모름')}</p>`}</div></div>
+      <div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="slipb" id="ob-auto">${TR('자동 판정으로 넘기기')}</button><button class="stamp" id="ob-go" disabled title="${TR('직접 싸우기는 아직 이어지지 않았습니다.')}">${TR('전투 개시')}</button></div>`, 1);
+    field($('#ob-map'), o, kn); $('#ob-auto').onclick = () => { dlg(''); step(op.fightAuto()); };
+  }
+  // 전장의 약도. 소련군이 늘 동쪽에 오게 돌린 지도라서 북쪽 화살표를 넣는다
+  function field(e, o, kn) {
+    const F = o.field, q = 330, k = q / F.w, n = F.z.n, m = F.z.m, P = Paper.MAPS.ge, b = e.getContext('2d'); e.style.width = e.style.height = q + 'px'; e.width = e.height = q * 2; b.scale(2, 2); b.fillStyle = '#ded8ba'; b.fillRect(0, 0, q, q);
+    const line = (L, col, w, dash) => { b.strokeStyle = col; b.lineWidth = w; b.setLineDash(dash || []); for (const l of L) { b.beginPath(); l.forEach((p, i) => b[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); b.stroke(); } b.setLineDash([]); }; b.lineJoin = 'round';
+    b.fillStyle = '#b4c090'; for (const l of F.wood) { b.beginPath(); l.forEach((p, i) => b[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); b.fill(); }
+    const lo = Math.min(...m), hi = Math.max(...m), dz = [1, 2, 3, 5, 8, 12, 20].find(v => (hi - lo) / v < 9) || 30, s = q / (n - 1); b.strokeStyle = P.co; b.lineWidth = .9; b.globalAlpha = .7; b.beginPath();
+    for (let L = Math.ceil(lo / dz); L * dz < hi; L++) { const v = L * dz + .013; for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const Q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], h = Q.map(p => m[p[1] * n + p[0]]), t = []; for (let i = 0; i < 4; i++) { const A = h[i], B = h[(i + 1) % 4], u = (v - A) / (B - A); if (A < v !== B < v) t.push([(Q[i][0] + (Q[(i + 1) % 4][0] - Q[i][0]) * u) * s, (Q[i][1] + (Q[(i + 1) % 4][1] - Q[i][1]) * u) * s]); } for (let i = 0; i + 1 < t.length; i += 2) { b.moveTo(...t[i]); b.lineTo(...t[i + 1]); } } } b.stroke(); b.globalAlpha = 1;
+    line(F.water, '#6d9bab', 2.6); line(F.road, P.rd, 3.6); line(F.road, P.rf, 1.7); line(F.rail, P.bd, 1.6); line(F.rail, P.bd, 6, [1.6, 6]);
+    b.fillStyle = P.bd; for (const v of F.vil) for (const [x, y, w, h] of [[-26, -12, 13, 8], [-4, -17, 9, 11], [12, -6, 9, 11], [-14, 5, 10, 9], [5, 9, 14, 8]]) b.fillRect(v.pos[0] * k + x, v.pos[1] * k + y, w, h);
+    b.strokeStyle = RED; b.lineWidth = 2.4; b.beginPath(); b.arc(o.goal.pos[0] * k, o.goal.pos[1] * k, o.goal.r * k, 0, TAU); b.stroke();
+    // 같은 칸에서 온 부대는 한 자리에 모은다. 적은 지금 있는 자리를 아는 것만 그린다
+    const see = o.units.filter(u => { if (u.s === o.me) return true; const e = kn.find(q => q.id === u.id), v = op.unit(u.id); return e && e.x === v.x && e.y === v.y; }), C = new Map(); for (const u of see) { const i = u.pos + '|' + u.s; (C.get(i) || C.set(i, []).get(i)).push(u); }
+    for (const L of C.values()) { const u = L[0], mine = u.s === o.me, x = clamp(u.pos[0] * k, 21, q - 21), y = clamp(u.pos[1] * k, 14, q - 14); b.fillStyle = mine ? PAP : SC[u.s]; b.strokeStyle = mine ? SC[u.s] : '#f6eed6'; b.lineWidth = 1.6; b.fillRect(x - 17, y - 11, 34, 22); b.strokeRect(x - 17, y - 11, 34, 22); Paper.sym(b, { inf: 'sq', mot: 'ht', tank: 'tank', at: 'gun' }[u.type] || 'sq', u.s, x - (L.length > 1 ? 6 : 0), y, 7, mine ? SC[u.s] : '#f6eed6', 1.6); if (L.length > 1) { b.fillStyle = mine ? SC[u.s] : '#f6eed6'; b.font = PFT(11, 900); b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('×' + L.length, x + 9, y); } }
+    const a = -Math.PI / 2 + F.rot * Math.PI / 2, X = q - 24, Y = q - 24; b.strokeStyle = b.fillStyle = INK; b.lineWidth = 2; b.beginPath(); b.moveTo(X - Math.cos(a) * 12, Y - Math.sin(a) * 12); b.lineTo(X + Math.cos(a) * 9, Y + Math.sin(a) * 9); for (const v of [-2.5, 2.5]) { b.moveTo(X + Math.cos(a) * 9, Y + Math.sin(a) * 9); b.lineTo(X + Math.cos(a) * 9 + Math.cos(a + v) * 7, Y + Math.sin(a) * 9 + Math.sin(a + v) * 7); } b.stroke(); b.font = PFT(11, 900); b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('N', X + Math.cos(a) * 17, Y + Math.sin(a) * 17);
+  }
+  // ---- 직접 싸운 전투의 결과. f: 보고의 전투 하나. us 가 있으면 부대별로도 보인다: [{ n, men0, men, org0, org, ammo0, ammo, lost: { 화기: 수 } }]
   function outcome(f, done) {
     const [at, good, t] = fightT(f), n = (a, b, k = 0) => `<td class="n">${a.toFixed(k)} → ${b.toFixed(k)}</td>`, foe = Math.round((at ? f.ld : f.la) / 10) * 10, car = at ? f.kd : f.ka;
-    dlg(`<div class="hd"><span>${TR('전투 결과 보고')}</span><span>${day(f.t === undefined ? op.S.turn : f.t)}</span></div><h1>${esc(place(f.x, f.y))}: ${t}</h1><p>${at ? TR('아군 공격') : TR('적의 공격')} · ${TR`아군 손실 ${at ? f.la : f.ld}명`} · ${TR`적 손실 약 ${foe}명`}${car ? ` · ${TR`적 차량 ${car}대`}` : ''}</p><div class="sc"><table><tr><th>${TR('부대')}</th><th>${TR('병력')}</th><th>${TR('조직력')}</th><th>${TR('탄약')}</th><th>${TR('잃은 화기와 차량')}</th></tr>${f.us.map(u => `<tr><td>${esc(u.n)}</td>${n(u.men0, u.men)}${n(u.org0, u.org)}${n(u.ammo0, u.ammo, 2)}<td>${Object.entries(u.lost || {}).filter(q => q[1]).map(([k, v]) => `${TR(OP.EQ[k].n)} ${v}`).join(', ') || TR('없음')}</td></tr>`).join('')}</table><p class="dim">${good ? TR('살아남은 병사와 남은 탄약은 그대로 작전 지도로 돌아갑니다.') : TR('물러난 부대는 작전 지도에서 조직력을 되찾아야 다시 공격할 수 있습니다.')}</p></div><div class="go"><button class="stamp" id="oc-go">${TR('작전 지도로')}</button></div>`, 1); $('#oc-go').onclick = () => { dlg(''); if (done) done(); };
+    dlg(`<div class="hd"><span>${TR('전투 결과 보고')}</span><span>${day(f.t === undefined ? op.S.turn : f.t)}</span></div><h1>${esc(place(f.x, f.y))}: ${t}</h1><p>${at ? TR('아군 공격') : TR('적의 공격')} · ${TR`아군 손실 ${at ? f.la : f.ld}명`} · ${TR`적 손실 약 ${foe}명`}${car ? ` · ${TR`적 차량 ${car}대`}` : ''}</p><div class="sc">${f.us ? `<table><tr><th>${TR('부대')}</th><th>${TR('병력')}</th><th>${TR('조직력')}</th><th>${TR('탄약')}</th><th>${TR('잃은 화기와 차량')}</th></tr>${f.us.map(u => `<tr><td>${esc(u.n)}</td>${n(u.men0, u.men)}${n(u.org0, u.org)}${n(u.ammo0, u.ammo, 2)}<td>${Object.entries(u.lost || {}).filter(q => q[1]).map(([k, v]) => `${TR(OP.EQ[k].n)} ${v}`).join(', ') || TR('없음')}</td></tr>`).join('')}</table>` : ''}<p class="dim">${good ? TR('살아남은 병사와 남은 탄약은 그대로 작전 지도로 돌아갑니다.') : TR('물러난 부대는 작전 지도에서 조직력을 되찾아야 다시 공격할 수 있습니다.')}</p></div><div class="go"><button class="stamp" id="oc-go">${TR('작전 지도로')}</button></div>`, 1); $('#oc-go').onclick = () => { dlg(''); if (done) done(); };
   }
 
   // ---- 메뉴의 작전 쪽 (js/ui.js 의 Menu 가 부른다) ----
@@ -247,9 +289,9 @@ const OpView = (() => {
   function open(v) {
     if (v === 'load') { op = new OP.Op(D, { load: store.get() }); const S = op.S; if (!S.asks) { S.asks = []; S.trust = 50; } } else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 });
     side = op.S.me; if (!cv) build(); on = true; sel.clear(); cell = hover = last = sup = anim = null; aim = 0; note = ''; gun = false; UI.skin(side); $('#menu').hidden = true; $('#op').hidden = false; dlg(''); if (!loop0) { loop0 = Game.loop; Game.loop = t => { Game.last = t; requestAnimationFrame(q => Game.loop(q)); }; }
-    all(); size(); const u = op.S.units.find(q => op.mine(q)); if (u) look(u.x, u.y); if (op.S.over) ending();
+    own.clear(); all(); size(); const u = op.S.units.find(q => op.mine(q)); if (u) look(u.x, u.y); resume();
   }
   function quit() { if (op && (op.S.turn || !store.get())) store.set(op.save()); /* 방금 연 새 작전이 예전 저장을 지우지 않게 한다 */ on = false; anim = null; $('#op').hidden = true; $('#menu').hidden = false; if (loop0) { Game.loop = loop0; loop0 = null; } Menu.show('op'); }
-  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, page, open, quit, clash, outcome };
+  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, page, open, quit, back };
 })();
 if (new URLSearchParams(location.search).has('op') && Menu.tab) Menu.show('op'); // 예전 주소 op.html

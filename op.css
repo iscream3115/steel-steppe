@@ -20,6 +20,8 @@
 .op table{width:100%;border-collapse:collapse}.op th,.op td{text-align:left;padding:5px 6px;border-bottom:1px solid #8b7d5f77;vertical-align:top}.op th{color:var(--dim);font-weight:600}.op td.n{font-family:"Courier New",monospace;font-weight:700;white-space:nowrap}
 .op .sh2 .go{align-items:center}.op .sh2 .stamp{width:auto;margin-left:auto;padding:6px 30px;font-size:21px}
 .op .cl{display:grid;grid-template-columns:168px 1fr 172px;gap:16px;padding:11px 0;border-top:1px solid var(--line)}.op .cl:first-child{border-top:0}.op .cl canvas{width:168px;height:136px;outline:1px solid var(--ink)}.op .cl h3{font-size:18px;font-weight:900;line-height:1.2}.op .cl .two2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:5px;font-size:13px;line-height:1.35}.op .cl h4{font-size:13px;border-bottom:2px solid var(--own)}.op .cl h4.e{border-color:var(--foe)}.op .cl .pick{flex-direction:column;gap:3px}.op .cl .pick button{text-align:left;font-size:15px}
+/* 전투 명령서: 왼쪽 약도, 오른쪽 부대 */
+.op .ob{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;min-height:0;flex:1}.op .ob canvas{display:block;outline:1.5px solid var(--ink);margin-bottom:4px}.op .ob h2:first-child{margin-top:0}
 .va .opsk{grid-template-columns:auto 1fr!important}.va .order .opsk canvas{width:auto}.va .order p.credit{font-size:12px;color:var(--dim);line-height:1.35}
 @media(max-width:1180px){#op{grid-template-columns:236px minmax(0,1fr) 236px}.op .cl{grid-template-columns:130px 1fr 140px}.op .cl canvas{width:130px;height:105px}}
 @media(max-width:820px){#op{display:block;overflow:auto}#op>*{margin-bottom:9px}.op .field{max-height:70vh}}
