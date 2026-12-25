@@ -4,10 +4,10 @@ sounds/air_siren.wav 는 도플러와 거리감이 없는 고른 음(재생 속�
 import pathlib, sys, wave
 import numpy as np
 
-SR, LEN, F0 = 44100, 6, 440; N = SR * LEN; T = np.arange(N) / SR; OUT = pathlib.Path(__file__).resolve().parents[2] / 'sounds'
+SR, LEN, F0 = 44100, 6, 390; N = SR * LEN; T = np.arange(N) / SR; OUT = pathlib.Path(__file__).resolve().parents[2] / 'sounds'
 # 배음 세기 / 두 사이렌(양쪽 다리)의 음 차이 Hz / 나무 날개의 거친 떨림 / 바람 섞임 / 고음을 누르기 시작하는 Hz
 KIND = {
-    'a': dict(h=[1, .62, .42, .24, .15, .09, .05], beat=2.5, rough=.16, air=.16, top=2600),      # 기록 영상에 가까운 울부짖음
+    'a': dict(h=[1, .62, .42, .24, .15, .09, .05], beat=2.5, rough=.16, air=.16, top=2300),      # 기록 영상에 가까운 울부짖음
     'b': dict(h=[1, .42, .2, .1, .05], beat=1.5, rough=.22, air=.26, top=1700),                    # 낮고 텁텁한 나무 피리
     'c': dict(h=[.8, .8, .75, .5, .4, .28, .2, .14, .1], beat=4, rough=.24, air=.12, top=3300),   # 찢어지는 듯 날카로움
 }
