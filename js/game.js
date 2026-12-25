@@ -6,7 +6,7 @@ const CMDS = [
   [TR('이동'), [['move', TR('이동'), '1'], ['quick', TR('급속'), '2'], ['fast', TR('질주'), '3'], ['slow', TR('포복'), '4'], ['hunt', TR('수색전진'), '5'], ['storm', TR('돌입'), '7'], ['rev', TR('후진'), '6'], ['mount', TR('탑승'), 'M'], ['unmount', TR('하차'), 'U'], ['wait', TR('대기 +10초'), 'P'], ['floor', TR('층 선택'), 'K']]],
   [TR('전투'), [['target', TR('사격'), 'F'], ['light', TR('경사격'), 'G'], ['smoke', TR('연막'), 'B'], ['arc', TR('사격구역'), 'C'], ['face', TR('방향'), 'V'], ['hide', TR('은폐'), 'H'], ['hatch', TR('해치'), 'O'], ['los', TR('시야확인'), 'L'], ['undo', TR('지점취소'), 'Backspace', '⌫'], ['stop', TR('정지'), 'Delete', 'Del']]],
 ];
-const HINT = { target: TR('표적 유닛이나 지면을 클릭'), light: TR('주포 없이 기관총·소총만 쏠 표적을 클릭'), smoke: TR('연막탄을 쏠 지점을 클릭'), arc: TR('방향과 거리를 정할 지점을 클릭 (Ctrl: 전방위)'), face: TR('바라볼 방향을 클릭'), los: TR('마우스로 시야와 거리를 확인. 우클릭으로 종료'), mount: TR('탑승할 아군 차량을 클릭'), storm: TR('쳐들어갈 건물을 클릭. 문 옆에 붙어 수류탄을 던진 뒤 조별로 들어간다'), arty: TR('포격 중심점을 클릭') };
+const HINT = { target: TR('표적 유닛이나 지면을 클릭'), light: TR('주포 없이 기관총·소총만 쏠 표적을 클릭'), smoke: TR('연막탄을 쏠 지점을 클릭'), arc: TR('방향과 거리를 정할 지점을 클릭 (Ctrl: 전방위)'), face: TR('바라볼 방향을 클릭'), los: TR('마우스로 시야와 거리를 확인. 우클릭으로 종료'), mount: TR('탑승할 아군 차량을 클릭'), storm: TR('쳐들어갈 건물을 클릭. 문 옆에 붙어 수류탄을 던진 뒤 조별로 들어간다'), arty: TR('포격 중심점을 클릭'), air: '' };
 
 const ZOOM = [1, 1.5, 2, 3, 4, 6, 8, 10]; // 카메라 배율
 const VIEWH = [[12, .07], [32, .2], [65, .32], [120, .42], [190, .52], [290, .64], [430, .8], [620, 1.05], [880, 1.45]]; // 높이 단축키: 거리, 기울기
@@ -59,7 +59,7 @@ const Game = {
     const a = F[i], b = F[Math.min(i + 1, F.length - 1)], k = b.t > a.t ? clamp((this.ft - a.t) / (b.t - a.t), 0, 1) : 1, A = a.U, B = b.U;
     for (const u of this.sim.units) { const q = u.id * US, s = this.v[u.id]; s.x = lerp(A[q], B[q], k); s.y = lerp(A[q + 1], B[q + 1], k); if (Math.abs(A[q] - B[q]) > 40) { s.x = B[q]; s.y = B[q + 1]; } s.h = lerpAng(A[q + 2], B[q + 2], k); s.tur = lerpAng(A[q + 3], B[q + 3], k); s.spd = lerp(A[q + 4], B[q + 4], k); const n = k > .5 ? B : A; s.st = n[q + 5]; s.supp = lerp(A[q + 6], B[q + 6], k); s.vis = n[q + 7]; s.kx = n[q + 8]; s.ky = n[q + 9]; s.n = n[q + 10]; s.shotT = B[q + 11] <= this.ft ? B[q + 11] : A[q + 11]; s.z = n[q + 12]; s.recT = B[q + 13] <= this.ft ? B[q + 13] : A[q + 13]; s.idn = n[q + 14]; s.er = n[q + 15]; s.ht = n[q + 16]; s.fold = lerp(A[q + 17], B[q + 17], k); s.car = n[q + 18]; }
     if (!this.M || this.M.length !== a.M.length) this.M = new Float32Array(a.M.length); const M = this.M, P = a.M, Q = b.M; for (let j = 0; j < M.length; j += MS) { const far = Math.abs(P[j] - Q[j]) > 20; M[j] = far ? Q[j] : lerp(P[j], Q[j], k); M[j + 1] = far ? Q[j + 1] : lerp(P[j + 1], Q[j + 1], k); M[j + 2] = Q[j + 2]; M[j + 3] = lerpAng(P[j + 3], Q[j + 3], k); M[j + 4] = Q[j + 4]; M[j + 5] = lerp(P[j + 5], Q[j + 5], k); } this.K = b.K;
-    this.sim.objs.forEach((o, j) => { o.vo = (k > .5 ? b : a).ob[j]; });
+    this.sim.objs.forEach((o, j) => { o.vo = (k > .5 ? b : a).ob[j]; }); Air.view(this, a, b, k);
   },
   shown(u, s) { return this.phase === 'demo' || this.reveal || this.sim.rg >= 0 || u.s === this.side || s.vis === 2; },
   // 우리 편이 지금 아는 만큼의 이름. idn: 0 정체 모름, 1 종류만, 2 확인, 3~5 소리만 들음
@@ -67,8 +67,8 @@ const Game = {
   as(u) { return lookAs(this.side, u, this.sim.cfg.y); },
   see(id) { return this.shown(this.sim.units[id], this.v[id]); },
   pumpEvents() {
-    const E = this.evs, seen = id => this.see(id); while (this.ei < E.length && E[this.ei].t <= this.ft) { const e = E[this.ei++]; if (this.ft - e.t > 1.2) continue; if (e.k === 'msg') { if (this.phase !== 'demo' && (e.s < 0 || e.s === this.side)) this.toast(e.m, 5); continue; } this.fx.handle(e, this.sim, seen, this.side); }
-    for (let i = this.ei; i < E.length && E[i].t < this.ft + 1.6; i++) { const e = E[i]; if (e.k === 'sa' && e.i >= 0 && !e.am && e.t < this.ft + .3) { e.am = 1; this.W.aim[e.u + ',' + e.i] = [e.t, e.tx, e.ty, 2.2]; } if (e.k === 'boom' && e.a && !e.wh) { e.wh = 1; this.A.whistle(e.x, this.R.hf(e.x, e.y) + 8, e.y, Math.max(.3, e.t - this.ft)); } if (e.k === 'mortar' && !e.wh && e.t < this.ft + .6) { e.wh = 1; this.A.drop(e.x, this.R.hf(e.x, e.y) + 1, e.y, e.t - this.ft); } }
+    const E = this.evs, seen = id => this.see(id); while (this.ei < E.length && E[this.ei].t <= this.ft) { const e = E[this.ei++]; if (this.ft - e.t > 1.2) continue; if (e.k === 'msg') { if (this.phase !== 'demo' && (e.s < 0 || e.s === this.side)) this.toast(e.m, 5); continue; } Air.fx(this, e); this.fx.handle(e, this.sim, seen, this.side); }
+    for (let i = this.ei; i < E.length && E[i].t < this.ft + 1.6; i++) { const e = E[i]; if (e.k === 'sa' && e.i >= 0 && !e.am && e.t < this.ft + .3) { e.am = 1; this.W.aim[e.u + ',' + e.i] = [e.t, e.tx, e.ty, 2.2]; } if (e.k === 'boom' && e.a === 1 && !e.wh) { e.wh = 1; this.A.whistle(e.x, this.R.hf(e.x, e.y) + 8, e.y, Math.max(.3, e.t - this.ft)); } if (e.k === 'mortar' && !e.wh && e.t < this.ft + .6) { e.wh = 1; this.A.drop(e.x, this.R.hf(e.x, e.y) + 1, e.y, e.t - this.ft); } }
   },
 
   // ---- 메인 루프
@@ -91,8 +91,8 @@ const Game = {
     R.camera(this.cam); this.A.eye = R.eye; this.A.R = R.R;
     const sh = (u, s) => this.shown(u, s), own = i => sim.def === this.side || sim.rg >= 0 || this.phase === 'demo' || this.reveal || sim.units.some(u => u.s !== this.side && this.v[u.id].vis === 2 && sim.map.ci(this.v[u.id].x, this.v[u.id].y) === i); this.W.showFort = own;
     this.W.cut = {}; for (const id of this.sel) { const u = sim.units[id], s = this.v[id]; if (u.cls !== 'inf' || !this.shown(u, s) || s.st >= ST.SURR) continue; const b = sim.map.bldAt(s.x, s.y); if (!b) continue; const f = clamp(Math.round((s.z - b.z) / 3), 0, b.fl - 1); if (f < b.fl - 1 || this.W.cut[b.id] !== undefined) this.W.cut[b.id] = Math.max(this.W.cut[b.id] ?? 0, f); } // 고른 부대가 있는 층까지만 보인다
-    const tm = this.ft; this.W.draw(this.v, this.M, tm, sh); this.fx.build(tm, sim, this.v, sh); R.render(now / 1000, this.fx.buf, this.fx.n);
-    const run = !this.paused && ['play', 'rt', 'demo'].includes(this.phase), E = this.W.env, el = []; if (this.A.c) { for (const u of sim.units) if (u.cls === 'veh') { const s = this.v[u.id]; if (s.st < ST.SURR && (sh(u, s) || s.vis === 1)) { const d = UNITS[u.k]; el.push({ id: u.id, x: s.x, y: R.hf(s.x, s.y) + 1, z: s.y, spd: s.spd, tr: d.kind !== 'car', big: d.dim[0] > 6.2, en: d.en }); } } this.A.tick(el, { snow: E.snow, season: sim.cfg.season, rain: sim.wx.rain, night: sim.cfg.weather === 'night' }, this.fx.fires, run); }
+    const tm = this.ft; this.W.draw(this.v, this.M, tm, sh); Air.draw(this, tm); this.fx.build(tm, sim, this.v, sh); R.render(now / 1000, this.fx.buf, this.fx.n);
+    const run = !this.paused && ['play', 'rt', 'demo'].includes(this.phase), E = this.W.env, el = []; if (this.A.c) { for (const u of sim.units) if (u.cls === 'veh') { const s = this.v[u.id]; if (s.st < ST.SURR && (sh(u, s) || s.vis === 1)) { const d = UNITS[u.k]; el.push({ id: u.id, x: s.x, y: R.hf(s.x, s.y) + 1, z: s.y, spd: s.spd, tr: d.kind !== 'car', big: d.dim[0] > 6.2, en: d.en }); } } this.A.tick(el, { snow: E.snow, season: sim.cfg.season, rain: sim.wx.rain, night: sim.cfg.weather === 'night' }, this.fx.fires, run); Air.sound(this, run); }
     if (this.phase !== 'demo') { Overlay.draw(this, dt); if ((this.mt = (this.mt || 0) + dt) > .15) { this.mt = 0; Overlay.mini(this); } } else this.c2.clearRect(0, 0, R.cw, R.ch);
   },
   // 광학 배율: 자리를 옮기지 않고 쌍안경처럼 화각만 좁힌다
@@ -133,6 +133,7 @@ const Game = {
     else if (m === 'arc') { for (const u of us) { const D = Math.max(20, dist2d(u.x, u.y, g[0], g[1])); u.arc = { a: Math.atan2(g[1] - u.y, g[0] - u.x), w: ev.ctrlKey ? Math.PI : .55, r: D }; if (!ev.ctrlKey && u.cls !== 'veh' && !u.orders.length) u.face = u.arc.a; } this.mode = null; }
     else if (m === 'face') { for (const u of us) { const a = Math.atan2(g[1] - u.y, g[0] - u.x); if (this.phase === 'setup') { sim.place(u, u.x, u.y, a); } else { sim.clear(u); u.face = a; } } this.mode = null; }
     else if (m === 'arty') { const o = this.spotter(); if (o) { const b = sim.batt[this.art.b], A = ARTY[b.k]; if (sim.callArty(this.art.b, o.id, g[0], g[1], this.art.r, Math.max(3, Math.ceil(A.n_ * this.art.n)), this.art.smk && A.smoke)) { const ms = sim.missions[sim.missions.length - 1]; this.toast(TR`${A.n} 사격 요청. ${Math.round(ms.tn - sim.t)}초 뒤 ${ms.st === 2 ? TR('사격 개시') : TR('시사')}`); } } this.mode = null; }
+    else if (m === 'air') { if (Air.click(this, g)) this.mode = null; }
     this.A.ui(540); this.refresh(); UI.hint(); UI.arty();
   },
   setTarget(u, e, g, m) {
@@ -210,6 +211,7 @@ const Overlay = {
     // 목표
     for (const o of sim.objs) { const p = R.project(o.x, hf(o.x, o.y) + 11, o.y); c.lineWidth = 1.5; c.strokeStyle = o.vo < 0 ? 'rgba(235,230,210,.55)' : o.vo === GE ? 'rgba(143,166,184,.75)' : 'rgba(208,112,90,.75)'; ring(o.x, o.y, o.r); c.stroke(); if (p) { c.font = '700 13px "Segoe UI","Malgun Gothic","Microsoft YaHei UI","Yu Gothic UI",sans-serif'; const t = `${o.n} (${o.pts})`, w = c.measureText(t).width / 2 + 7; c.fillStyle = 'rgba(29,31,25,.8)'; c.fillRect(p[0] - w, p[1] - 10, w * 2, 20); c.fillStyle = o.vo < 0 ? '#e9e4d3' : SIDE[o.vo].color; c.fillText(t, p[0], p[1] + 1); } }
     for (const m of sim.missions) if (m.s === G.side && G.phase !== 'play') { c.strokeStyle = '#f0cc52'; c.setLineDash([4, 5]); c.lineWidth = 2; ring(m.x, m.y, m.r); c.stroke(); c.setLineDash([]); const p = P(m.x, m.y, 2); if (p) { c.fillStyle = '#f0cc52'; c.font = '600 12px "Segoe UI","Malgun Gothic","Microsoft YaHei UI","Yu Gothic UI",sans-serif'; c.fillText(m.st === 2 ? TR('효력사 구역') : TR`포격 요청 ${Math.max(0, Math.round(m.tn - sim.t))}초`, p[0], p[1]); } }
+    Air.overlay(G, c, P, ring, seg);
     // 선택 유닛의 명령
     const ord = G.phase !== 'play' && G.phase !== 'calc'; const S = G.sel.map(i => sim.units[i]);
     for (const u of S) { const s = v[u.id]; if (u.s !== G.side) { continue; } c.strokeStyle = '#f0cc52'; c.lineWidth = 2.5; if (s.st < ST.SURR) { ring(s.x, s.y, u.cls === 'veh' ? 4.4 : 5.5); c.stroke(); } if (!ord || !sim.active(u)) continue;
@@ -243,7 +245,7 @@ const Overlay = {
     const cv = $('#mm'), m = G.sim.map, W = G.sim.cfg.big ? 300 : 240, H = Math.round(240 * m.H / m.W); if (cv.height !== H || cv.width !== W) { cv.width = W; cv.height = H; } const c = cv.getContext('2d'); if (!G.mmBg) { const q = G.mmBg = document.createElement('canvas'); q.width = W; q.height = H; const g = q.getContext('2d'); g.drawImage(G.W.tex, 0, 0, W, H); g.fillStyle = '#3a2f28'; for (const b of m.bld) g.fillRect(b.i * 8 / m.W * W, b.j * 8 / m.H * H, b.w * 8 / m.W * W, b.h * 8 / m.H * H); g.fillStyle = '#3f5a6b'; m.t.forEach((t, i) => { if (t === T.WATER) g.fillRect(i % m.nx * 8 / m.W * W, ((i / m.nx) | 0) * 8 / m.H * H, 3, 3); }); }
     c.drawImage(G.mmBg, 0, 0); const X = x => x / m.W * W, Y = y => y / m.H * H; for (const o of G.sim.objs) { c.strokeStyle = o.vo < 0 ? '#fff' : SIDE[o.vo].color; c.lineWidth = 2; c.beginPath(); c.arc(X(o.x), Y(o.y), X(o.r), 0, TAU); c.stroke(); }
     for (const u of G.sim.units) { const s = G.v[u.id]; if (s.st >= ST.SURR && s.st !== ST.RIDE || s.st === ST.OFF) continue; const f = G.shown(u, s); if (!f && s.vis !== 1) continue; const x = X(f ? s.x : s.kx), y = Y(f ? s.y : s.ky), r = u.cls === 'veh' ? 3.4 : 2.5; c.fillStyle = G.sel.includes(u.id) ? '#ffe37a' : u.s === GE ? '#7fb4dc' : '#ff6a50'; c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); u.cls === 'veh' ? c.rect(x - r, y - r, r * 2, r * 2) : c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); }
-    const k = G.cam, x = X(k.x), y = Y(k.y), l = 26; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + Math.cos(k.yaw - .5) * l, y + Math.sin(k.yaw - .5) * l); c.lineTo(x, y); c.lineTo(x + Math.cos(k.yaw + .5) * l, y + Math.sin(k.yaw + .5) * l); c.stroke();
+    Air.mini(G, c, X, Y); const k = G.cam, x = X(k.x), y = Y(k.y), l = 26; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + Math.cos(k.yaw - .5) * l, y + Math.sin(k.yaw - .5) * l); c.lineTo(x, y); c.lineTo(x + Math.cos(k.yaw + .5) * l, y + Math.sin(k.yaw + .5) * l); c.stroke();
   },
 };
 
@@ -285,7 +287,8 @@ const UI = {
     const V = us.some(u => u.cls === 'veh'), I = us.some(u => u.cls === 'inf'), dis = { storm: !us.some(u => G.sim.canStorm(u)), rev: !V, mount: !I, unmount: !us.some(u => u.pax.length || u.car >= 0), smoke: !us.some(u => u.smk > 0 && (UNITS[u.k].mort || UNITS[u.k].gun)), undo: !us.some(u => u.orders.length), floor: !us.some(u => { const q = G.dest(u); return q && q[0].fl > 1; }), hatch: !us.some(u => u.cls === 'veh' && !UNITS[u.k].open && UNITS[u.k].kind !== 'ht' && !u.cmd) };
     el.innerHTML = CMDS.map(g => `<div class="g"><h3>${g[0]}</h3>${g[1].map(c => `<button data-c="${c[0]}" class="${G.mode === c[0] ? 'on' : ''}" ${dis[c[0]] ? 'disabled' : ''}>${c[1]}<kbd>${c[3] || c[2]}</kbd></button>`).join('')}</div>`).join('') + '<div class="art" id="art"></div>'; el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { b.blur(); this.cmd(b.dataset.c); }); this.arty();
   },
-  arty() {
+  arty() { this.guns(); Air.panel(); },
+  guns() {
     const G = Game, sim = G.sim, el = $('#art'); if (!el || (document.activeElement && el.contains(document.activeElement))) return; const o = G.spotter(), bs = sim.batt.map((b, i) => [b, i]).filter(b => b[0].s === G.side); if (!o || !bs.length) { el.innerHTML = TR('<h3 class="dim" style="font-size:12px;font-weight:500">포병 지원</h3><p class="dim" style="font-size:12px">본부나 관측반을 선택하면 포격을 요청할 수 있습니다.</p>'); return; }
     const sl = (id, a, v) => `<select id="${id}">${a.map(q => `<option value="${q[0]}" ${q[0] == v ? 'selected' : ''}>${q[1]}</option>`).join('')}</select>`;
     el.innerHTML = TR`<h3 class="dim" style="font-size:12px;font-weight:500">포병 지원</h3>${bs.map(([b, i]) => { const m = sim.missions.find(q => q.b === i); return `<button data-b="${i}" class="${G.mode === 'arty' && G.art.b === i ? 'on' : ''}" ${b.left <= 0 ? 'disabled' : ''}>${ARTY[b.k].n}<kbd>${m ? (m.st === 2 ? TR('사격 중 ✕') : TR('준비 중 ✕')) : TR`${b.left}발`}</kbd></button>`; }).join('')}<p>${sl('a-r', [[25, TR('좁게 25m')], [40, TR('보통 40m')], [75, TR('넓게 75m')]], G.art.r)}${sl('a-n', [[.15, TR('짧게')], [.34, TR('보통')], [1, TR('전량')]], G.art.n)}${sl('a-s', [[0, TR('고폭')], [1, TR('연막')]], G.art.smk)}</p>`;
@@ -339,7 +342,7 @@ const Menu = {
   rq: { side: 0, e: 1, wt: 'clear', mode: 'rt' },
   range() {
     const q = this.rq, E = RANGE.E[q.e], n = [...new Set(E.t[1 - q.side].v.map(k => UNITS[k].n))].join(', ');
-    $('#mp').innerHTML = TR`<h2>사격장</h2><p style="margin:10px 0">무기를 마음껏 시험하는 곳입니다. 100m부터 1200m까지 거리 표지가 서 있고, 표적은 실제 부대처럼 맞고 다치고 부서지지만 쏘거나 움직이지 않습니다. 탄약은 떨어지지 않습니다.</p><p style="margin:10px 0">부대마다 쏜 수와 맞힌 수가 기록됩니다. 표적은 언제든 새로 세울 수 있습니다.</p><div class="opts">${this.sel('r-side', [[0, TR('독일군')], [1, TR('소련군')]], q.side, TR('쏘는 쪽'))}${this.sel('r-e', RANGE.E.map((v, i) => [i, v.date]), q.e, TR('시기'))}${this.sel('r-wt', Object.keys(WEATHER).map(k => [k, WEATHER[k].n]), q.wt, TR('날씨'))}${this.sel('r-mode', [['wego', TR('1분 턴제')], ['rt', TR('실시간')]], q.mode, TR('진행 방식'))}</div><div class="oob">${this.oob(q.side, E.f[q.side])}<div class="s${1 - q.side}"><b>${TR('표적')}</b><p>평지와 개인호의 보병 분대, 나무집과 벽돌집 안의 분대, 기관총, 대전차포</p><p>${n}</p></div></div><button class="big" id="r-go">전장으로</button>`;
+    $('#mp').innerHTML = TR`<h2>사격장</h2><p style="margin:10px 0">무기를 마음껏 시험하는 곳입니다. 100m부터 1200m까지 거리 표지가 서 있고, 표적은 실제 부대처럼 맞고 다치고 부서지지만 쏘거나 움직이지 않습니다. 탄약은 떨어지지 않습니다.</p><p style="margin:10px 0">부대마다 쏜 수와 맞힌 수가 기록됩니다. 표적은 언제든 새로 세울 수 있습니다.</p><p style="margin:10px 0">본부나 관측반을 고르면 포격과 항공지원도 부를 수 있습니다. 사격장에서는 비행기가 곧바로 옵니다.</p><div class="opts">${this.sel('r-side', [[0, TR('독일군')], [1, TR('소련군')]], q.side, TR('쏘는 쪽'))}${this.sel('r-e', RANGE.E.map((v, i) => [i, v.date]), q.e, TR('시기'))}${this.sel('r-wt', Object.keys(WEATHER).map(k => [k, WEATHER[k].n]), q.wt, TR('날씨'))}${this.sel('r-mode', [['wego', TR('1분 턴제')], ['rt', TR('실시간')]], q.mode, TR('진행 방식'))}</div><div class="oob">${this.oob(q.side, E.f[q.side])}<div class="s${1 - q.side}"><b>${TR('표적')}</b><p>평지와 개인호의 보병 분대, 나무집과 벽돌집 안의 분대, 기관총, 대전차포</p><p>${n}</p></div></div><button class="big" id="r-go">전장으로</button>`;
     for (const k of ['side', 'e', 'wt', 'mode']) $('#r-' + k).onchange = e => { q[k] = k === 'side' || k === 'e' ? +e.target.value : e.target.value; this.range(); };
     $('#r-go').onclick = () => this.launch(Object.assign(RANGE.cfg(q.side, q.e, q.wt), { rs: (Math.random() * 1e6) | 0 }), q.side, q.mode);
   },

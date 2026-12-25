@@ -46,7 +46,7 @@ class Sim {
     this.cfg = cfg = Object.assign({ mg: 2 }, cfg); this.map = new GameMap(cfg); // mg: 지도 생성 판. 예전 저장 파일은 1 for (const b of this.map.bld) this.map.wins(b);
     this.rng = new RNG((cfg.seed * 31 + (cfg.rs || 1) * 977) >>> 0);
     this.t = 0; this.tick = 0; this.started = false; this.over = null;
-    this.units = []; this.groups = []; this.batt = []; this.missions = []; this.proj = []; this.smokes = []; this.craters = []; this.events = [];
+    this.units = []; this.groups = []; this.batt = []; this.missions = []; this.wing = []; this.sky = []; this.proj = []; this.smokes = []; this.craters = []; this.events = [];
     this.wx = WEATHER[cfg.weather] || WEATHER.clear;
     this.ground = cfg.season === 'winter' ? 'snow' : (cfg.season === 'autumn' || cfg.season === 'spring' || this.wx.rain) ? 'mud' : 'dry';
     this.known = [{}, {}]; this.msgs = []; this.mcount = 0;
@@ -54,7 +54,7 @@ class Sim {
     this.objs = this.map.objs.map(o => Object.assign({ own: this.def }, o));
     for (const s of [0, 1]) {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
-      for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 });
+      for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 }); for (const k of cfg.p ? cfg.p[s] : []) { const w = this.wing.find(q => q.s === s && q.k === k); w ? w.left++ : this.wing.push({ s, k, left: 1, busy: 0 }); } // 항공지원 (js/air.js)
     }
     this.value = [0, 1].map(s => this.units.filter(u => u.s === s).reduce((a, u) => a + UNITS[u.k].c, 0));
   }
@@ -147,7 +147,7 @@ class Sim {
       this.move(u); if (u.spd > .1) u.mvT = this.t; if (u.men.length) { this.moveMen(u); this.cqb(u); this.dropNade(u); if (!this.alive(u)) continue; }
       if (!u.bd) this.fire(u);
     }
-    this.updProj(); this.updArty();
+    this.updProj(); this.updArty(); this.updAir();
     if (tk % 20 === 0) this.updC2();
     if (tk % 5 === 0) this.updKnown();
     if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
@@ -208,8 +208,8 @@ class Sim {
   hitAt(m, a, x, y, z, p) { m.kh = [+this.t.toFixed(1), +a.toFixed(2), +(x - m.x).toFixed(2), +(y - m.y).toFixed(2), +(z - this.map.hAt(m.x, m.y) - (m.z || 0)).toFixed(2), +p.toFixed(2)]; }
   graze(m) { const p = m.p; return m.sg ? GRAZE.move : p === POSE.CRAWL ? GRAZE.crawl : m.v > .5 ? GRAZE.move : p === POSE.PRONE ? GRAZE.prone : p === POSE.KNEEL || p === POSE.HOLE || p === POSE.HOLED || p === POSE.WIN || p === POSE.WCL ? GRAZE.low : GRAZE.up; }
   // 총에 맞은 병사: 스치거나, 경상(움켜쥐었다가 다시 싸운다)이거나, 전투불능(즉사하거나, 눕거나, 앉거나, 기어서 물러난다). far: 사격에 맞았다 (근접전은 스치지 않는다). 스쳤으면 1을 돌려준다
-  shotAt(u, i, src, far) {
-    const m = u.men[i], r = this.rng, t = this.t; if (!m || !m.ok) return; const from = Math.atan2(this.units[src].y - m.y, this.units[src].x - m.x);
+  shotAt(u, i, src, far, fa) { // fa: 쏜 부대가 없을 때(항공 기총) 탄이 날아온 쪽
+    const m = u.men[i], r = this.rng, t = this.t; if (!m || !m.ok) return; const from = fa ?? Math.atan2(this.units[src].y - m.y, this.units[src].x - m.x);
     const q = far ? r.range(0, 1) : 1, g = far ? this.graze(m) : 0; if (q < g) { this.addSupp(u, 6); m.cd += r.range(.6, 1.6); return 1; }
     if (!m.wl && (far ? q < g + GLIGHT : r.chance(LIGHT))) { m.wl = r.chance(.6) ? 'arm' : 'leg'; m.wu = +(t + r.range(6, 14)).toFixed(1); m.w0 = t; m.cd = Math.max(m.cd, m.wu - t); this.addSupp(u, 6); u.mor -= 22 / u.men.length; return; }
     if (r.chance(.55)) this.wound(m, from + Math.PI);
@@ -904,6 +904,7 @@ class Sim {
     for (const p of P) {
       if (this.t < p.t1) { this.proj.push(p); continue; }
       if (p.kind === 'arc') { this._shut = p.inb >= 0 ? this.map.bld[p.inb] : null; p.smk ? this.smoke(p.x1, p.y1, 13, 75) : this.blast(p.x1, p.y1, p.he, p.cal, p.src, -1, 1, 1, p.iz); this._shut = null; continue; }
+      if (p.kind === 'bomb') { const B = BOMB[p.b]; this.blast(p.x1, p.y1, B.he, B.cal, -1, -1, 2, .8); continue; } if (p.kind === 'rkt') { this.blast(p.x1, p.y1, RS82.he, RS82.cal, -1, -1, 2); continue; }
       const g = GUN[p.g];
       if (p.hit >= 0 && this.units[p.hit].st !== ST.OFF && (p.gx !== undefined ? this.gunHit(p, g, this.units[p.hit]) : this.impact(p, g, this.units[p.hit]))) continue;
       else if (p.am === 'smk') this.smoke(p.x1, p.y1, 11, 60);
@@ -927,7 +928,7 @@ class Sim {
   mark(e, recs, g, src, D) { const L = e.hl || (e.hl = []); for (const q of recs) { q.t = +this.t.toFixed(2); q.g = g; if (src >= 0) q.s = src; if (D) q.D = Math.round(D); L.push(q); } while (L.length > 60) L.shift(); }
   impact(p, g, e) {
     if (p.dz === undefined) { p.dz = this.D(e).dim[2] * (p.v || .5); p.lt = 0; } // 이전 판 저장 파일의 날아가던 포탄
-    const r = this.rng, src = p.src, S = this.units[src], { B, o, d } = this.local(p, e, e.x, e.y), live = this.alive(e);
+    const r = this.rng, src = p.src, S = this.units[src] || { id: -1, s: p.s, x: p.x0, y: p.y0 }, { B, o, d } = this.local(p, e, e.x, e.y), live = this.alive(e);
     const pen = (p.am === 'he' ? g.cal * (g.cal > 100 ? .45 : .32) : penAt(g, p.d)) * (1 + r.gauss() * .07), { rec, out } = shellHit(e.k, o, d, this.D(e).gun ? e.tur : 0, g, p.am, pen, r, this.cfg.y);
     if (!out) { p.hit = -1; const q = r.range(8, 30); p.x1 += Math.cos(p.a) * q; p.y1 += Math.sin(p.a) * q; return false; } // 그사이 움직여 빗나갔다
     this.tally(src, 'sh'); this.mark(e, rec, p.g, src, p.d); const gz = this.map.hAt(e.x, e.y), wp = v => { const w = mul3(B, v); return [e.x + w[0], gz + w[1], e.y + w[2]]; }, w = wp(out.p), n = mul3(B, out.n), rf = mul3(B, out.ref), K = out.r, pct = v => +v.toFixed(3);
@@ -962,7 +963,7 @@ class Sim {
     if (e.crew <= 1 || (e.supp > 75 && r.chance(.3 - e.xp * .05)) || (e.immob && e.gunOut)) { this.bail(e); if (src >= 0) this.units[src].kv++; }
   }
   evade(e, S) {
-    if (e.immob || (e.tf && e.tf.id === S.id) || !this.alive(e)) return;
+    if (S.id < 0 || e.immob || (e.tf && e.tf.id === S.id) || !this.alive(e)) return;
     const d = this.D(e), D = dist2d(e.x, e.y, S.x, S.y), mine = S.cls === 'veh' && d.gun && !e.gunOut ? this.penRatio(d.gun, S, D, e.x, e.y) : S.cls === 'gun' && e.he > 0 ? 1.2 : 0;
     const theirs = this.D(S).gun ? this.penRatio(this.D(S).gun, e, D, S.x, S.y) : .5;
     if (theirs < .9 || (mine > 1 && e.spots[S.id] && e.spots[S.id].lv === 2 && this.rng.chance(.4 + e.xp * .1))) return;
@@ -982,11 +983,11 @@ class Sim {
   // 폭풍은 폭약량, 파편은 포탄 구경(탄피 무게)을 따른다. fk: 파편이 적은 탄(성형작약)
   fragR(cal, fk = 1) { return 3.6 * Math.pow(Math.max(cal, 33) / 37, 1.1) * fk * (cal < 25 ? .5 : 1); } // 서 있는 병사의 절반이 맞는 거리 (m)
   blast(x, y, he, cal, src, skip = -1, arc = 0, fk = 1, iz) { // iz: 터진 높이. 건물 안에서는 층을 가른다
-    const M = this.map, r = this.rng, R = 13 * Math.pow(he, .42), F = this.fragR(cal, fk), wood = M.type(x, y) === T.FOREST, side = src >= 0 ? this.units[src].s : -1, air = arc && wood && cal > 70, fr = Math.max(R * 1.7, F * 3), Rs = Math.max(R * 1.05, F * 1.6);
+    const M = this.map, r = this.rng, R = he > 10 ? 34.2 * Math.cbrt(he / 10) : 13 * Math.pow(he, .42), F = this.fragR(cal, fk), wood = M.type(x, y) === T.FOREST, side = src >= 0 ? this.units[src].s : -1, air = arc && wood && cal > 70 && he < 10, big = he > 10, fr = Math.max(R * 1.7, F * 3), Rs = Math.max(R * 1.05, F * 1.6);
     this.ev('boom', { x, y, he, cal, a: arc, f: +F.toFixed(1) });
-    if (he > .3 && x > 0 && y > 0 && x < M.W && y < M.H && ![T.WATER, T.BLDG, T.BRIDGE].includes(M.type(x, y))) this.craters.push({ x, y, r: .9 + Math.pow(he, .5) * 1.25, t: this.t });
+    if (he > .3 && x > 0 && y > 0 && x < M.W && y < M.H && ![T.WATER, T.BLDG, T.BRIDGE].includes(M.type(x, y))) this.craters.push({ x, y, r: he > 10 ? 2.6 * Math.pow(he, .19) : .9 + Math.pow(he, .5) * 1.25, t: this.t });
     if (he >= .1 && M.type(x, y) !== T.WATER) this.haze('d', x, y, .8 + 3.4 * Math.pow(he, .36), 5 + 2.5 * Math.pow(he, .36), { dry: .9, snow: .75, mud: .6 }[this.ground]);
-    const hb = M.bldAt(x, y), z0 = M.hAt(x, y) + (air ? 6 : .5); const bf = !hb ? 0 : arc && iz === undefined ? hb.fl - 1 : iz === undefined ? 0 : clamp(Math.floor((iz - hb.z) / 3), 0, hb.fl - 1); if (hb && he >= .4) this.hitBld(hb, he * 14);
+    const hb = M.bldAt(x, y), z0 = M.hAt(x, y) + (air ? 6 : .5); const bf = !hb ? 0 : arc && iz === undefined ? hb.fl - 1 : iz === undefined ? 0 : clamp(Math.floor((iz - hb.z) / 3), 0, hb.fl - 1); if (hb && he >= .4) this.hitBld(hb, he * 14); if (big) for (const b of M.bld) if (b !== hb && !b.dead) { const q = Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w * 4), Math.max(0, Math.abs(y - b.y) - b.h * 4)); if (q < 40) this.hitBld(b, he * 5 * Math.exp(-q / 5)); } // 큰 폭탄은 옆 건물도 무너뜨린다
     for (const u of this.units) {
       if (!this.alive(u) && !this.ext(u) || u.id === skip && u.cls === 'veh') continue; const D = dist2d(x, y, u.x, u.y); if (D > fr + (u.cls === 'veh' ? 16 : 36)) continue;
       if (u.cls === 'veh') {
@@ -995,7 +996,8 @@ class Sim {
         if (D < Rs) this.addSupp(u, 25 * Math.min(1, .35 + he) * (1 - D / Rs) * (d.open ? 2 : .8));
         if (u.pax.length && !d.pax && D < Math.max(R, F * 2)) this.scatter(u, 15);
         const q = Math.max(0, D - 1.6), pen = cal * .17 * fk * Math.exp(-q / (cal * .13)); // 가까운 파편이 뚫는 두께 (mm)
-        if (D < 2.2 + cal / 55 && he > 1) { const q = d.hs[0] < 20 ? .7 : cal > 119 ? .4 : .22; if (r.chance(q)) (d.hs[0] < 20 && r.chance(.6)) || (cal > 145 && r.chance(.35)) ? this.ko(u, r.chance(.4), S) : this.damage(u, S); }
+        if (big && D < 1.2 * Math.cbrt(he)) this.ko(u, r.chance(.35), S); // 폭탄 구덩이 안: 뒤집히고 부서진다
+        else if (D < 2.2 + cal / 55 && he > 1) { const q = d.hs[0] < 20 ? .7 : cal > 119 ? .4 : .22; if (r.chance(q)) (d.hs[0] < 20 && r.chance(.6)) || (cal > 145 && r.chance(.35)) ? this.ko(u, r.chance(.4), S) : this.damage(u, S); }
         else if (d.open && r.chance(.5 * (1 - Math.exp(-.4 * (F / Math.max(D, 1)) ** 2)))) { u.crew--; this.txt(u, TR('승무원 파편상'), 2); if (u.crew < 1) this.bail(u); }
         else if (pen > d.hs[0] && r.chance(.35)) { this.txt(u, TR('파편 관통'), 2); this.damage(u, S); }
         else if (cal > 70 && !u.immob && D < 1.2 + cal / 45 && r.chance(.3)) { u.immob = 1; u.orders = []; u.trk = this.t; this.txt(u, TR('궤도 파손'), 2); }
@@ -1113,12 +1115,12 @@ class Sim {
       for (let i = 0; i < u.men.length; i++) { const m = u.men[i], k = (u.mi + i) * MS; M[k + 5] = (m.z || 0) + (m.tr && m.tr[2] && m.ok ? .95 * smooth(.68, .2, Math.hypot(m.x - m.tr[3], m.y - m.tr[4])) : 0); M[k] = m.x; M[k + 1] = m.y; M[k + 2] = u.st === ST.OFF || u.st === ST.GONE ? -1 : m.ok && m.sg === 2 ? POSE.SEAT + m.sl : this.down(m); M[k + 3] = m.h ?? u.h; M[k + 4] = m.sn === undefined ? 0 : m.ok ? this.t - m.sn < 9 ? 1 : 0 : 1; }
     }
     const n = this.units.length, K = new Uint8Array(n * n); for (const u of this.units) if (this.alive(u)) for (const id in u.spots) { const p = u.spots[id]; K[u.id * n + +id] = p.lv === 2 && this.t - p.seen < 9 ? 2 : 1; }
-    return { t: this.t, U, M, K, ob: this.objs.map(o => o.own) };
+    return { t: this.t, U, M, K, ob: this.objs.map(o => o.own), A: this.sky.length ? this.airSnap() : null };
   }
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'proj', 'smokes', 'craters', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai']) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai']) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }
