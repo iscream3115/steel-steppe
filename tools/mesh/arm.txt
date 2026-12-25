@@ -1,0 +1,7 @@
+scale 1 1 1
+origin 0 0 0
+fieldgun
+turret -9 -9
+gun 99 0.01 0 0 99.5 0
+wz 99
+wheel 0 -50 0.1
