@@ -2,13 +2,16 @@
 // 외부에서 만든 고해상도 차량 모델. tools/mesh 로 줄이고 구운 것을 차종별 js/m_<차종>.js 에 담아 두고, 화면에 필요할 때만 불러온다.
 // 판정은 모든 차량이 js/armor.js 의 장갑 모델로 하고, 여기서는 보이는 모습과 탄흔이 붙는 표면만 맡는다.
 // 화포는 EXT_GUN 에 모양 이름(data.js 의 look)으로 적는다. 부품은 받침, 윗부분, 포신, 방패·다리·바퀴 좌우로 나뉘고 js/world.js 의 putGunX 가 놓는다
+// 병사가 드는 화기는 EXT_ARM 에 화기 이름(SA 의 키)과 모델 이름을 적는다. 원점과 방향은 js/infantry.js 의 buildWeapon 과 같다
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_DATA = {}, EXT_LUM = .86; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_ARM = { k98: 'k98', k98s: 'k98', mp40: 'mp40' }, EXT_DATA = {}, EXT_LUM = .86, ARM_LUM = [1, 1, 1, 7]; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
-  has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k); },
+  has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k) || Object.values(EXT_ARM).includes(k); },
+  // 손에 드는 화기의 묶음. near: 아주 가까이서 볼 때. 아직 없으면 null
+  arm(w, R, near) { const m = EXT_ARM[w] && this.get(EXT_ARM[w], R); return m ? m.lod[near ? 0 : 1] : null; },
   // 준비됐으면 모델, 아니면 불러오기를 시작하고 null
-  get(k, R) { if (this.off || !this.has(k)) return null; const m = this.M[k]; if (m) return m.ok ? m : null; const o = this.M[k] = { ok: 0 }; const s = document.createElement('script'); s.src = 'js/m_' + k + '.js'; s.onload = () => this.build(k, o, R).catch(e => { o.err = e; console.warn('모델을 읽지 못해 기본 모델을 쓴다', k, e); }); s.onerror = () => { o.err = 1; }; document.head.append(s); return null; },
+  get(k, R) { if (!this.has(k) && PLANE_API.has(k)) return this.M[k] || (this.M[k] = PLANE_API.make(k, R)); /* 코드로 만든 비행기와 폭탄 */ if (this.off || !this.has(k)) return null; const m = this.M[k]; if (m) return m.ok ? m : null; const o = this.M[k] = { ok: 0 }; const s = document.createElement('script'); s.src = 'js/m_' + k + '.js'; s.onload = () => this.build(k, o, R).catch(e => { o.err = e; console.warn('모델을 읽지 못해 기본 모델을 쓴다', k, e); }); s.onerror = () => { o.err = 1; }; document.head.append(s); return null; },
   bytes(b) { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; },
   // 바퀴들을 감싼 궤도 안쪽 선을 같은 간격 NB개 점으로 만든다. 진행 방향은 차가 앞으로 갈 때 궤도가 도는 쪽
   belt(wh) {
@@ -42,11 +45,11 @@ const Ext = {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im2); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); gl.bindTexture(gl.TEXTURE_2D, null); im.close(); return t;
   },
   async build(k, o, R) {
-    /* D.bw: 궤도가 감는 바퀴 수. 반궤도 차량의 앞바퀴는 뒤에 적는다 */ const D = EXT_DATA[k], B = this.belt(D.bw ? D.wh.slice(0, D.bw) : D.wh), wu = new Float32Array(42); D.wh.forEach((w, i) => wu.set(w, i * 3)); const step = () => new Promise(r => setTimeout(r)), max = R.q > 0 ? 4096 : 2048;
+    /* D.bw: 궤도가 감는 바퀴 수. 반궤도 차량의 앞바퀴는 뒤에 적는다 */ const D = EXT_DATA[k], B = D.arm ? { p: new Float32Array(this.NB * 2), L: 1 } : this.belt(D.bw ? D.wh.slice(0, D.bw) : D.wh), wu = new Float32Array(42); if (!D.arm) D.wh.forEach((w, i) => wu.set(w, i * 3)); const step = () => new Promise(r => setTimeout(r)), max = R.q > 0 ? 4096 : 2048;
     o.piv = D.piv; o.gy = D.gy; o.mz = D.mz; o.wh = D.wh; o.belt = B; o.lod = [];
     for (const [i, g, c, n] of [[0, D.geo, D.col, D.nrm], [1, D.geo1, D.col1, D.nrm1]]) {
       const P = this.geo(this.bytes(g), D, B), [h, t, u] = D.gun ? [] : P; await step(); const x = { c: await this.tex(R, c, max), n: await this.tex(R, n, max), belt: B, wh: wu, P: D.pitch }; await step();
-      const mk = (v, y = 0) => { const b = R.batch(R.mesh(v)); b.ext = x; b.body = y; return b; }; if (D.gun) { const q = {}; for (const n in P) q[n] = P[n].length ? mk(P[n], n === 'base' || n[0] === 'w' ? 0 : n[0] === 't' && n !== 'tube' ? D.gun.tr[1] : D.piv[1]) : null; if (!i) { o.gun = D.gun; o.shv = P; o.x = x; } o.lod.push(q); await step(); continue; } if (!i) { o.vh = h; o.vt = new Float32Array(t.length + u.length); o.vt.set(t); o.vt.set(u, t.length); o.x = x; } o.lod.push({ h: mk(h), t: mk(t, D.piv[1]), g: mk(u, D.piv[1]), piv: D.piv, mz: D.mz, ext: o }); await step();
+      if (D.arm) { const am = (v, q = [0, 0, 0]) => { const w = Float32Array.from(v); for (let j = 0; j < w.length; j += 10) for (let c = 0; c < 3; c++) w[j + c] = w[j + c] / D.arm - q[c]; const b = R.batch(R.mesh(w)); b.ext = x; return b; }, b = am(t); if (u.length) { b.mag = am(u); b.pm = am(u, D.mag); } /* mag 꽂힌 탄창, pm 손에 든 탄창 */ o.lod.push(b); await step(); continue; } /* 화기는 D.arm 배로 키워 구웠다 */ const mk = (v, y = 0) => { const b = R.batch(R.mesh(v)); b.ext = x; b.body = y; return b; }; if (D.gun) { const q = {}; for (const n in P) q[n] = P[n].length ? mk(P[n], n === 'base' || n[0] === 'w' ? 0 : n[0] === 't' && n !== 'tube' ? D.gun.tr[1] : D.piv[1]) : null; if (!i) { o.gun = D.gun; o.shv = P; o.x = x; } o.lod.push(q); await step(); continue; } if (!i) { o.vh = h; o.vt = new Float32Array(t.length + u.length); o.vt.set(t); o.vt.set(u, t.length); o.x = x; } o.lod.push({ h: mk(h), t: mk(t, D.piv[1]), g: mk(u, D.piv[1]), piv: D.piv, mz: D.mz, ext: o }); await step();
     }
     delete EXT_DATA[k]; o.ok = 1; HitDecal.cache.clear();
   },
