@@ -15,7 +15,7 @@ function airMark(b, s, c, u, w, r) { // 국적 표시. c 중심, u·w 판 위의
   if (s === GE) { for (const [k, col, l] of [[.34, [.85, .85, .82], 0], [.2, [.04, .04, .045], .012]]) { quad(-1, -k, 1, k, col, l); quad(-k, -1, k, 1, col, l); } return; }
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + Math.PI / 2, o = P(Math.cos(a), Math.sin(a)), e = q => P(Math.cos(a + q) * .39, Math.sin(a + q) * .39); b.poly([o, e(.628), c, e(-.628)], in0, [.62, .06, .05], 0); }
 }
-function buildPlane(k) {
+function tmpPlane(k) {
   const b = new VB(), ge = AIR[k].s === GE, C = ge ? PCOL.ju : PCOL.il, X = [1, 0, 0], Z = [0, 0, 1], Y = [0, 1, 0];
   if (ge) {
     airBody(b, [[4.1, .05, .34, .4], [3.6, -.02, .52, .66], [2.6, -.02, .56, .74], [1.2, .02, .56, .74], [-.8, .06, .55, .72], [-3, .12, .42, .56], [-5.4, .22, .22, .36], [-7, .3, .07, .16]], C);
@@ -36,8 +36,8 @@ function buildPlane(k) {
   }
   b.lathe([ge ? 4.05 : 4.25, ge ? .05 : 0, 0], X, [[0, .33], [.25, .3], [.55, .16], [.7, .02]], 12, ge ? [.6, .6, .56] : [.5, .08, .06], 0); return b.v;
 }
-function buildProp() { const b = new VB(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, u = [0, Math.cos(a), Math.sin(a)], w = [.5, -Math.sin(a) * .86, Math.cos(a) * .86]; b.poly([V3.mul(u, .2), V3.add(V3.mul(u, .9), V3.mul(w, .13)), V3.mul(u, 1.65), V3.add(V3.mul(u, .9), V3.mul(w, -.13))], [-1, 0, 0], PCOL.bk, 0); b.poly([V3.mul(u, .2), V3.add(V3.mul(u, .9), V3.mul(w, .13)), V3.mul(u, 1.65), V3.add(V3.mul(u, .9), V3.mul(w, -.13))], [1, 0, 0], PCOL.bk, 0); } return b.v; }
-function buildBomb(k) { const b = new VB(), r = BOMB[k].cal / 2000, L = r * 8, c = k === 'fab100' ? [.2, .22, .2] : [.3, .33, .32]; b.lathe([0, 0, 0], [1, 0, 0], [[-L * .3, r * .3], [-L * .1, r * .85], [L * .15, r], [L * .38, r * .8], [L * .5, .01]], 10, c, 0); b.box(-L * .4, 0, 0, L * .22, r * 2, .02, c, 0); b.box(-L * .4, 0, 0, L * .22, .02, r * 2, c, 0); return b.v; }
+function tmpProp() { const b = new VB(); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, u = [0, Math.cos(a), Math.sin(a)], w = [.5, -Math.sin(a) * .86, Math.cos(a) * .86]; b.poly([V3.mul(u, .2), V3.add(V3.mul(u, .9), V3.mul(w, .13)), V3.mul(u, 1.65), V3.add(V3.mul(u, .9), V3.mul(w, -.13))], [-1, 0, 0], PCOL.bk, 0); b.poly([V3.mul(u, .2), V3.add(V3.mul(u, .9), V3.mul(w, .13)), V3.mul(u, 1.65), V3.add(V3.mul(u, .9), V3.mul(w, -.13))], [1, 0, 0], PCOL.bk, 0); } return b.v; }
+function tmpBomb(k) { const b = new VB(), r = BOMB[k].cal / 2000, L = r * 8, c = k === 'fab100' ? [.2, .22, .2] : [.3, .33, .32]; b.lathe([0, 0, 0], [1, 0, 0], [[-L * .3, r * .3], [-L * .1, r * .85], [L * .15, r], [L * .38, r * .8], [L * .5, .01]], 10, c, 0); b.box(-L * .4, 0, 0, L * .22, r * 2, .02, c, 0); b.box(-L * .4, 0, 0, L * .22, .02, r * 2, c, 0); return b.v; }
 
 const Air = {
   q: { r: 80, w: 0, c: null }, bm: [], V: {},
@@ -47,21 +47,26 @@ const Air = {
   basis(a, p, b = 0) { const F = [Math.cos(a) * Math.cos(p), Math.sin(p), Math.sin(a) * Math.cos(p)], r = [-Math.sin(a), 0, Math.cos(a)], u = V3.cross(r, F), c = Math.cos(b), s = Math.sin(b); return [F, V3.add(V3.mul(u, c), V3.mul(r, s)), V3.sub(V3.mul(r, c), V3.mul(u, s))]; },
   draw(G, tm) {
     const W = G.W, R = G.R, N = [1, 1, 1, 0]; for (const p of G.air || []) {
-      const [F, U, Z] = this.basis(p.a, p.p, p.b), ge = AIR[p.k].s === GE, at = (x, y, z) => V3.add([p.x, p.z, p.y], V3.add(V3.mul(F, x), V3.add(V3.mul(U, y), V3.mul(Z, z)))); R.put(W.lazy('AIR' + p.k, () => buildPlane(p.k)), p.x, p.z, p.y, F, U, Z, 1, N);
-      const g = tm * 47 + p.id, c = Math.cos(g), s = Math.sin(g); R.put(W.lazy('APROP', buildProp), ...at(ge ? 4.4 : 4.6, ge ? .05 : 0, 0), F, V3.add(V3.mul(U, c), V3.mul(Z, s)), V3.sub(V3.mul(Z, c), V3.mul(U, s)), 1, N);
-      if (ge) for (let i = 0; i < p.ld; i++) R.put(W.lazy('AB' + (i ? 'sc50' : 'sc250'), () => buildBomb(i ? 'sc50' : 'sc250')), ...(i ? at(.1, -.75, (i & 1 ? 1 : -1) * (3.1 + (i > 2 ? .7 : 0))) : at(.3, -1.05, 0)), F, U, Z, 1, N);
+      const [F, U, Z] = this.basis(p.a, p.p, p.b), ge = AIR[p.k].s === GE, at = (x, y, z) => V3.add([p.x, p.z, p.y], V3.add(V3.mul(F, x), V3.add(V3.mul(U, y), V3.mul(Z, z)))), g = tm * 47 + p.id, c = Math.cos(g), s = Math.sin(g), U2 = V3.add(V3.mul(U, c), V3.mul(Z, s)), Z2 = V3.sub(V3.mul(Z, c), V3.mul(U, s));
+      const e = Ext.get(p.k, R), l = Math.hypot(p.x - R.eye[0], p.z - R.eye[1], p.y - R.eye[2]) * R.zk > 150 ? 1 : 0;
+      if (e) { // 모델링 팀의 모델. 매단 폭탄과 로켓탄은 남은 만큼만
+        const t = e.tint || N; R.put(e.lod[l].b, p.x, p.z, p.y, F, U, Z, 1, t); e.disc ? R.put(e.disc, ...at(...e.prop), F, U2, Z2, 1, e.discT || t) : R.put(e.lod[l].p, ...at(...e.prop), F, U2, Z2, 1, t);
+        for (const k in e.hp || {}) { const n = k === 'rs82' ? p.rk || 0 : k === 'sc50' ? p.ld - 1 : p.ld, q = Ext.get(k, R); if (q) for (const h of e.hp[k].slice(0, Math.max(0, n))) R.put(q.lod[l].b, ...at(...h), F, U, Z, 1, q.tint || N); } continue;
+      }
+      R.put(W.lazy('AIR' + p.k, () => tmpPlane(p.k)), p.x, p.z, p.y, F, U, Z, 1, N); R.put(W.lazy('APROP', tmpProp), ...at(ge ? 4.4 : 4.6, ge ? .05 : 0, 0), F, U2, Z2, 1, N);
+      if (ge) for (let i = 0; i < p.ld; i++) R.put(W.lazy('AB' + (i ? 'sc50' : 'sc250'), () => tmpBomb(i ? 'sc50' : 'sc250')), ...(i ? at(.1, -.75, (i & 1 ? 1 : -1) * (3.1 + (i > 2 ? .7 : 0))) : at(.3, -1.05, 0)), F, U, Z, 1, N);
     }
-    this.bm = this.bm.filter(q => tm < q.t + q.d && tm > q.t - 1); for (const q of this.bm) { const s = tm - q.t; if (s < 0) continue; const k = s / q.d, y = q.z0 - q.vz * s - .5 * AG * s * s, vh = Math.hypot(q.x1 - q.x0, q.y1 - q.y0) / q.d, [F, U, Z] = this.basis(Math.atan2(q.y1 - q.y0, q.x1 - q.x0), -Math.atan2(q.vz + AG * s, vh)); R.put(W.lazy('AB' + q.b, () => buildBomb(q.b)), lerp(q.x0, q.x1, k), y, lerp(q.y0, q.y1, k), F, U, Z, 1, N); }
+    this.bm = this.bm.filter(q => tm < q.t + q.d && tm > q.t - 1); for (const q of this.bm) { const s = tm - q.t; if (s < 0) continue; const k = s / q.d, y = q.z0 - q.vz * s - .5 * AG * s * s, vh = Math.hypot(q.x1 - q.x0, q.y1 - q.y0) / q.d, [F, U, Z] = this.basis(Math.atan2(q.y1 - q.y0, q.x1 - q.x0), -Math.atan2(q.vz + AG * s, vh)), e = Ext.get(q.b, R); R.put(e ? e.lod[0].b : W.lazy('AB' + q.b, () => tmpBomb(q.b)), lerp(q.x0, q.x1, k), y, lerp(q.y0, q.y1, k), F, U, Z, 1, e && e.tint || N); }
   },
   // 시뮬레이션 사건의 효과
   fx(G, e) {
     const fx = G.fx, R = G.R, A = G.A, t = e.t, rnd = k => (Math.random() - .5) * k;
-    if (e.k === 'bomb') { this.bm.push(e); if (e.b !== 'sc50' && (e.b === 'sc250' || e.p % 2 === 0)) A.whistle(e.x1, e.z1 + 40, e.y1, Math.max(1, e.d)); }
-    else if (e.k === 'rkt') { const a = [e.x0, e.z0 - .8, e.y0], b = [e.x1, e.z1, e.y1]; fx.tr.push({ t, d: e.d, a, b, c: [1.7, 1, .45], l: 5, w: 2.2, smk: 1 }); for (let i = 0; i < 7; i++) fx.add(t + i * .03, 1.6, V3.add(a, V3.mul(V3.sub(b, a), i * .012)), [rnd(1), .3, rnd(1)], 0, .25, 1.3, [.8, .79, .77], .4, { dr: 2 }); A.gun(60, ...a, null, RS82.v, 1); }
+    if (e.k === 'bomb') { this.bm.push(e); if (e.b !== 'sc50' && (e.b === 'sc250' || e.p % 2 === 0)) A.air ? A.air('bombfall', e.x1, e.z1, e.y1, Math.max(0, e.d - 3.1)) : A.whistle(e.x1, e.z1 + 40, e.y1, Math.max(1, e.d)); }
+    else if (e.k === 'rkt') { const a = [e.x0, e.z0 - .8, e.y0], b = [e.x1, e.z1, e.y1]; fx.tr.push({ t, d: e.d, a, b, c: [1.7, 1, .45], l: 5, w: 2.2, smk: 1 }); for (let i = 0; i < 7; i++) fx.add(t + i * .03, 1.6, V3.add(a, V3.mul(V3.sub(b, a), i * .012)), [rnd(1), .3, rnd(1)], 0, .25, 1.3, [.8, .79, .77], .4, { dr: 2 }); A.air ? A.air('rs82', ...a) : A.gun(60, ...a, null, RS82.v, 1); }
     else if (e.k === 'strafe') {
       const near = Math.hypot(e.x - R.eye[0], e.y - R.eye[2]), soil = R.env.snow ? [.8, .82, .85] : R.env.wet > .5 ? [.3, .24, .18] : [.48, .39, .28];
       for (let i = 0; i < e.L.length; i += 2) { const s = i & 2 ? 1 : -1, x = e.L[i], y = e.L[i + 1], d0 = dist2d(e.x, e.y, x, y) || 1, nx = -(y - e.y) / d0, ny = (x - e.x) / d0, a = [e.x + nx * s * 2.9, e.z - .4, e.y + ny * s * 2.9], b = [x, this.hf(R, x, y), y], d = Math.hypot(d0, e.z - b[1]) / 820, dl = i * .012; if (i < 4 || i === 8) fx.tr.push({ t: t + dl, d, a, b, c: i < 4 ? [1.6, .8, .4] : [.7, 1.45, .6], l: i < 4 ? 14 : 9, w: i < 4 ? 1.6 : .9 }); if (i !== 2 && Math.hypot(x - R.eye[0], y - R.eye[2]) < 700) fx.strike(t + dl + d, [x, b[1], y, 1], (x - e.x) / d0, (y - e.y) / d0, soil, 250, 0); if (i < 4 && near < 900) fx.add(t + dl, .06, a, [0, 0, 0], 0, .3, .7, [1.7, 1.1, .5], .9, { glow: 1 }); }
-      A.gun(20, e.x, e.z, e.y, null, 905);
+      A.air ? A.air('vya23', e.x, e.z, e.y) : A.gun(20, e.x, e.z, e.y, null, 905);
     }
   },
   hf(R, x, y) { return R.hf(x, y); },
@@ -97,10 +102,11 @@ const Air = {
     const A = G.A, c = A.c; if (!c || c.state !== 'running') return; const t = c.currentTime, e = A.eye, L = run ? G.air || [] : [], use = new Set();
     for (const p of L) {
       const d = Math.hypot(p.x - e[0], p.z - e[1], p.y - e[2]); if (d > 4200) continue; const ge = p.s === GE ? 1 : 0; let v = this.V[p.id]; if (!v && Object.keys(this.V).length >= 6) continue; use.add('' + p.id);
-      if (!v) { v = this.V[p.id] = { G: c.createGain(), S: c.createGain(), F: c.createBiquadFilter(), P: c.createStereoPanner(), D: d, t }; v.G.gain.value = v.S.gain.value = 0; v.F.type = 'lowpass'; v.F.Q.value = .3; v.F.frequency.value = 400; v.e = A.src(this.engine(A, ge), v.G, Math.random()); if (ge) v.s = A.src(this.siren(A), v.S, 0); v.G.connect(v.F); v.S.connect(v.F); v.F.connect(v.P); v.P.connect(A.m); }
+      if (!v) { v = this.V[p.id] = { G: c.createGain(), S: c.createGain(), F: c.createBiquadFilter(), P: c.createStereoPanner(), D: d, t }; v.G.gain.value = v.S.gain.value = 0; v.F.type = 'lowpass'; v.F.Q.value = .3; v.F.frequency.value = 400; const ring = (k, G, f) => A.ring3 && A.ring3(k, G) || f(); v.e = ring(ge ? 'air_jumo' : 'air_am38', v.G, () => A.src(this.engine(A, ge), v.G, Math.random())); if (ge) v.s = ring('air_siren', v.S, () => A.src(this.siren(A), v.S, 0)); v.G.connect(v.F); v.S.connect(v.F); v.F.connect(v.P); v.P.connect(A.m); }
       const F = [Math.cos(p.a) * Math.cos(p.p), Math.sin(p.p), Math.sin(p.a) * Math.cos(p.p)], vr = ((p.x - e[0]) * F[0] + (p.z - e[1]) * F[1] + (p.y - e[2]) * F[2]) / Math.max(d, 1) * p.v, dop = clamp(343 / (343 + vr), .7, 1.6), g = 1.5 / (1 + d / 170), si = v.s && (p.ph === 'dive' || p.ph === 'pull') ? smooth(85, 145, p.v) : 0;
       v.G.gain.setTargetAtTime(g * (ge ? .55 : .7), t, .12); v.S.gain.setTargetAtTime(si * .75 / (1 + d / 420), t, .15); v.F.frequency.setTargetAtTime(clamp(9000 / (1 + d / 260), 350, 9000), t, .1); v.P.pan.setTargetAtTime(clamp(((p.x - e[0]) * A.R[0] + (p.y - e[2]) * A.R[2]) / (d + 12), -1, 1) * .8, t, .1);
-      v.e.playbackRate.setTargetAtTime(dop * (.86 + p.v / 600), t, .1); if (v.s) v.s.playbackRate.setTargetAtTime(dop * clamp(p.v / 150, .45, 1.1), t, .12);
+      v.e.playbackRate.setTargetAtTime(dop * (.86 + p.v / 600), t, .1); if (v.s) v.s.playbackRate.setTargetAtTime(Math.min(dop * p.v / 160, 1.8), t, .12); // 최고 약 700Hz. 더 높이면 귀에 거슬린다
+      { const ap = -vr / Math.max(p.v, 1), miss = d * Math.sqrt(Math.max(0, 1 - ap * ap)), tc = d * ap / p.v; if (vr > 0) v.pa = 0; else if (A.air && !v.pa && tc < 1 && miss < 200) { v.pa = 1; A.air('air_pass', p.x, p.z, p.y); } } // 곁을 스쳐 지나갈 때
     }
     for (const k in this.V) if (!use.has(k)) { const v = this.V[k]; delete this.V[k]; v.G.gain.setTargetAtTime(0, t, .15); v.S.gain.setTargetAtTime(0, t, .15); setTimeout(() => { v.e.stop(); if (v.s) v.s.stop(); v.P.disconnect(); }, 900); }
   },

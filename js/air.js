@@ -122,5 +122,5 @@ Object.assign(Sim.prototype, {
     this.ev('strafe', { p: p.id, x: p.x, y: p.y, z: p.z, L });
   },
   // 화면에 넘길 비행기들의 상태
-  airSnap() { const L = []; for (const m of this.sky) for (const p of m.pl) L.push({ id: p.id, k: m.k, s: m.s, x: p.x, y: p.y, z: p.z, a: p.a, p: p.p, b: p.b, v: p.v, ph: p.ph, ld: p.ld.length }); return L; },
+  airSnap() { const L = []; for (const m of this.sky) for (const p of m.pl) L.push({ id: p.id, k: m.k, s: m.s, x: p.x, y: p.y, z: p.z, a: p.a, p: p.p, b: p.b, v: p.v, ph: p.ph, ld: p.ld.length, rk: p.rk }); return L; },
 });
