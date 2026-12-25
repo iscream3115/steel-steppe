@@ -78,13 +78,39 @@ class FxArt {
   bind(P) { const gl = this.R.gl; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.a); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.b); gl.uniform1i(P.u.uFA, 5); gl.uniform1i(P.u.uFB, 6); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.R.sm); gl.uniform1i(P.u.uShRaw, 13); }
 }
 // 사건마다의 움직임. world.js 의 FX.handle 과 build 가 부른다
+// 그리는 구덩이 반지름. 시뮬레이션의 값은 포탄에 맞춘 식이라 큰 폭탄에서는 실제(250kg 이면 지름 12m 안팎)보다 훨씬 커진다
+const craterR = r => r < 4.5 ? r : 4.5 + (r - 4.5) * .16;
 const FxLib = {
   soilC(R) { return R.env.snow ? [.8, .82, .85] : R.env.wet > .5 ? [.3, .24, .18] : [.48, .39, .28]; },
   // 뭉게연기 하나. h: 처음의 뜨거움, hl: 식는 데 걸리는 시간
   puff(t, life, p, v, s0, s1, c, a, o = {}) { this.add(t, life, p, v, o.g || 0, s0, s1, c, a, Object.assign({ ty: FT.BILLOW, dr: 2, gr: 2.2, w: 1 }, o)); },
   // 땅에서 솟는 흙기둥. dir 쪽으로 len 만큼 빠르게 자란 뒤 가라앉는다
   jet(t, life, p, dir, len, c, a, wd = 1) { const q = len / 2; this.add(t, life, p, V3.mul(dir, q * 8), -2.4 - len * .12, q * .12, q * wd, c, a, { ty: FT.JET, dr: 8, gr: 8, al: dir, st: 1 / wd }); },
+  // 항공 폭탄. k 는 250kg 이 1. 포탄 효과를 키운 것이 아니라 높은 기둥, 땅을 훑는 고리, 포물선으로 떨어지는 흙줄기, 오래 남는 연기로 짠다
+  bombFx(e, t, sim, near, soil) {
+    const R = this.R, hf = R.hf, W = R.W, rn = Math.random, rnd = q => (rn() - .5) * q, k = clamp(Math.cbrt(e.he / 130), .4, 1.6), y = hf(e.x, e.y), ty = sim.map.type(e.x, e.y), wt = ty === T.WATER, hard = W.stands && W.stands(e.x, e.y, t) || ty === T.PAVED || ty === T.RUBBLE, sn = R.env.snow, lo = near > 900 ? .5 : near > 450 ? .75 : 1, tk = Math.sqrt(k);
+    const d = wt ? [.50, .54, .55] : hard ? [.46, .40, .35] : sn ? [.40, .38, .36] : [.27, .21, .155], lt = wt ? [.62, .66, .68] : hard ? [.60, .55, .49] : soil, p = [e.x, y + 1.5 * k, e.y], mix = q => V3.add(V3.mul(d, 1 - q), V3.mul(lt, q)), n = q => Math.round(q * lo);
+    this.light(t, .5, [e.x, y + 9 * k, e.y], 190 * k, [330 * k, 180 * k, 62 * k]);
+    this.add(t, .14, p, [0, 0, 0], 0, 13 * k, 25 * k, [1.8, 1.25, .65], 1, { ty: FT.GLOW }); for (let i = 0; i < 4; i++) this.add(t, .11, p, [rnd(4), 12, rnd(4)], 0, 8 * k, 14 * k, [1, 1, 1], 1, { ty: FT.FLASH, al: V3.norm([rnd(2.2), 1, rnd(2.2)]), st: 1.2 });
+    if (!wt) for (let i = 0; i < n(15); i++) { const a = rn() * TAU, q = rn() * 24 * k; this.puff(t, 2 + rn() * 1.8, p, [Math.cos(a) * q, (8 + 30 * rn()) * k, Math.sin(a) * q], 2.2 * k, (5 + rn() * 3) * k, sn ? [.30, .29, .28] : [.17, .15, .135], .93, { h: 1.1, hl: .3 + .45 * rn(), dr: 2.6, gr: 5, b: 1 }); }
+    // 기둥: 가운데 줄기는 가늘고 높게, 둘레는 낮게 벌어진다
+    for (let i = 0; i < n(24); i++) { const c = i < 6, a = i * 2.4 + rn(), lean = c ? rn() * .3 : .22 + Math.pow(rn(), 1.4) * 1.15, L = (c ? 40 + rn() * 18 : (27 + rn() * 11) / (1 + lean * .35)) * k * (hard ? .8 : 1); this.jet(t + .02 + (c ? i * .035 : rn() * .06), (c ? 2.7 : 1.7) * tk + rn() * .9, [e.x + rnd(3 * k), y - .4, e.y + rnd(3 * k)], V3.norm([Math.cos(a) * lean, 1, Math.sin(a) * lean]), L, V3.mul(mix(rn() * .3), .75 + rn() * .5), .97, c ? .55 : .62); }
+    // 기둥을 채우고 천천히 무너지는 흙먼지
+    for (let i = 0; i < n(32); i++) { const a = rn() * TAU, h = i / n(32), q = (5 + 15 * h) * k * Math.sqrt(rn()); this.puff(t + .08 + rn() * .25, (4.5 + rn() * 4) * tk, [e.x + rnd(4 * k), y + rn() * 3 * k, e.y + rnd(4 * k)], [Math.cos(a) * q, h * 56 * k, Math.sin(a) * q], 2 * k, (6 + 3 * h + rn() * 3.4) * k, mix(.1 + rn() * .35), .9, { dr: 1.6, gr: 1.5, b: -.35 }); }
+    // 충격파가 일으키는 얇은 먼지, 그 뒤로 땅을 훑으며 부풀어 오르는 고리
+    for (let i = 0; i < n(30); i++) { const a = i / n(30) * TAU + rnd(.2), q = (105 + rn() * 25) * k; this.puff(t + .03, 1.1 + rn() * .5, [e.x, y + .4, e.y], [Math.cos(a) * q, .3, Math.sin(a) * q], 1.2 * k, (4 + rn()) * k, lt, .32, { ty: FT.WISP, dr: 3.2, gr: 3, y0: y }); }
+    for (let i = 0; i < n(64); i++) { const a = i / n(64) * TAU + rnd(.35), q = (14 + 40 * Math.sqrt(rn())) * k, u = Math.cos(a), v = Math.sin(a), x = e.x + u * 5 * k, z = e.y + v * 5 * k, g = (hf(e.x + u * 22 * k, e.y + v * 22 * k) - y) / (22 * k); this.puff(t + .04 + rn() * .12, (5 + rn() * 6) * tk, [x, hf(x, z) + .8 * k, z], [u * q, q * g + .8 + rn() * 1.6, v * q], 2 * k, (6.4 + rn() * 3.4) * k, mix(.7 + rn() * .3), .5, { ty: i % 2 ? FT.BILLOW : FT.WISP, dr: 2, gr: 1.3, b: .1 }); }
+    // 포물선을 그리며 떨어지는 흙줄기: 덩어리 하나가 지나간 길을 따라 먼지가 차례로 남는다
+    const g = 9.8, na = n(wt ? 16 : 13); for (let i = 0; i < na; i++) { const a = i / na * TAU + rnd(.5), up = (17 + rn() * 12) * tk, q = (9 + rn() * 11) * tk, T1 = 2 * up / g, c = V3.mul(mix(rn() * .3), .85), X = s => e.x + Math.cos(a) * q * s, Z = s => e.y + Math.sin(a) * q * s;
+      this.add(t, T1 + .2, p, [Math.cos(a) * q, up, Math.sin(a) * q], -g, .42 * k, .3 * k, V3.mul(d, .7), 1, { hard: 1 }); for (let j = 1; j < 17; j++) { const s = .085 * j * tk; this.puff(t + s, 1.1 + rn() * 1.1, [X(s), y + 1.5 * k + up * s - g * s * s / 2, Z(s)], [0, (up - g * s) * .25, 0], .6 * k, (2.6 - .08 * j + rn() * .6) * k, c, .85 - .042 * j, { ty: j & 1 ? FT.WISP : FT.BILLOW, dr: 1.5, gr: 2.5, b: -.8 }); }
+      if (near < 600 && !wt) this.jet(t + T1, .5 + rn() * .3, [X(T1), hf(X(T1), Z(T1)), Z(T1)], [0, 1, 0], (1.4 + rn()) * k, lt, .8); }
+    for (let i = 0; i < n(110); i++) { const a = rn() * TAU, q = (3 + rn() * 22) * tk; this.add(t, 3.4 + rn() * 1.6, p, [Math.cos(a) * q, (8 + rn() * 27) * tk, Math.sin(a) * q], -g, .07 + .22 * rn() * rn(), .06, V3.mul(d, .7), 1, { hard: 1 }); if (i % 4 === 0 && !wt) this.add(t, .5 + rn() * .9, p, [Math.cos(a) * q * 2, (10 + rn() * 28) * k, Math.sin(a) * q * 2], -g, .08, .04, [1.9, 1.05, .4], 1, { glow: 1, hard: 1, dr: 1 }); }
+    // 오래 남아 바람에 흘러가는 연기 기둥과 땅에 깔린 먼지
+    if (!wt) for (let i = 0; i < n(20); i++) { const h = i / n(20); this.puff(t + .7 + rn() * 1.2, (16 + rn() * 16) * tk, [e.x + rnd((8 + 6 * h) * k), y + (2 + 30 * h) * k, e.y + rnd((8 + 6 * h) * k)], [rnd(3), .3 + 3.4 * h * k, rnd(3)], 4.2 * k, (8 + 5 * h + rn() * 3) * k, V3.add(V3.mul(d, .45), [.17, .165, .16]), .55, { ty: i % 3 ? FT.BILLOW : FT.WISP, dr: .45, gr: .22, b: .02 + .14 * h, fi: 1.1 }); }
+    for (let i = 0; i < n(14); i++) { const a = rn() * TAU, q = (8 + rn() * 20) * k, x = e.x + Math.cos(a) * q, z = e.y + Math.sin(a) * q; this.puff(t + 1.4 + rn() * 1.6, (11 + rn() * 11) * tk, [x, hf(x, z) + 1.6 * k, z], [Math.cos(a) * 1.5, .2, Math.sin(a) * 1.5], 3 * k, (6 + rn() * 3) * k, lt, .30, { ty: FT.WISP, dr: .4, gr: .3, fi: 1.5 }); }
+  },
   boomFx(e, t, sim, near, soil) {
+    if (e.he > 12) return this.bombFx(e, t, sim, near, soil);
     const R = this.R, W = R.W, rn = Math.random, rnd = k => (rn() - .5) * k, s = Math.pow(e.he, .36), y = R.hf(e.x, e.y), ty = sim.map.type(e.x, e.y), wt = ty === T.WATER, bd = W.stands && W.stands(e.x, e.y, t), hard = bd || ty === T.PAVED || ty === T.RUBBLE, sn = R.env.snow, lo = near > 700 ? .5 : 1, big = clamp(s, .25, 2.4);
     const d = wt ? [.86, .91, .94] : hard ? [.50, .43, .37] : sn ? [.50, .49, .48] : [.30, .235, .17], lt = wt ? [.88, .92, .95] : hard ? [.62, .57, .51] : soil, p = [e.x, y + .45 * s, e.y];
     this.light(t, .30, [e.x, y + 1.8 * s, e.y], 34 * s + 8, [60 * s, 32 * s, 11 * s]);

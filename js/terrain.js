@@ -176,12 +176,12 @@ class Turf {
     const W = this.W, R = W.R, cam = R.cam, G = W.dynB.grass, F = W.dynB.flower; if (cam.dist * R.zk > 170) { G.hide = F.hide = 1; return; } G.hide = F.hide = 0;
     const st = [1.5, .9, .75][R.q], r = [30, 50, 74][R.q], k0 = R.zk < 1 ? clamp(1 - r * .5 / cam.dist, .55, 1) : .55, x = lerp(R.eye[0], cam.x, k0), y = lerp(R.eye[2], cam.y, k0); R.turfC = [x, y, r];
     const H = W.sim.holes || [], n = W.ncr + H.length; if (n !== this.n || st !== this.st) {
-      if (st === this.st && H.length === this.nh && n > this.n && n - this.n < 40) for (const c of W.sim.craters.slice(this.n - H.length, W.ncr)) { const q = c.r * 3.2; for (let j = Math.floor((c.y - q) / 9); j <= (c.y + q) / 9; j++) for (let i = Math.floor((c.x - q) / 9); i <= (c.x + q) / 9; i++) this.C.delete(i + ',' + j); } // 새 탄흔 둘레만 다시 심는다
+      if (st === this.st && H.length === this.nh && n > this.n && n - this.n < 40) for (const c of W.sim.craters.slice(this.n - H.length, W.ncr)) { const q = craterR(c.r) * 3.2; for (let j = Math.floor((c.y - q) / 9); j <= (c.y + q) / 9; j++) for (let i = Math.floor((c.x - q) / 9); i <= (c.x + q) / 9; i++) this.C.delete(i + ',' + j); } // 새 탄흔 둘레만 다시 심는다
       else this.C.clear(); this.key = ''; this.n = n; this.nh = H.length; this.st = st; }
     const ci = Math.floor(x / 9), cj = Math.floor(y / 9), key = ci + ',' + cj; if (key === this.key) return;
     let hs = null, done = 1; const t0 = performance.now(), k = Math.ceil(r / 9) + 1, L = [];
     for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) { const d = Math.hypot(a, b); if (d * 9 < r + 9) L.push([d, ci + a, cj + b]); } L.sort((a, b) => a[0] - b[0]); const use = [];
-    for (const [, a, b] of L) { const id = a + ',' + b; let c = this.C.get(id); if (!c) { if (performance.now() - t0 > 5) { done = 0; continue; } hs = hs || W.sim.craters.slice(0, W.ncr).concat(H.map(o => ({ x: o[0], y: o[1], r: .6 }))); this.C.set(id, c = this.make(a, b, st, hs)); } use.push(c); }
+    for (const [, a, b] of L) { const id = a + ',' + b; let c = this.C.get(id); if (!c) { if (performance.now() - t0 > 5) { done = 0; continue; } hs = hs || W.sim.craters.slice(0, W.ncr).map(c => ({ x: c.x, y: c.y, t: c.t, r: craterR(c.r) })).concat(H.map(o => ({ x: o[0], y: o[1], r: .6 }))); this.C.set(id, c = this.make(a, b, st, hs)); } use.push(c); }
     for (const [B, f] of [[G, 'g'], [F, 'f']]) { let m = 0; for (const c of use) m += c[f].length; if (B.d.length < m) B.d = new Float32Array(m * 1.3 + 16 | 0); let o = 0; for (const c of use) { B.d.set(c[f], o); o += c[f].length; } B.n = m / 16; B.dirty = 1; }
     if (done) this.key = key; if (this.C.size > 1500) this.C.clear();
   }
