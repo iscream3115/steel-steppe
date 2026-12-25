@@ -77,7 +77,7 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
 {
   const K = new Function(['util', 'data'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n') + '\nreturn {UNITS,ARTY,WEATHER};')();
   for (const k in OP.KIT) { const a = OP.KIT[k], b = K.UNITS[k]; if (!b || (a.c ? a.c !== b.crew : a.m.join() !== b.men.join())) bad('정원이 js/data.js 와 다름 ' + k); }
-  const live = e => e.m ? e.m.length : e.c, lives = u => u.ro.L.reduce((a, e) => a + live(e), 0), n = { fight: 0, sent: 0, max: 0, wave: 0, wrong: 0, empty: 0, auto: 0, dead: [0, 0], win: 0, ka: 0 }, ids = new Set();
+  const live = e => e.m ? e.m.length : e.c, lives = u => u.ro.L.reduce((a, e) => a + live(e), 0), n = { fight: 0, sent: 0, max: 0, wave: 0, wrong: 0, empty: 0, auto: 0, dead: [0, 0], win: 0, ka: 0, m120: 0 }, ids = new Set();
   // 명단이 부대의 병력, 화기와 맞는가
   const roll = (op, u) => {
     const r = u.ro; if (lives(u) + r.rear !== u.men || r.men !== u.men || r.rear < 0) bad(`명단 ${u.n} ${lives(u)}+${r.rear}≠${u.men}`);
@@ -107,7 +107,7 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
         const s1 = op.save(), o = p.order; if (JSON.stringify(op.brief()) !== JSON.stringify(o) || op.save() !== s1) bad('명단을 부르는 것만으로 바뀜'); again(); if (JSON.stringify(op.pending().order) !== JSON.stringify(o)) bad('이어한 전투의 자료가 다름'); if (JSON.stringify(JSON.parse(JSON.stringify(o))) !== JSON.stringify(o)) bad('저장할 수 없는 값');
         const E = o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e => ({ ...e, s: u.s, w: g.w })))), first = E.filter(e => !e.w); n.fight++; n.sent += E.length; n.max = Math.max(n.max, first.length); n.wave += first.length < E.length ? 1 : 0; if (first.length > OP.CAP || !E.length) bad('부대 수 ' + first.length); if (new Set(E.map(e => e.id)).size !== E.length) bad('같은 부대를 두 번 넘김');
         for (const s of [0, 1]) if (!first.some(e => e.s === s)) n.empty++; for (const e of E) if (!K.UNITS[e.k] || K.UNITS[e.k].s !== e.s || (e.men ? !e.men.length : e.crew < 1)) bad('넘긴 부대 ' + JSON.stringify(e));
-        for (const u of o.units) { roll(op, op.unit(u.id)); if (!(u.pos[0] >= 0 && u.pos[0] <= o.field.w && u.pos[1] >= 0 && u.pos[1] <= o.field.h)) bad('전장 밖'); } if (o.arty.some(a => !K.ARTY[a.k] || K.ARTY[a.k].s !== a.s) || !K.WEATHER[o.weather]) bad('포병이나 날씨');
+        for (const u of o.units) { roll(op, op.unit(u.id)); if (!(u.pos[0] >= 0 && u.pos[0] <= o.field.w && u.pos[1] >= 0 && u.pos[1] <= o.field.h)) bad('전장 밖'); } if (o.arty.some(a => !K.ARTY[a.k] || K.ARTY[a.k].s !== a.s) || !K.WEATHER[o.weather]) bad('포병이나 날씨'); n.m120 += o.arty.some(a => a.k === 'b_120') ? 1 : 0;
         const mx = s => { const L = o.units.filter(u => u.s === s); return L.reduce((a, u) => a + u.pos[0], 0) / L.length; }; if (mx(1) < mx(0)) bad('소련군이 동쪽에 있지 않음'); if (o.field.z.m.length !== 625 || o.field.z.m.some(v => !(v > 100 && v < 300)) || !['road', 'water', 'rail', 'wood'].every(k => o.field[k].every(L => (L.p || L).every(p => p.every(v => v >= -201 && v <= o.field.w + 201))))) bad('전장 자료'); if (!['steppe', 'village', 'forest', 'marsh', 'town', 'city'].includes(o.field.theme) || o.field.road.some(q => !['dirt', 'paved'].includes(q.k)) || o.field.water.some(q => !(q.w > 0)) || o.field.vil.some(v => !(v.r > 0) || !['wood', 'brick'].includes(v.kind))) bad('전장 자료의 종류');
         if (R() < .1) { n.auto++; p = op.fightAuto(); continue; }
         const res = fake(o, R), s2 = op.save(), i = Math.floor(R() * res.units.length), copy = () => JSON.parse(JSON.stringify(res));
@@ -121,6 +121,6 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
       if (p.hold) bad('끝나지 않은 전투'); if (p.t !== t || op.S.turn !== t + 1 || op.S.hold) bad('턴이 제대로 끝나지 않음'); check(op);
     }
   }
-  if (!n.win || !n.auto || !n.wave) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
+  if (!n.win || !n.auto || !n.wave || !n.m120) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
   console.log(`전투와 잇기: 전투 ${n.fight}번, 넘긴 부대 평균 ${(n.sent / n.fight).toFixed(0)}개, 첫 물결 최대 ${n.max}개, 나눠 들어간 전투 ${n.wave}번, 도중에 자동 판정 ${n.auto}번, 물리친 틀린 결과 ${n.wrong}개, 병사 수 오차 0`);
 }

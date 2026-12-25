@@ -11,7 +11,7 @@
     s_hq: { m: ['ppsh', 'mosin', 'mosin'] }, s_cohq: { m: ['ppsh', 'ppsh', 'mosin', 'mosin'] }, s_fo: { m: ['ppsh', 'mosin', 'mosin'] },
     s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, t34a: { c: 4 }, t70: { c: 2 }
   };
-  // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 화기(7.5cm 보병포, 76mm 연대포, 120mm 박격포)는 아직 전투에 나오지 않는다
+  // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 7.5cm 보병포와 76mm 연대포는 아직 전투에 나오지 않는다. 120mm 박격포는 4문마다 지도 밖 포병 한 포대로 보낸다
   const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', t34: 't34a', t70: 't70' }];
   const HQ = [['g_hq', 'g_cohq', 'g_fo'], ['s_hq', 's_cohq', 's_fo']], ARM = ['k98', 'mosin'], GUNW = { mg34: ['mg34', 'hmg34'], dp: ['dp28'] }, GUNS = [['a_105', 'a_150', 'a_81'], ['b_122', 'b_76', 'b_kat']];
   const live = e => e.m ? e.m.length : e.c, sum = (L, f) => L.reduce((a, e) => a + f(e), 0), front = r => sum(r.L, live), bad = m => ({ err: m });
@@ -86,11 +86,12 @@
     brief() {
       const B = this.S.hold; if (!B || !B.cur) return null; const S = this.S, c = this.again(B), { x, y, s } = c, att = 1 - s, d = this.date(), sup = this.sup(B, att, c.id), f = this.field(x, y, this.turned(c)), now = this.phase;
       const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: GUNS[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))];
+      const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120' }] : []; };
       this.waves(U); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP,
         date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : now === 0 ? 'dawn' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: (this.site(x, y) || {}).n || '', pos: f.at(x, y), r: 120 }, dig: digs, units: U, arty: [...guns(att, sup), ...guns(s, c.da)],
+        field: f.data, goal: { n: (this.site(x, y) || {}).n || '', pos: f.at(x, y), r: 120 }, dig: digs, units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
         seen: this.known(S.me).filter(e => U.some(u => u.id === e.id)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
