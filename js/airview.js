@@ -61,7 +61,7 @@ const Air = {
   // 시뮬레이션 사건의 효과
   fx(G, e) {
     const fx = G.fx, R = G.R, A = G.A, t = e.t, rnd = k => (Math.random() - .5) * k;
-    if (e.k === 'bomb') { this.bm.push(e); if (e.b !== 'sc50' && (e.b === 'sc250' || e.p % 2 === 0)) A.air ? A.air('bombfall', e.x1, e.z1, e.y1, Math.max(0, e.d - 3.1)) : A.whistle(e.x1, e.z1 + 40, e.y1, Math.max(1, e.d)); }
+    if (e.k === 'bomb') { this.bm.push(e); if (e.b !== 'sc50' && (e.b === 'sc250' || e.p % 2 === 0)) A.air ? A.air('bombfall', e.x1, e.z1, e.y1, e.d - 3.1) : A.whistle(e.x1, e.z1 + 40, e.y1, Math.max(1, e.d)); }
     else if (e.k === 'rkt') { const a = [e.x0, e.z0 - .8, e.y0], b = [e.x1, e.z1, e.y1]; fx.tr.push({ t, d: e.d, a, b, c: [1.7, 1, .45], l: 5, w: 2.2, smk: 1 }); for (let i = 0; i < 7; i++) fx.add(t + i * .03, 1.6, V3.add(a, V3.mul(V3.sub(b, a), i * .012)), [rnd(1), .3, rnd(1)], 0, .25, 1.3, [.8, .79, .77], .4, { dr: 2 }); A.air ? A.air('rs82', ...a) : A.gun(60, ...a, null, RS82.v, 1); }
     else if (e.k === 'strafe') {
       const near = Math.hypot(e.x - R.eye[0], e.y - R.eye[2]), soil = R.env.snow ? [.8, .82, .85] : R.env.wet > .5 ? [.3, .24, .18] : [.48, .39, .28];
@@ -106,7 +106,7 @@ const Air = {
       const F = [Math.cos(p.a) * Math.cos(p.p), Math.sin(p.p), Math.sin(p.a) * Math.cos(p.p)], vr = ((p.x - e[0]) * F[0] + (p.z - e[1]) * F[1] + (p.y - e[2]) * F[2]) / Math.max(d, 1) * p.v, dop = clamp(343 / (343 + vr), .7, 1.6), g = 1.5 / (1 + d / 170), si = v.s && (p.ph === 'dive' || p.ph === 'pull') ? smooth(85, 145, p.v) : 0;
       v.G.gain.setTargetAtTime(g * (ge ? .55 : .7), t, .12); v.S.gain.setTargetAtTime(si * .75 / (1 + d / 420), t, .15); v.F.frequency.setTargetAtTime(clamp(9000 / (1 + d / 260), 350, 9000), t, .1); v.P.pan.setTargetAtTime(clamp(((p.x - e[0]) * A.R[0] + (p.y - e[2]) * A.R[2]) / (d + 12), -1, 1) * .8, t, .1);
       v.e.playbackRate.setTargetAtTime(dop * (.86 + p.v / 600), t, .1); if (v.s) v.s.playbackRate.setTargetAtTime(Math.min(dop * p.v / 160, 1.8), t, .12); // 최고 약 700Hz. 더 높이면 귀에 거슬린다
-      { const ap = -vr / Math.max(p.v, 1), miss = d * Math.sqrt(Math.max(0, 1 - ap * ap)), tc = d * ap / p.v; if (vr > 0) v.pa = 0; else if (A.air && !v.pa && tc < 1 && miss < 200) { v.pa = 1; A.air('air_pass', p.x, p.z, p.y); } } // 곁을 스쳐 지나갈 때
+      { const ap = -vr / Math.max(p.v, 1), miss = d * Math.sqrt(Math.max(0, 1 - ap * ap)), tc = d * ap / p.v; if (vr > 0) v.pa = 0; else if (A.air && !v.pa && tc < 1 && miss < 200) { v.pa = 1; const q = p.v * tc; A.air('air_pass', p.x + F[0] * q, p.z + F[1] * q, p.y + F[2] * q); } } // 곁을 스쳐 지나갈 때
     }
     for (const k in this.V) if (!use.has(k)) { const v = this.V[k]; delete this.V[k]; v.G.gain.setTargetAtTime(0, t, .15); v.S.gain.setTargetAtTime(0, t, .15); setTimeout(() => { v.e.stop(); if (v.s) v.s.stop(); v.P.disconnect(); }, 900); }
   },
