@@ -1,7 +1,7 @@
 'use strict';
 // 지형 생성, 시야(LOS), 길찾기. 좌표: x 동쪽, y 남쪽, z 높이 (m). 서쪽이 독일군, 동쪽이 소련군.
 const CELL = 8;
-const T = { GRASS: 0, TALL: 1, WHEAT: 2, PLOW: 3, BRUSH: 4, FOREST: 5, ROAD: 6, PAVED: 7, MARSH: 8, WATER: 9, ICE: 10, BRIDGE: 11, RUBBLE: 12, BLDG: 13, ORCHARD: 14, DITCH: 15, RAIL: 16 };
+const T = { GRASS: 0, TALL: 1, WHEAT: 2, PLOW: 3, BRUSH: 4, FOREST: 5, ROAD: 6, PAVED: 7, MARSH: 8, WATER: 9, ICE: 10, BRIDGE: 11, RUBBLE: 12, BLDG: 13, ORCHARD: 14, DITCH: 15, RAIL: 16, FELL: 17 };
 // inf/trk/whl 이동계수, con 은폐, cov 엄폐, op 시야차단(/m), ht 식생높이, bog 빠짐 위험
 const TT = [
   { n: TR('풀밭'), inf: 1, trk: 1, whl: .75, con: .08, cov: .05, op: 0, ht: 0, bog: .3 },
@@ -21,6 +21,7 @@ const TT = [
   { n: TR('과수원'), inf: .95, trk: .7, whl: .4, con: .35, cov: .18, op: .014, ht: 5, bog: .5 },
   { n: TR('대전차호'), inf: .45, trk: 0, whl: 0, con: .4, cov: .6, op: 0, ht: 0, bog: 0 },
   { n: TR('철둑'), inf: .9, trk: .7, whl: .3, con: .15, cov: .3, op: 0, ht: 0, bog: .1 },
+  { n: TR('쓰러진 나무'), inf: .55, trk: .3, whl: 0, con: .45, cov: .48, op: .02, ht: 1.6, bog: .6 },
 ];
 
 const WARC = Math.cos(52 * DEG); // 창 하나가 맡는 사격 범위: 벽에 수직인 방향에서 좌우 52도
@@ -32,6 +33,7 @@ class GameMap {
     this.b = new Int16Array(this.nx * this.ny).fill(-1);
     this.fort = new Uint8Array(this.nx * this.ny); // 1 개인호
     this.vh = new Float32Array((this.nx + 1) * (this.ny + 1));
+    this.down = new Uint8Array(this.nx * this.ny); // 쓰러진 둥치 (비트 0, 1)
     this.deck = 0; this.bld = []; this.roads = []; this.fields = []; this.objs = [];
     this.gen();
   }
@@ -220,6 +222,8 @@ class GameMap {
     }
   }
   bldAt(x, y) { const id = this.b[this.ci(x, y)]; return id >= 0 && !this.bld[id].dead ? this.bld[id] : null; }
+  // 나무 하나가 쓰러진다. q: 숲 칸의 둥치 0·1, 과수원은 2. 숲은 둥치 둘이 다 쓰러져야 트인다
+  fellTree(k, q) { if (q === 2) { if (this.t[k] === T.ORCHARD) this.t[k] = T.GRASS; return; } this.down[k] |= 1 << q; if (this.down[k] === 3 && this.t[k] === T.FOREST) this.t[k] = T.FELL; }
   collapse(b, tm) {
     b.dead = tm || .1;
     for (let j = b.j; j < b.j + b.h; j++) for (let i = b.i; i < b.i + b.w; i++) { this.t[j * this.nx + i] = T.RUBBLE; this.b[j * this.nx + i] = -1; }

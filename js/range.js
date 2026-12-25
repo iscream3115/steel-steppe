@@ -10,18 +10,18 @@ const RANGE = {
   E: [
     { y: 41.6, date: TR('1941년 여름'),
       f: [['ge_coy', 'ge_inf41', 'ge_mg41', 'ge_snip', 'ge_mort', 'ge_pak36', 'ge_pak38', 'ge_88', 'ge_222', 'ge_pz38', 'ge_pz3j', 'ge_pz4f', 'ge_stugb'], ['su_coy', 'su_inf41', 'su_mg', 'su_snip', 'su_mort', 'su_45', 'su_85', 'su_t26', 'su_bt', 'su_t34a', 'su_kv', 'su_kv2']],
-      a: [['a_81', 'a_105', 'a_150'], ['b_82', 'b_120', 'b_122']], t: [{ inf: 'g_sq41', mg: 'g_mg', gun: 'g_pak38', v: ['sdkfz251', 'pz38t', 'pz3j', 'pz4f1', 'stug3b'] }, { inf: 's_sq41', mg: 's_mg', gun: 's_45', v: ['t26', 'bt7', 't60', 't34a', 'kv1'] }] },
+      a: [['a_81', 'a_105', 'a_150'], ['b_82', 'b_120', 'b_122']], p: [['ju87b'], ['il2']], t: [{ inf: 'g_sq41', mg: 'g_mg', gun: 'g_pak38', v: ['sdkfz251', 'pz38t', 'pz3j', 'pz4f1', 'stug3b'] }, { inf: 's_sq41', mg: 's_mg', gun: 's_45', v: ['t26', 'bt7', 't60', 't34a', 'kv1'] }] },
     { y: 43.55, date: TR('1943년 여름'),
       f: [['ge_coy', 'ge_inf43', 'ge_mg43', 'ge_snip', 'ge_mort', 'ge_pak40', 'ge_88', 'ge_marder', 'ge_pz3m', 'ge_pz4h', 'ge_stugg', 'ge_panther', 'ge_tiger'], ['su_coy', 'su_inf43', 'su_smg', 'su_mg', 'su_ptrd', 'su_snip', 'su_mort', 'su_45m', 'su_zis2', 'su_zis3', 'su_t70', 'su_t34b', 'su_kv', 'su_su76', 'su_isu']],
-      a: [['a_81', 'a_105', 'a_150', 'a_neb'], ['b_82', 'b_120', 'b_122', 'b_kat']], t: [{ inf: 'g_sq43', mg: 'g_mg42', gun: 'g_pak40', v: ['pz3m', 'pz4h', 'stug3g', 'panther', 'tiger'] }, { inf: 's_sq43', mg: 's_mg', gun: 's_zis3', v: ['t70', 'su76', 't34b', 'm4a2', 'kv1'] }] },
+      a: [['a_81', 'a_105', 'a_150', 'a_neb'], ['b_82', 'b_120', 'b_122', 'b_kat']], p: [['ju87d'], ['il2m']], t: [{ inf: 'g_sq43', mg: 'g_mg42', gun: 'g_pak40', v: ['pz3m', 'pz4h', 'stug3g', 'panther', 'tiger'] }, { inf: 's_sq43', mg: 's_mg', gun: 's_zis3', v: ['t70', 'su76', 't34b', 'm4a2', 'kv1'] }] },
     { y: 45.2, date: TR('1945년 봄'),
       f: [['ge_coy', 'ge_sturm', 'ge_mg43', 'ge_schr', 'ge_snip', 'ge_mort', 'ge_pak40', 'ge_88', 'ge_pz4h', 'ge_hetzer', 'ge_panther', 'ge_jpan', 'ge_tiger2'], ['su_coy', 'su_guard', 'su_mg', 'su_snip', 'su_mort', 'su_zis2', 'su_zis3', 'su_t3485', 'su_m4', 'su_su85', 'su_su100', 'su_is2', 'su_isu']],
-      a: [['a_81', 'a_105', 'a_150', 'a_neb'], ['b_82', 'b_120', 'b_122', 'b_kat']], t: [{ inf: 'g_sq43', mg: 'g_mg42', gun: 'g_pak40', v: ['pz4h', 'hetzer', 'stug3g', 'panther', 'tiger2'] }, { inf: 's_sq43', mg: 's_mg', gun: 's_zis3', v: ['t3485', 'm4a2', 'su85', 'is2', 'isu152'] }] },
+      a: [['a_81', 'a_105', 'a_150', 'a_neb'], ['b_82', 'b_120', 'b_122', 'b_kat']], p: [['ju87d'], ['il2m']], t: [{ inf: 'g_sq43', mg: 'g_mg42', gun: 'g_pak40', v: ['pz4h', 'hetzer', 'stug3g', 'panther', 'tiger2'] }, { inf: 's_sq43', mg: 's_mg', gun: 's_zis3', v: ['t3485', 'm4a2', 'su85', 'is2', 'isu152'] }] },
   ],
   // 한 판의 설정. side 쏘는 쪽, e 시기 번호, wt 날씨
   cfg(side, e = 1, wt = 'clear') {
-    const E = RANGE.E[e], f = [], a = [[], []]; f[side] = E.f[side]; f[1 - side] = ['rg' + e + (1 - side)]; a[side] = E.a[side];
-    return { id: 'range', range: 1, name: TR('사격장'), date: E.date, y: E.y, att: side, type: 'attack', turns: 9999, theme: 'steppe', season: wt === 'snow' ? 'winter' : 'summer', weather: wt, seed: 77, w: 1440, h: 720, f, a, xp: [2, 2] };
+    const E = RANGE.E[e], f = [], a = [[], []]; f[side] = E.f[side]; f[1 - side] = ['rg' + e + (1 - side)]; a[side] = E.a[side]; const p = [[], []]; p[side] = E.p[side];
+    return { id: 'range', range: 1, name: TR('사격장'), date: E.date, y: E.y, att: side, type: 'attack', turns: 9999, theme: 'steppe', season: wt === 'snow' ? 'winter' : 'summer', weather: wt, seed: 77, w: 1440, h: 720, f, a, p, xp: [2, 2] };
   },
 };
 RANGE.E.forEach((E, e) => { for (const s of [0, 1]) { const u = RANGE.T.map(t => typeof t[0] === 'number' ? E.t[s].v[t[0]] : E.t[s][t[0]]); F['rg' + e + s] = { s, n: TR('표적'), y: [0, 0], u, c: u.reduce((a, k) => a + UNITS[k].c, 0) }; } });
@@ -57,7 +57,7 @@ Object.assign(Sim.prototype, {
   // 표적은 버티고 서 있기만 한다. 맞으면 엎드리고 쓰러지지만 달아나거나 항복하지 않는다
   rangeStep(u) { u.sn = 0; u.mor = Math.max(u.mor, 60); if (u.orders.length) u.orders = []; this.updState(u); if (u.men.length && this.alive(u)) this.moveMen(u); },
   // 쏘는 쪽의 탄약은 떨어지지 않는다
-  rangeFill() { for (const u of this.units) if (u.s !== this.rg) { const d = this.D(u); u.ap = u.ap0; u.he = u.he0; u.sa = u.sa0; u.smk = d.smk || 0; u.gren = d.gren || 0; u.atg = d.atg || 0; u.sat = d.sat || 0; } for (const b of this.batt) b.left = ARTY[b.k].n_; },
+  rangeFill() { for (const u of this.units) if (u.s !== this.rg) { const d = this.D(u); u.ap = u.ap0; u.he = u.he0; u.sa = u.sa0; u.smk = d.smk || 0; u.gren = d.gren || 0; u.atg = d.atg || 0; u.sat = d.sat || 0; } for (const b of this.batt) b.left = ARTY[b.k].n_; for (const w of this.wing) w.left = 1; },
   rangeStart() { const k = this.tick; for (this.tick = 0; this.tick < 120; this.tick += 10) for (const u of this.units) if (u.s !== this.rg) this.spot(u); this.tick = k; this.updC2(); this.updKnown(); },
   // 기록: n 쏜 총탄, h 맞힌 총탄, sn 쏜 포탄, sh 직접 맞힌 포탄
   tally(id, k, n = 1) { if (this.rg < 0 || !(id >= 0)) return; const u = this.units[id], r = u.rs || (u.rs = { n: 0, h: 0, sn: 0, sh: 0 }); r[k] += n; },
