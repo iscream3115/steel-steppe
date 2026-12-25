@@ -149,7 +149,7 @@ const COMP = { crew: TR('승무원실'), eng: TR('기관실'), ammo: TR('탄약�
 function hullBasis(map, x, y, h) { const e = 2.2, n = V3.norm([-(map.hAt(x + e, y) - map.hAt(x - e, y)), 2 * e, -(map.hAt(x, y + e) - map.hAt(x, y - e))]); let f = [Math.cos(h), 0, Math.sin(h)]; f = V3.norm(V3.sub(f, V3.mul(n, V3.dot(f, n)))); return [f, n, V3.cross(f, n)]; }
 const inv3 = (B, v) => [V3.dot(B[0], v), V3.dot(B[1], v), V3.dot(B[2], v)], mul3 = (B, v) => V3.add(V3.add(V3.mul(B[0], v[0]), V3.mul(B[1], v[1])), V3.mul(B[2], v[2]));
 // 탄흔 기록 한 줄: 무엇이 어디에 맞아 어떻게 되었나
-const RCOL = { pen: '#ff5a44', part: '#ff9a3c', ric: '#8fd0ff', stop: '#e9e4d3', run: '#d8b45a', gun: '#d8b45a', skirt: '#b9b39c', he: '#b9b39c' };
+const RCOL = { pen: '#c0291d', part: '#a85a12', ric: '#1f5f94', stop: '#25211a', run: '#7a5a10', gun: '#7a5a10', skirt: '#5a5344', he: '#5a5344' };
 function hitLine(k, q) {
   const g = GUN[q.g], w = g ? g.n : q.r === 'he' || q.r === 'frag' ? TR('고폭탄') : `${q.c}mm`; if (q.r === 'he') return TR`${zoneName(k, q.z)} 고폭탄 직격`;
   return `${w}${q.D ? ` ${q.D}m` : ''} → ${zoneName(k, q.z)}${q.vp ? TR('(관측창)') : ''}${q.mm ? TR` ${q.mm}mm·${q.a}° (실효 ${q.ef} / 관통력 ${q.pen})` : ''} <b style="color:${RCOL[q.r] || '#fff'}">${RESN[q.r] || ''}</b>${q.in && q.in.length ? ` <small>${q.in.map(c => COMP[c]).join('·')}</small>` : ''}`;

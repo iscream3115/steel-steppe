@@ -5,3 +5,4 @@ Stability AI Community License: https://stability.ai/license
 일부 차량과 화포 모델: Meshy(https://www.meshy.ai)로 만든 뒤 줄이고 고쳤다.
 
 시나리오는 실제 상황에서 착상한 가상의 교전이다.
+메뉴의 작전 지도 9장: 직접 그렸다. 지형과 강, 철길은 Natural Earth(퍼블릭 도메인)에서 가져왔다. 자세한 것은 maps/NOTICE.txt 에 있다.

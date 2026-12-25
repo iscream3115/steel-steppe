@@ -1,6 +1,5 @@
 'use strict';
 // 항공지원의 화면과 소리, 요청 메뉴. 규칙은 js/air.js. 모형과 소리는 정식 자료가 올 때까지의 임시다 (바꿔 끼울 이름은 AIR.md)
-const AFONT = '600 12px "Segoe UI","Malgun Gothic","Microsoft YaHei UI","Yu Gothic UI",sans-serif';
 
 // ---- 임시 모형. 앞 +x, 위 +y, 오른쪽 +z, 원점은 무게중심. 칠은 윗면과 아랫면을 가른다
 const PCOL = { ju: [[.25, .3, .235], [.5, .56, .6]], il: [[.25, .31, .19], [.52, .61, .68]], gl: [.2, .27, .3], bk: [.05, .05, .055], st: [.25, .25, .26] };
@@ -71,29 +70,28 @@ const Air = {
   },
   hf(R, x, y) { return R.hf(x, y); },
   // 구역과 진입 화살표. 고르는 중에는 마우스를 따라온다
-  overlay(G, c, P, ring, seg) {
-    const sim = G.sim, arrow = (x, y, r, a) => { const d = [Math.cos(a), Math.sin(a)], x0 = x - d[0] * (r + 150), y0 = y - d[1] * (r + 150), x1 = x - d[0] * r * .2, y1 = y - d[1] * r * .2; seg(x0, y0, x1, y1); for (const s of [-1, 1]) seg(x1, y1, x1 - d[0] * 22 + d[1] * s * 13, y1 - d[1] * 22 - d[0] * s * 13); };
-    const say = (t, p) => { if (!p) return; p[1] -= 34; c.font = AFONT; c.lineWidth = 3; c.strokeStyle = 'rgba(15,15,12,.8)'; c.strokeText(t, p[0], p[1]); c.fillStyle = '#ffb35c'; c.fillText(t, p[0], p[1]); };
-    c.save(); c.strokeStyle = '#ff9a3c'; c.lineWidth = 2.2; const live = G.phase !== 'play' && G.phase !== 'calc';
-    if (live) for (const m of sim.sky) if (m.s === G.side && !m.dn) { c.strokeStyle = '#ff9a3c'; c.lineWidth = 2.2; c.setLineDash([9, 5]); ring(m.x, m.y, m.r); c.stroke(); c.setLineDash([]); arrow(m.x, m.y, m.r, m.a); say(`${AIR[m.k].n} · ${this.eta(sim, m)}`, P(m.x, m.y, 2)); }
-    if (G.mode === 'air' && live) { const g = G.R.pick(G.mouse[0], G.mouse[1]), q = this.q.c; if (g) { c.strokeStyle = '#ffd968'; c.lineWidth = 2.4; const o = q || g; ring(o[0], o[1], this.q.r); c.stroke(); if (q && dist2d(q[0], q[1], g[0], g[1]) > 4) arrow(q[0], q[1], this.q.r, Math.atan2(q[1] - g[1], q[0] - g[0])); } }
+  overlay(G, c, T) {
+    const sim = G.sim; if (G.phase !== 'play' && G.phase !== 'calc') {
+      for (const m of sim.sky) if (m.s === G.side && !m.dn) Overlay.mark(G, c, T, { x: m.x, y: m.y, r: m.r, a: m.a + Math.PI, t: `${AIR[m.k].n} · ${this.eta(sim, m)}` });
+      const g = G.mode === 'air' && Overlay.aim(G); if (g) Overlay.mark(G, c, T, this.ask(g));
+    }
     // 하늘의 비행기: 작은 점으로 보일 때도 어디 있는지 알 수 있게
-    for (const p of G.air || []) { const q = G.R.project(p.x, p.z, p.y); if (!q || q[0] < 0 || q[1] < 0 || q[0] > G.R.cw || q[1] > G.R.ch) continue; const own = p.s === G.side, y = q[1] - clamp(9000 / q[2], 12, 60); c.fillStyle = p.s === GE ? '#8fb6d0' : '#ff7a5c'; c.strokeStyle = 'rgba(15,15,12,.85)'; c.lineWidth = 2; c.beginPath(); if (own) { c.moveTo(q[0], y + 7); c.lineTo(q[0] - 6, y - 3); c.lineTo(q[0] + 6, y - 3); } else { c.moveTo(q[0], y + 7); c.lineTo(q[0] - 6, y); c.lineTo(q[0], y - 7); c.lineTo(q[0] + 6, y); } c.closePath(); c.stroke(); c.fill(); if (q[2] * G.R.zk < 1600) { c.font = AFONT; c.strokeStyle = 'rgba(15,15,12,.8)'; c.lineWidth = 3; c.strokeText(AIR[p.k].n, q[0], y - 15); c.fillText(AIR[p.k].n, q[0], y - 15); } }
-    c.restore();
+    for (const p of G.air || []) { const q = G.R.project(p.x, p.z, p.y); if (!q || q[0] < 0 || q[1] < 0 || q[0] > G.R.cw || q[1] > G.R.ch) continue; const y = q[1] - clamp(9000 / q[2], 12, 60), col = SC[p.s]; c.beginPath(); c.moveTo(q[0], y + 7); c.lineTo(q[0] - 6, y - 3); c.lineTo(q[0] + 6, y - 3); c.closePath(); Overlay.ink(c, col, 1.6); if (p.s === G.side) { c.fillStyle = col; c.fill(); } if (q[2] * G.R.zk < 1600) Overlay.say(c, AIR[p.k].n, q[0], y - 15, col); }
   },
-  mini(G, c, X, Y) { for (const m of G.sim.sky) if (m.s === G.side && !m.dn) { c.strokeStyle = '#ff9a3c'; c.lineWidth = 1.5; c.beginPath(); c.arc(X(m.x), Y(m.y), X(m.r), 0, TAU); c.moveTo(X(m.x - Math.cos(m.a) * (m.r + 150)), Y(m.y - Math.sin(m.a) * (m.r + 150))); c.lineTo(X(m.x), Y(m.y)); c.stroke(); } for (const p of G.air || []) { c.save(); c.translate(X(p.x), Y(p.y)); c.rotate(p.a); c.fillStyle = p.s === GE ? '#9fd0ee' : '#ff8a70'; c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-2, 0); c.lineTo(-4, 4); c.closePath(); c.fill(); c.stroke(); c.restore(); } },
+  // 정하는 중인 구역. 중심을 찍은 뒤에는 g 가 비행기가 들어올 쪽이다
+  ask(g) { const q = this.q.c, o = q || g; return { x: o[0], y: o[1], r: this.q.r, dash: 1, a: q && dist2d(q[0], q[1], g[0], g[1]) > 4 ? Math.atan2(g[1] - q[1], g[0] - q[0]) : undefined }; },
+  mini(G, mark, g) { if (G.phase !== 'play') for (const m of G.sim.sky) if (m.s === G.side && !m.dn) mark({ x: m.x, y: m.y, r: m.r, a: m.a + Math.PI }); if (g && G.mode === 'air') mark(this.ask(g)); },
   // ---- 요청
   eta(sim, m) { if (m.st) return m.dn ? TR('돌아가는 중') : m.pl.some(p => p.ph === 'dive' || p.ph === 'pull') ? TR('공격 중') : TR('접근 중'); const s = m.t1 - sim.t; if (s < 45) return TR('곧 도착'); return TR`약 ${Math.max(1, Math.round((m.est * 60 - (sim.t - m.t0)) / 60))}분 뒤`; },
   panel() {
-    const G = Game, sim = G.sim, el = $('#art'); if (!el) return; let d = $('#airp'); const W = sim.wing.map((w, i) => [w, i]).filter(q => q[0].s === G.side), o = G.spotter(); if (!o || !W.length) { if (d) d.remove(); return; } if (d && d.contains(document.activeElement)) return;
-    if (!d || d.parentNode !== el) { d = document.createElement('div'); d.id = 'airp'; d.className = 'art'; el.append(d); } const no = sim.airOut();
-    d.innerHTML = `<h3 class="dim" style="font-size:12px;font-weight:500">${TR('항공 지원')}</h3>` + W.map(([w, i]) => { const m = sim.sky.find(q => q.w === i); return `<button data-w="${i}" class="${G.mode === 'air' && this.q.w === i ? 'on' : ''}" ${!m && (no || w.left <= 0) ? 'disabled' : ''}>${AIR[w.k].n} ×${AIR[w.k].num}<kbd>${m ? this.eta(sim, m) + (m.dn ? '' : ' ✕') : no ? TR('날씨로 불가') : TR`출격 ${w.left}회`}</kbd></button>`; }).join('') + `<p><select id="a-w">${[[40, TR('좁게 40m')], [80, TR('보통 80m')], [130, TR('넓게 130m')]].map(q => `<option value="${q[0]}" ${q[0] === this.q.r ? 'selected' : ''}>${q[1]}</option>`).join('')}</select></p>`;
-    d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const i = +b.dataset.w; b.blur(); if (!G.canOrder()) return; if (sim.wing[i].busy) { const r = sim.cancelAir(i); if (r) G.toast(r === 1 ? TR('항공지원 요청을 취소했습니다') : TR('편대를 돌려보냅니다')); UI.arty(); return; } this.q.w = i; this.q.c = null; HINT.air = TR('공격할 구역의 중심을 클릭'); G.mode = 'air'; UI.cmds(); UI.hint(); }); $('#a-w').onchange = e => { this.q.r = +e.target.value; e.target.blur(); };
+    const G = Game, sim = G.sim, d = $('#airp'); if (d.contains(document.activeElement)) return; const W = sim.wing.map((w, i) => [w, i]).filter(q => q[0].s === G.side), no = sim.airOut(), st = [], B = W.map(([w, i]) => { const m = sim.sky.find(q => q.w === i); if (m) st.push(this.eta(sim, m)); return `<button data-w="${i}" class="${G.mode === 'air' && this.q.w === i ? 'on' : ''} ${m && !m.dn ? 'req' : ''}" ${m ? m.dn ? 'disabled' : '' : no || w.left <= 0 ? 'disabled' : ''}><span>${AIR[w.k].n} ×${AIR[w.k].num}</span><b>${m && !m.dn ? m.st ? TR('돌려보내기 ✕') : TR('취소 ✕') : TR`출격 ${w.left}회`}</b></button>`; }).join('');
+    if (!setH(d, `<h3>${TR('항공 지원')}</h3>${B}<p class="opt stt"><select id="a-w" aria-label="${TR('넓이')}">${[[40, TR('좁게 40m')], [80, TR('보통 80m')], [130, TR('넓게 130m')]].map(q => `<option value="${q[0]}" ${q[0] === this.q.r ? 'selected' : ''}>${q[1]}</option>`).join('')}</select><b class="${no && !st.length ? 'bad' : ''}">${st.length ? st.join(', ') : no ? TR('날씨로 불가') : W.some(w => w[0].left > 0) ? TR('출격 대기') : TR('출격 끝')}</b></p>`)) return;
+    d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const i = +b.dataset.w; b.blur(); if (!G.canOrder()) return; if (sim.wing[i].busy) { const r = sim.cancelAir(i); if (r) G.toast(r === 1 ? TR('항공지원 요청을 취소했습니다') : TR('편대를 돌려보냅니다')); UI.arty(); return; } if (G.mode === 'air' && this.q.w === i) G.mode = null; else { this.q.w = i; G.mode = 'air'; } this.q.c = null; UI.cmds(); UI.hint(); }); $('#a-w').onchange = e => { this.q.r = +e.target.value; e.target.blur(); };
   },
   // 첫 클릭은 구역, 두 번째 클릭은 비행기가 들어올 쪽. 끝났으면 1
   click(G, g) {
-    if (!this.q.c) { this.q.c = [g[0], g[1]]; HINT.air = TR('비행기가 들어올 쪽을 클릭. 우클릭으로 취소'); return 0; }
-    const [x, y] = this.q.c, o = G.spotter(), m = o && G.sim.callAir(this.q.w, o.id, x, y, this.q.r, Math.atan2(y - g[1], x - g[0])); this.q.c = null; HINT.air = TR('공격할 구역의 중심을 클릭'); if (m) G.toast(G.sim.rg >= 0 ? TR`${AIR[m.k].n} 편대를 불렀습니다. 곧 도착합니다` : TR`${AIR[m.k].n} 편대를 불렀습니다. 약 ${m.est}분 뒤에 도착합니다`, 6); return 1;
+    if (!this.q.c) { this.q.c = [g[0], g[1]]; return 0; }
+    const [x, y] = this.q.c, o = G.spotter(), m = o && G.sim.callAir(this.q.w, o.id, x, y, this.q.r, Math.atan2(y - g[1], x - g[0])); this.q.c = null; if (m) G.toast(G.sim.rg >= 0 ? TR`${AIR[m.k].n} 편대를 불렀습니다. 곧 도착합니다` : TR`${AIR[m.k].n} 편대를 불렀습니다. 약 ${m.est}분 뒤에 도착합니다`, 6); return 1;
   },
   // ---- 임시 소리. 엔진은 고른 반복음, 사이렌은 속도에 따라 높아진다. 다가오면 높고 멀어지면 낮다
   engine(A, ge) { return A.mk('aeng' + ge, 2, (d, s) => { const L = d.length, f0 = ge ? 38 : 34; let a = 0, n = 0; for (let i = 0; i < L; i++) { const t = i / s, w = TAU * t; n = Math.random() * 2 - 1; a += .16 * (n - a); let v = 0; for (let h = 1; h < 15; h++) v += Math.sin(w * f0 * h + h * h * 1.3) * (h % 3 === 0 ? 1 : .45) / Math.pow(h, ge ? .85 : .7); d[i] = Math.tanh((v * (.8 + .2 * Math.sin(w * (ge ? 7 : 9.5))) + a * (ge ? 1.3 : 2)) * .55) * .7; } A.seam(d, s * .05); }); },

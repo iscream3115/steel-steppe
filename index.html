@@ -3,16 +3,18 @@
 <title>강철 초원 — 동부전선 1941–1945</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <canvas id="gl"></canvas><canvas id="ov"></canvas>
-<div id="hud" hidden>
-  <header id="top"><div id="t-name"></div><div id="t-objs"></div><div id="t-clock"></div>
-    <nav><button id="b-help" title="도움말 (F1)">도움말</button><button id="b-snd">소리 켜짐</button><button id="b-save">저장</button><button id="b-rng" hidden></button><button id="b-end">전투 종료</button></nav></header>
-  <div id="toasts" aria-live="polite"></div><div id="hint"></div>
-  <aside id="oob" hidden></aside><aside id="mini"><canvas id="mm" width="240" height="200"></canvas><div id="zm"><button data-z="-1">−</button><b data-z="0">1×</b><button data-z="1">+</button></div></aside>
-  <section id="card"></section><section id="cmds"></section><section id="turn"></section>
-  <div id="tip" hidden></div>
+<div id="hud" class="va battle" hidden>
+  <div class="top"><div class="p head"><div id="t-name"></div><div id="t-objs" class="ob"></div></div>
+    <nav class="tools"><button class="p" id="b-help">도움말</button><button class="p" id="b-snd">소리 켜짐</button><button class="p" id="b-save">저장</button><button class="p" id="b-rng" hidden></button><button class="p" id="b-end">전투 종료</button><button class="p" id="b-ui">UI 끄기</button></nav></div>
+  <div id="toasts" aria-live="polite"></div><div id="hint" class="p hint" role="status"></div>
+  <aside id="oob" class="p oob" hidden></aside><button id="b-oob" class="p oob oobt">소대 목록</button>
+  <aside id="mini" class="p map"><canvas id="mm"></canvas><div id="zm"><button data-z="-1">−</button><b data-z="0">1×</b><button data-z="1">+</button></div></aside>
+  <section id="card" class="p card"></section>
+  <div id="cw"><section id="sup" class="p sup" hidden><div id="art"></div><div id="airp"></div></section><section id="cmds" class="p cmd" hidden></section></div>
+  <section id="turn" class="p turn"><div class="tm" id="t-clock"></div><canvas class="watch" id="wt"></canvas><div id="tb"></div></section>
 </div>
-<main id="menu"><div class="l"><h1>강철 초원</h1><p>불러오는 중입니다. 처음에는 약 60MB를 내려받아 시간이 걸릴 수 있습니다.</p></div></main><div id="modal" hidden></div>
+<main id="menu" class="va menu load"><div class="fold"><div class="p title"><h1>강철 초원</h1><p>불러오는 중입니다. 처음에는 약 60MB를 내려받아 시간이 걸릴 수 있습니다.</p></div></div></main><div id="modal" class="va" hidden></div>
 <script src="js/lang.js"></script><script src="js/l_en.js"></script><script src="js/l_ru.js"></script><script src="js/l_zh.js"></script><script src="js/l_ja.js"></script>
 <script src="js/util.js"></script><script src="js/data.js"></script><script src="js/map.js"></script><script src="js/armor.js"></script><script src="js/sim.js"></script><script src="js/cqb.js"></script><script src="js/push.js"></script><script src="js/ride.js"></script><script src="js/air.js"></script><script src="js/decals.js"></script><script src="js/ai.js"></script><script src="js/range.js"></script>
-<script src="js/ext.js"></script><script src="js/terrain.js"></script><script src="js/gl.js"></script><script src="js/scene.js"></script><script src="js/models.js"></script><script src="js/infantry.js"></script><script src="js/soldier.js"></script><script src="js/vehicles.js"></script><script src="js/world.js"></script><script src="js/samples.js"></script><script src="js/loops.js"></script><script src="js/audio.js"></script><script src="js/armory.js"></script><script src="js/airview.js"></script><script src="js/game.js"></script>
+<script src="js/ext.js"></script><script src="js/terrain.js"></script><script src="js/gl.js"></script><script src="js/scene.js"></script><script src="js/models.js"></script><script src="js/infantry.js"></script><script src="js/soldier.js"></script><script src="js/vehicles.js"></script><script src="js/world.js"></script><script src="js/samples.js"></script><script src="js/loops.js"></script><script src="js/audio.js"></script><script src="js/paper.js"></script><script src="js/armory.js"></script><script src="js/airview.js"></script><script src="js/ui.js"></script><script src="js/game.js"></script>
 </body></html>

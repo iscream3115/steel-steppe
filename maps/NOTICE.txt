@@ -1,0 +1,5 @@
+작전 지도 9장
+이 게임을 위해 직접 그렸다 (tools/maps/draw.py, tools/maps/fronts.py).
+바탕: Natural Earth (https://www.naturalearthdata.com). 지형, 해안, 강, 호수, 철길. 퍼블릭 도메인이며 허가나 표기가 필요 없다.
+      철길과 강줄기는 오늘날의 자료라 당시와 조금 다를 수 있다. 전쟁 뒤에 생긴 저수지는 뺐다.
+전선, 화살표, 부대 위치: 알려진 전황을 도시와 강을 기준으로 직접 적은 대략의 위치다.
