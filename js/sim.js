@@ -51,36 +51,41 @@ class Sim {
     this.t = 0; this.tick = 0; this.started = false; this.over = null;
     this.units = []; this.groups = []; this.batt = []; this.missions = []; this.wing = []; this.sky = []; this.proj = []; this.smokes = []; this.craters = []; this.fell = []; this.events = [];
     this.wx = WEATHER[cfg.weather] || WEATHER.clear;
-    this.ground = cfg.season === 'winter' ? 'snow' : (cfg.season === 'autumn' || cfg.season === 'spring' || this.wx.rain) ? 'mud' : 'dry';
+    this.ground = cfg.season === 'winter' ? 'snow' : (cfg.mud !== undefined ? cfg.mud >= .5 : cfg.season === 'autumn' || cfg.season === 'spring' || this.wx.rain) ? 'mud' : 'dry';
     this.known = [{}, {}]; this.msgs = []; this.mcount = 0;
     this.def = cfg.type === 'attack' ? 1 - cfg.att : -1; this.rg = cfg.range ? this.def : -1; // rg: 사격장에서 표적이 된 쪽 (js/range.js)
     this.objs = this.map.objs.map(o => Object.assign({ own: this.def }, o));
+    if (cfg.order) this.muster(cfg.order); // 작전에서 넘어온 명단 (js/order.js)
     for (const s of [0, 1]) {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
       for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 }); for (const k of cfg.p ? cfg.p[s] : []) { const w = this.wing.find(q => q.s === s && q.k === k); w ? w.left++ : this.wing.push({ s, k, left: 1, busy: 0 }); } // 항공지원 (js/air.js)
     }
-    this.value = [0, 1].map(s => this.units.filter(u => u.s === s).reduce((a, u) => a + UNITS[u.k].c, 0));
+    this.value = [0, 1].map(s => this.units.filter(u => u.s === s).reduce((a, u) => a + this.worth(u), 0));
   }
+  worth(u) { return UNITS[u.k].c * (u.f0 || 1); } // f0: 정원에 못 미친 채 시작한 부대의 몫
   addForm(s, key, arr, ay) {
     const gi = this.groups.length, g = { s, n: F[key].n, key, u: [], arr, ay };
     this.groups.push(g);
     for (const k of F[key].u) {
-      const d = UNITS[k], id = this.units.length;
-      const xp = clamp((this.cfg.xp ? this.cfg.xp[s] : 2) + (d.xp || 0) + (this.rng.chance(.18) ? 1 : this.rng.chance(.18) ? -1 : 0), 0, 4);
+      const d = UNITS[k], xp = clamp((this.cfg.xp ? this.cfg.xp[s] : 2) + (d.xp || 0) + (this.rng.chance(.18) ? 1 : this.rng.chance(.18) ? -1 : 0), 0, 4); this.addUnit(s, k, gi, xp, arr);
+    }
+  }
+  // ro: 작전의 명단 { men: [[번호, 무기]], crew, ammo }. 없으면 정원대로
+  addUnit(s, k, gi, xp, arr, ro) {
+      const d = UNITS[k], id = this.units.length, A = ro ? Math.min(ro.ammo, d.cls === 'inf' ? 1.5 : 1) : 1, W = ro && ro.men ? ro.men.map(m => m[1]) : d.men, am = v => A === 1 ? v : Math.round(v * A), g = this.groups[gi];
       const u = { id, s, k, g: gi, cls: d.cls, xp, x: 0, y: 0, h: s === GE ? 0 : Math.PI, tur: 0, spd: 0, st: arr ? ST.OFF : ST.OK, arr,
         supp: 0, mor: 100, fat: 0, hitT: -99, shotT: -99, recT: -99, dep: 1, orders: [], delay: 0, tf: null, arc: null, hide: 0, face: null,
         spots: {}, vt: -1, it: -1, rl: 0, aim: 0, shots: 0, atT: 0, atCd: 0, c2: 1, car: -1, pax: [], ki: 0, kv: 0, mi: 0,
-        ap: 0, he: 0, smk: d.smk || 0, gren: d.gren || 0, sat: d.sat || 0, atg: d.atg || 0, faust: 0, sa: 0, immob: 0, gunOut: 0, cm: 0, crew: 0, holdT: 0 };
-      if (d.cls === 'veh') { u.crew = d.crew; u.men = []; u.ap = d.ap || 0; u.he = d.he || 0; u.sa = d.mgs || !d.gun ? 3200 : 0; }
+        ap: 0, he: 0, smk: d.smk || 0, gren: am(d.gren || 0), sat: am(d.sat || 0), atg: am(d.atg || 0), faust: 0, sa: 0, immob: 0, gunOut: 0, cm: 0, crew: 0, holdT: 0 };
+      if (d.cls === 'veh') { u.crew = ro ? ro.crew : d.crew; u.men = []; u.ap = am(d.ap || 0); u.he = am(d.he || 0); u.sa = am(d.mgs || !d.gun ? 3200 : 0); }
       else {
-        u.men = d.men.map(w => w === 'ppsh' && this.cfg.y < 41.85 ? 'ppd' : w).map((w, i) => ({ w, ok: 1, x: 0, y: 0, cd: this.rng.range(0, 3), p: 0, mag: SA[w].mag }));
-        u.sa = d.men.reduce((a, w) => a + ({ k98: 60, mosin: 60, k98s: 60, pu: 60, p38: 16, tt33: 16, g43: 90, svt: 90, mp40: 192, ppsh: 284, ppd: 284, stg: 210 }[w] || 1000), 0);
-        u.ap = d.ap || 0; u.he = d.he || 0; u.mi = this.mcount; this.mcount += u.men.length;
+        u.men = W.map(w => !ro && w === 'ppsh' && this.cfg.y < 41.85 ? 'ppd' : w).map((w, i) => ({ w, ok: 1, x: 0, y: 0, cd: this.rng.range(0, 3), p: 0, mag: SA[w].mag }));
+        u.sa = am(W.reduce((a, w) => a + ({ k98: 60, mosin: 60, k98s: 60, pu: 60, p38: 16, tt33: 16, g43: 90, svt: 90, mp40: 192, ppsh: 284, ppd: 284, stg: 210 }[w] || 1000), 0));
+        u.ap = am(d.ap || 0); u.he = am(d.he || 0); u.mi = this.mcount; this.mcount += u.men.length;
         if (d.faust && this.cfg.y >= d.faust[0]) u.faust = d.faust[1];
       }
-      u.sa0 = u.sa; u.ap0 = u.ap; u.he0 = u.he;
-      this.units.push(u); g.u.push(id);
-    }
+      u.sa0 = u.sa; u.ap0 = u.ap; u.he0 = u.he; if (ro) { u.am = ro.ammo; u.gr0 = u.gren; if (ro.men) { ro.men.forEach((m, i) => { u.men[i].no = m[0]; }); u.f0 = Math.min(1, W.length / d.men.length); } }
+      this.units.push(u); g.u.push(id); return u;
   }
   // ---- 조회
   D(u) { return UNITS[u.k]; }
@@ -140,6 +145,7 @@ class Sim {
   step() {
     this.t = +(this.t + DT).toFixed(2); this.tick++; this._sm = this._vb = this._mg = this._ob = null;
     const tk = this.tick;
+    if (this.w0 && tk % 100 === 0) this.waves();
     for (const u of this.units) {
       if (u.st === ST.OFF && this.t >= (u.arr - 1) * TURN) this.arrive(u);
       if (u.st === ST.RIDE) { this.rideOn(u); continue; } if (u.bd) this.boardStep(u);
@@ -159,6 +165,7 @@ class Sim {
     const g = this.groups[u.g], i = g.u.indexOf(u.id); let y = this.map.H / 2 + (i - g.u.length / 2) * 14;
     const x = u.s === GE ? 6 + (i % 2) * 8 : this.map.W - 6 - (i % 2) * 8;
     const r = this.map.roads[0].pts, p = u.s === GE ? r[1] : r[r.length - 2]; y = clamp(p[1] + (i - g.u.length / 2) * 13, 8, this.map.H - 8);
+    if (g.pos) { const [ax, e] = this.side(g), M = this.map, k = this.mvKind(u), c = g.pos[1 - ax]; for (let q = 0; q < 40; q++) { const a = clamp(c + (i - g.u.length / 2) * 14 + (q & 1 ? -1 : 1) * q * 8, 8, (ax ? M.W : M.H) - 8), b = (ax ? M.H : M.W) * e + (e ? -1 : 1) * (6 + (i % 2) * 8), X = ax ? a : b, Y = ax ? b : a; if (q < 39 && !M.mv(M.ci(X, Y), k)) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); break; } return; }
     if (g.ay) { let q = 0, X = x; y = clamp(this.map.H * g.ay + (i - g.u.length / 2) * 14, 8, this.map.H - 8); while (q++ < 12 && !this.map.mv(this.map.ci(X, y), this.mvKind(u))) y = clamp(y + 8, 8, this.map.H - 8); }
     u.st = ST.OK; this.place(u, x, y); if (i === 0) this.ev('msg', { s: u.s, m: TR`증원 도착: ${g.n}` });
   }
@@ -1125,7 +1132,7 @@ class Sim {
     for (const s of [0, 1]) if (eff[s] < .16) { this.over = { why: TR`${SIDE[s].name}의 전투력이 붕괴했다` }; if (true) for (const o of this.objs) o.own = 1 - s; }
     if (this.t >= this.cfg.turns * TURN - .01) this.over = this.over || { why: TR('제한 시간 종료') };
   }
-  loss(s) { let v = 0; for (const u of this.units) if (u.s === s) { const c = this.D(u).c; v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }
+  loss(s) { let v = 0; for (const u of this.units) if (u.s === s) { const c = this.worth(u); v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }
   score() {
     const tp = this.objs.reduce((a, o) => a + o.pts, 0) || 1, sc = [0, 1].map(s => Math.round(600 * this.objs.reduce((a, o) => a + (o.own === s ? o.pts : 0), 0) / tp + 400 * this.loss(1 - s)));
     const d = sc[0] - sc[1], w = Math.abs(d) < 90 ? -1 : d > 0 ? 0 : 1, lv = Math.abs(d) < 90 ? TR('무승부') : Math.abs(d) < 250 ? TR('전술적 승리') : Math.abs(d) < 480 ? TR('승리') : TR('완전한 승리');
@@ -1148,7 +1155,7 @@ class Sim {
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai']) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0']) if (this[k] !== undefined) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }
