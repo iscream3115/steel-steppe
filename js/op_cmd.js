@@ -10,23 +10,23 @@
   Object.assign(Op.prototype, {
     cmd(s) { return this.d.cmd[s]; },
     // ---- 독일군: 떼고 붙이기 ----
-    pieces(u) { return this.cmd(u.s) !== 'kg' ? [] : Object.keys(PIECE).filter(k => { const [, m, e] = PIECE[k]; return u.men - m >= (k === 'rifle' ? 60 : 20) && Object.keys(e).every(q => (u.eq[q] || 0) >= e[q]); }); },
+    pieces(u) { return this.cmd(u.s) !== 'kg' || this.S.hold ? [] : Object.keys(PIECE).filter(k => { const [, m, e] = PIECE[k]; return u.men - m >= (k === 'rifle' ? 60 : 20) && Object.keys(e).every(q => (u.eq[q] || 0) >= e[q]); }); },
     // 같은 칸이나 옆 칸의 부대에만 바로 넘길 수 있다
     takers(u) { return this.S.units.filter(v => v !== u && v.s === u.s && this.mine(v) && near(u, v) <= (u.got === this.S.turn + 1 ? 0 : 1) && v.type !== 'tank'); }, // 이번 턴에 받은 부대는 다시 옆 칸으로 넘기지 못한다
     blend(a, b, n) { const t = Math.max(1, b.men + n); b.org = (b.org * b.men + a.org * n) / t; b.ammo = (b.ammo * b.men + a.ammo * n) / t; },
     give(a, b, k) {
       if (!a || !b || !this.pieces(a).includes(k) || !this.takers(a).includes(b)) return false; const [, m, e] = PIECE[k], sz = size(b.men + m);
       if (b.men + m > 900 || sz > b.sz && !this.room(b.x, b.y, b.s, sz - b.sz)) return false;
-      this.blend(a, b, m); if (near(a, b)) b.got = this.S.turn + 1; else if (a.got) b.got = Math.max(a.got, b.got || 0); a.men -= m; b.men += m; for (const q in e) { a.eq[q] -= e[q]; b.eq[q] = (b.eq[q] || 0) + e[q]; } a.sz = Math.min(a.sz, size(a.men)); b.sz = Math.max(b.sz, sz); return true;
+      const ro = this.rolled(a, b); this.blend(a, b, m); if (near(a, b)) b.got = this.S.turn + 1; else if (a.got) b.got = Math.max(a.got, b.got || 0); a.men -= m; b.men += m; for (const q in e) { a.eq[q] -= e[q]; b.eq[q] = (b.eq[q] || 0) + e[q]; } a.sz = Math.min(a.sz, size(a.men)); b.sz = Math.max(b.sz, sz); if (ro) this.hand(a, b, m, e); return true;
     },
     // 중대 하나(병력과 화기의 1/3)를 떼어 새 전투단을 만든다
-    canSplit(u) { return this.cmd(u.s) === 'kg' && u.sz === 2 && u.men >= 210 && this.room(u.x, u.y, u.s, 1); },
+    canSplit(u) { return !this.S.hold && this.cmd(u.s) === 'kg' && u.sz === 2 && u.men >= 210 && this.room(u.x, u.y, u.s, 1); },
     split(u) {
-      if (!this.canSplit(u)) return null; const S = this.S, m = Math.round(u.men / 3), eq = {}; S.nid = (S.nid || 0) + 1; for (const k in u.eq) { const n = Math.floor(u.eq[k] / 3); if (n) { eq[k] = n; u.eq[k] -= n; } }
-      const v = { ...u, id: 'n' + S.nid, n: `${u.n.replace(/ \/.*$/, '')} / 떼어 낸 중대 ${S.nid}`, sz: 1, men: m, men0: m, eq, broke: {}, path: [], atk: 0, res: 0, dug: 0 }; u.men -= m; u.sz = size(u.men); S.units.push(v); return v;
+      if (!this.canSplit(u)) return null; const S = this.S, ro = this.rolled(u), m = Math.round(u.men / 3), eq = {}; S.nid = (S.nid || 0) + 1; for (const k in u.eq) { const n = Math.floor(u.eq[k] / 3); if (n) { eq[k] = n; u.eq[k] -= n; } }
+      const v = { ...u, id: 'n' + S.nid, n: `${u.n.replace(/ \/.*$/, '')} / 떼어 낸 중대 ${S.nid}`, sz: 1, men: m, men0: m, eq, broke: {}, path: [], atk: 0, res: 0, dug: 0 }; delete v.ro; if (ro) this.hand(u, v, m, eq); u.men -= m; u.sz = size(u.men); S.units.push(v); return v;
     },
-    canMerge(a, b) { return this.cmd(a.s) === 'kg' && a !== b && a.s === b.s && a.x === b.x && a.y === b.y && a.men + b.men <= 900; },
-    merge(a, b) { if (!this.canMerge(a, b)) return false; this.blend(b, a, b.men); if (b.got) a.got = Math.max(b.got, a.got || 0); a.men += b.men; for (const k in b.eq) a.eq[k] = (a.eq[k] || 0) + b.eq[k]; for (const k in b.broke) a.broke[k] = (a.broke[k] || 0) + b.broke[k]; a.sz = size(a.men); if (b.type === 'eng') a.type = 'eng'; if (/ \/ 떼어/.test(a.n) && !/ \/ 떼어/.test(b.n)) a.n = b.n; this.S.units = this.S.units.filter(u => u !== b); return true; },
+    canMerge(a, b) { return !this.S.hold && this.cmd(a.s) === 'kg' && a !== b && a.s === b.s && a.x === b.x && a.y === b.y && a.men + b.men <= 900; },
+    merge(a, b) { if (!this.canMerge(a, b)) return false; if (this.rolled(a, b)) this.pool(a, b); this.blend(b, a, b.men); if (b.got) a.got = Math.max(b.got, a.got || 0); a.men += b.men; for (const k in b.eq) a.eq[k] = (a.eq[k] || 0) + b.eq[k]; for (const k in b.broke) a.broke[k] = (a.broke[k] || 0) + b.broke[k]; a.sz = size(a.men); if (b.type === 'eng') a.type = 'eng'; if (/ \/ 떼어/.test(a.n) && !/ \/ 떼어/.test(b.n)) a.n = b.n; this.S.units = this.S.units.filter(u => u !== b); return true; },
     // 예비로 둔 전투단은 두 칸 안의 아군이 공격받으면 스스로 달려간다
     reserve(x, y, s, busy, rep) {
       const S = this.S, out = []; if (this.cmd(s) !== 'kg') return out; const from = S.units.filter(u => u.s === s && u.res && !u.moved && u.org > 40 && u.bat !== S.turn && !busy.has(this.i(u.x, u.y)) && Math.abs(u.x - x) + Math.abs(u.y - y) <= 2 && Math.abs(u.x - x) + Math.abs(u.y - y) > 0).sort((a, b) => b.org - a.org).slice(0, 2);
