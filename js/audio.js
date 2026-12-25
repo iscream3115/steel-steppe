@@ -88,7 +88,7 @@ class Sound {
   // 카메라에서 본 크기, 좌우, 먹먹함, 잔향
   aim(q, d) { const o = q.o, h = q.h, w = o.w ? Math.max(o.w(d), q.lo) : 1; return [q.g * w * (q.b.k || 1) / (1 + d / (o.ref || 60)) * (h ? .7 : 1), clamp(20000 * Math.exp(-d / 260) + 900, 900, 20000) * (h ? .4 : 1), clamp(((q.x - this.eye[0]) * this.R[0] + (q.z - this.eye[2]) * this.R[2]) / (d + 12), -1, 1) * .85, (o.wet ?? .5) * this.space * (.25 + .75 * d / (d + 200))]; }
   voice(q) {
-    const c = this.c, { x, y, z, o } = q, now = c.currentTime, late = Math.max(0, now - q.at); if (!this.on || this.n > 220 || late > 1) return; const d = this.dist(x, y, z), w = o.w ? o.w(d) : 1, quiet = w < (o.min || .04);
+    const c = this.c, { x, y, z, o } = q, now = c.currentTime, late = Math.max(0, now - q.at); if (!this.on || this.n > 220 || late > 1 && !(o.dl < 0)) return; /* 음수 지연은 일부러 앞을 건너뛴 것 */ const d = this.dist(x, y, z), w = o.w ? o.w(d) : 1, quiet = w < (o.min || .04);
     // 지금 거리에서 안 들리는 층은 뺀다. 1초 가까이 이어지는 소리는 카메라가 다가오거나 물러날 때를 위해 함께 틀어 둔다
     if (quiet && (o.once || this.n > 90 || Math.max(o.w(d * .25), o.w(d * 3 + 500)) < .04)) return; const b = q.b = typeof q.b === 'function' ? q.b() : q.b; if (late > b.duration || quiet && b.duration < .8) return;
     q.lo = this.n > 90 ? Math.min(.35, w) : 0; // 붐벼서 짝이 되는 층을 뺐으면 카메라가 멀리 가도 뚝 끊기지 않게 조금 남긴다
