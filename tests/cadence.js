@@ -1,7 +1,7 @@
 // 거리에 따른 연발 수와 발사 간격, 탄이 박히는 곳 (평지, 선 표적):  node tests/cadence.js
 const fs=require('fs'),G=require("./battle.js");
 function lab(){const m=new G.Sim(Object.assign({},G.SCENARIOS.find(x=>x.id==='s41b'),{rs:7}));m.map.t.fill(0);m.map.b.fill(-1);m.map.bld=[];m.map.W=4000;m.map.fort.fill(0);m.map.hAt=()=>0;m.map.rawH=()=>0;m.map.ground=()=>true;return m}
-for(const [uk,ek,w] of [['g_sq41','s_sq41','mg34'],['g_sq41','s_sq41','mg42'],['g_sq41','s_sq41','hmg42'],['g_sq41','s_sq41','k98'],['g_sq41','s_sq41','mp40'],['s_sq41','g_sq41','dp28'],['s_sq41','g_sq41','ppsh'],['s_sq41','g_sq41','mosin'],['s_sq41','g_sq41','svt']])for(const D of [30,100,200,300,500]){if(D>G.SA[w].rng)continue;
+for(const [uk,ek,w] of [['g_sq41','s_sq41','mg34'],['g_sq41','s_sq41','mg42'],['g_sq41','s_sq41','hmg42'],['g_sq41','s_sq41','k98'],['g_sq41','s_sq41','mp40'],['s_sq41','g_sq41','dp28'],['s_sq41','g_sq41','ppsh'],['s_sq41','g_sq41','mosin'],['s_sq41','g_sq41','svt']])for(const D of [30,60,100,150,200,300,500]){if(D>G.SA[w].rng)continue;
 const m=lab(),u=m.units.find(q=>q.k===uk),e=m.units.find(q=>q.k===ek);for(const q of m.units)if(q!==u&&q!==e)q.st=11;u.xp=1;m.place(u,100,320,0);m.place(e,100+D,320,Math.PI);
 e.men.forEach((q,i)=>{q.x=100+D+(i%2)*2;q.y=320+(i-4)*3;q.p=0;q.cv=0;q.ok=1});u.spots={[e.id]:{lv:2,seen:m.t,vt:m.t,first:0,los:1,m:{0:m.t,1:m.t,2:m.t}}};let h=0,n=0,sh=0,near=0;m.shotAt=()=>{h++};m.addSupp=()=>{};
 const a=u.men[0];a.x=100;a.y=320;a.p=/^mg|dp/.test(w)?3:2;a.w=w;const s=G.SA[w];let T=0,K=0,nn=0;while(n<4000){u.sa=9999;u.supp=0;const c=m.cadence?m.cadence(s,D):[s.b,1,1];m.burst(u,a,w,e,D,c[2]||1,c[0]);n+=c[0];K++;T+=s.cd*c[1]*1.05+(s.rpm?c[0]*60/s.rpm:0)}

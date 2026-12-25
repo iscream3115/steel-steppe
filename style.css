@@ -11,7 +11,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline
 #t-name{font-weight:700}#t-name small{color:var(--dim);font-weight:400;margin-left:8px}
 #t-objs{display:flex;gap:6px;flex:1}#t-objs span{padding:1px 9px;border-left:4px solid #aaa58f;background:var(--bg2);font-size:13px}#t-objs .o0{border-color:var(--ge)}#t-objs .o1{border-color:var(--su)}
 #t-clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:16px}#t-clock small{font-weight:400;color:var(--dim);font-size:13px;margin-right:8px}#top nav{display:flex;gap:5px}#top nav button{font-size:13px;padding:3px 9px}
-#mini{right:10px;top:54px;padding:4px;line-height:0}#mm{cursor:crosshair;max-width:300px}
+#mini{right:10px;top:54px;padding:4px;line-height:0}#mm{cursor:crosshair;max-width:300px}#card .rs{color:var(--amber);font-size:13px}#zm{display:flex;justify-content:flex-end;align-items:center;gap:4px;line-height:1;margin-top:4px}#zm b{min-width:38px;text-align:center;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}#zm.on b{color:var(--amber)}#zm button{width:26px;padding:3px 0;font-size:14px;line-height:1}
 #card{left:10px;bottom:10px;width:300px;min-height:150px;padding:10px 12px}
 #card h2{font-size:17px;line-height:1.3;display:flex;justify-content:space-between;align-items:baseline}#card h2 small{font-size:12px;font-weight:400;color:var(--dim)}
 #card .st{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:12px}#card .st b{background:var(--bg2);border:1px solid var(--line);padding:0 6px;font-weight:500}#card .st .bad{border-color:var(--red);color:#f0a18e}#card .st .good{border-color:#5f7548;color:#bcd49e}
