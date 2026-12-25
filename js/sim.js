@@ -5,7 +5,9 @@ const ST = { OK: 0, PIN: 1, PANIC: 2, BROKEN: 3, SURR: 4, KO: 5, BURN: 6, BAIL: 
 const ST_N = [TR('양호'), TR('제압됨'), TR('공황'), TR('패주'), TR('항복'), TR('격파'), TR('격파·화재'), TR('유기'), TR('증원 대기'), TR('탑승 중'), TR('전멸'), TR('이탈')];
 const POSE = { STAND: 0, RUN: 1, KNEEL: 2, PRONE: 3, DEAD: 4, WALK: 5, CRAWL: 6, READY: 7, AIMST: 8, HOLE: 9, HOLED: 10, WIN: 11, WLIE: 12, WSIT: 13, WCR: 14, WCL: 15, RIDE: 16, CLIMB: 17, JUMP: 18, SEAT: 20, HIDDEN: -1 };
 const US = 19, MS = 6;
-const LIGHT = .3; // 총상 가운데 경상의 비율. 경상만큼 명중을 늘려 전투불능이 되는 빠르기는 그대로 둔다
+const LIGHT = .3; // 근접전에서 맞은 병사 가운데 경상의 비율
+// 탄이 몸에 닿았을 때의 굴림. 그림에 없는 작은 땅의 굴곡과 장구류 때문에 스치고 끝날 확률: 엎드려 가만히 있으면 높고, 서서 움직이면 낮다
+const GRAZE = { prone: .34, low: .25, up: .18, crawl: .26, move: .15 }, GLIGHT = .27; // GLIGHT: 경상이 될 확률. 나머지는 전투불능
 // 자세별로 드러나는 몸: [반폭, 아래, 위, 총구 높이] (m)
 const MBODY = [[.24, 0, 1.72, 1.4], [.25, 0, 1.6, 1.2], [.25, 0, 1.12, 1.05], [.26, 0, .34, .3], null, [.24, 0, 1.7, 1.25], [.27, 0, .42, .3], [.25, 0, 1.2, 1.05], [.24, 0, 1.72, 1.42], [.2, 0, .42, .3], [.16, 0, .1, .2], [.23, .9, 1.65, 1.35], null, null, null, [.26, 0, 1, 1], [.25, -.2, .92, .75], [.25, 0, 1.6, 1.3], [.25, 0, 1.4, 1.2]];
 // 자세별 눈높이와 눈에 띄는 정도
@@ -204,10 +206,12 @@ class Sim {
   addSupp(u, v) { u.supp += v * (1.35 - u.xp * .15); u.hitT = this.t; }
   // 맞은 자리를 적어 둔다: [시각, 탄의 방향, 몸에서 벗어난 x, y, 발밑에서 잰 높이, 세기]. 화면에서 쓰러지는 꼴을 정한다
   hitAt(m, a, x, y, z, p) { m.kh = [+this.t.toFixed(1), +a.toFixed(2), +(x - m.x).toFixed(2), +(y - m.y).toFixed(2), +(z - this.map.hAt(m.x, m.y) - (m.z || 0)).toFixed(2), +p.toFixed(2)]; }
-  // 총에 맞은 병사. 열에 셋은 경상(움켜쥐었다가 다시 싸운다), 나머지는 전투불능: 즉사하거나, 눕거나, 앉거나, 기어서 물러난다
-  shotAt(u, i, src) {
+  graze(m) { const p = m.p; return m.sg ? GRAZE.move : p === POSE.CRAWL ? GRAZE.crawl : m.v > .5 ? GRAZE.move : p === POSE.PRONE ? GRAZE.prone : p === POSE.KNEEL || p === POSE.HOLE || p === POSE.HOLED || p === POSE.WIN || p === POSE.WCL ? GRAZE.low : GRAZE.up; }
+  // 총에 맞은 병사: 스치거나, 경상(움켜쥐었다가 다시 싸운다)이거나, 전투불능(즉사하거나, 눕거나, 앉거나, 기어서 물러난다). far: 사격에 맞았다 (근접전은 스치지 않는다). 스쳤으면 1을 돌려준다
+  shotAt(u, i, src, far) {
     const m = u.men[i], r = this.rng, t = this.t; if (!m || !m.ok) return; const from = Math.atan2(this.units[src].y - m.y, this.units[src].x - m.x);
-    if (!m.wl && r.chance(LIGHT)) { m.wl = r.chance(.6) ? 'arm' : 'leg'; m.wu = +(t + r.range(6, 14)).toFixed(1); m.w0 = t; m.cd = Math.max(m.cd, m.wu - t); this.addSupp(u, 6); u.mor -= 22 / u.men.length; return; }
+    const q = far ? r.range(0, 1) : 1, g = far ? this.graze(m) : 0; if (q < g) { this.addSupp(u, 6); m.cd += r.range(.6, 1.6); return 1; }
+    if (!m.wl && (far ? q < g + GLIGHT : r.chance(LIGHT))) { m.wl = r.chance(.6) ? 'arm' : 'leg'; m.wu = +(t + r.range(6, 14)).toFixed(1); m.w0 = t; m.cd = Math.max(m.cd, m.wu - t); this.addSupp(u, 6); u.mor -= 22 / u.men.length; return; }
     if (r.chance(.55)) this.wound(m, from + Math.PI);
     this.casualty(u, i, src);
   }
@@ -782,7 +786,7 @@ class Sim {
       let x = ax, y = ay, z; const q = L && L[(k0 + (nb > 5 ? Math.floor(j / 3) : 0)) % L.length];
       if (q) { const B = MBODY[q.p] || MBODY[0]; x = q.x; y = q.y; z = M.hAt(x, y) + (q.z || 0) + (B[1] + B[2]) / 2; } else z = M.hAt(x, y) + (veh ? this.D(tg).dim[2] * .55 : (tg.cls ? this.floor(tg) : tb ? tf * 3 : 0) + (tb ? 1.3 : .6));
       const dv = gy + r.gauss() * gb, Da = Math.max(3, dist2d(mx, my, x, y)), ld = tg.spd ? r.gauss() * tg.spd * Da / w.mv * .6 : 0, h = this.bullet(u, mx, my, oz, Math.atan2(y - my, x - mx) + ((gx + r.gauss() * gb) * sg + ld) / Da, z + dv * (dv < 0 ? lo : 1) * sg * .8, Da, w.mv, near);
-      pts.push(+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), h.k); if (h.e) hits.push(h);
+      pts.push(+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), h.k); if (h.e) { h.j = j; hits.push(h); }
     }
     this.ev('sa', { u: u.id, x: mx, y: my, tx: L ? +L[k0].x.toFixed(2) : ax, ty: L ? +L[k0].y.toFixed(2) : ay, w: wk, n: nb, i: m ? u.men.indexOf(m) : -1, p: m ? m.p : -1, b: pts, bw: bw ? 1 : 0 }); this.tally(u.id, 'n', nb);
     for (const e of this.units) {
@@ -797,7 +801,7 @@ class Sim {
       }
       this.addSupp(e, nb * w.pow * f * .62 * (1 - M.cover(e.x, e.y) * .45) * (e.men.length < 5 ? 1.15 : 1) * Math.min(1, .35 + pe * 14));
     }
-    for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; if (q.ok) this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); this.shotAt(h.e, h.i, u.id); this.tally(u.id, 'h'); }
+    for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; this.tally(u.id, 'h'); if (!q.ok) continue; const kh = q.kh; this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); if (this.shotAt(h.e, h.i, u.id, 1)) { q.kh = kh; pts[h.j * 4 + 3] = 7; this.ev('grz', { u: h.e.id, i: h.i, a: +Math.atan2(h.y - my, h.x - mx).toFixed(2), d: +(h.j * (w.rpm ? 60 / w.rpm : 0) + dist2d(mx, my, h.x, h.y) / w.mv).toFixed(2) }); } }
   }
   // 탄이 지나갈 길 가까이에 있는 적 병사와 차량
   near(u, x, y, tx, ty, D) {

@@ -33,14 +33,14 @@ function groundTexture(map, env) {
 // 정밀 모델의 전차장 해치 [x, z, 반지름] (포탑 축 기준)
 const HATCH = { t60: [.055, -.177, .28, .445] }; // [x, z, 반지름, 높이]. 높이는 해치 위로 손잡이가 솟은 모델에만 적는다
 class World {
-  constructor(R) { this.R = R; this.hitB = {}; this.saH = {}; this.dynB = {}; this.L = {}; this.po = {}; this.rel = {}; this.muz = {}; this.odo = {}; this.mk = new Set(); this.men = new Map(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.it = 0; this.ltm = 0; this.lrt = 0; this.fr = 0; }
+  constructor(R) { this.R = R; this.hitB = {}; this.saH = {}; this.dynB = {}; this.L = {}; this.po = {}; this.rel = {}; this.muz = {}; this.odo = {}; this.mk = new Set(); this.men = new Map(); this.shots = {}; this.thr = {}; this.grz = {}; this.mzl = {}; this.blast = []; this.it = 0; this.ltm = 0; this.lrt = 0; this.fr = 0; }
   // 필요할 때 한 번 만들어 두는 인스턴스 배치
   lazy(k, f) { return this.L[k] || (this.L[k] = this.R.batch(this.R.mesh(f()))); }
   // 화면에 그릴 모델: 정밀 모델이 준비됐으면 그것을, 아니면 기본 모델을 거리에 맞춰 고른다
   veh(k, d, hiQ) { const e = Ext.get(k, this.R); return e ? e.lod[d > 65 * hiQ ? 1 : 0] : this.vehicle(k, d > 130 * hiQ ? 1 : 0); }
   vehicle(k, lo) { const id = 'V' + k + lo; return this.L[id] || (this.L[id] = (() => { const m = lo ? buildVehicle(UNITS[k], lo) : vehModel(k), R = this.R; return { h: R.batch(R.mesh(m.h)), t: R.batch(R.mesh(m.t)), piv: m.piv, mz: m.mz }; })()); }
   setup(sim) {
-    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.mk.clear(); if (this.tf) this.tf.clear(); for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
+    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.grz = {}; this.mzl = {}; this.blast = []; this.mk.clear(); if (this.tf) this.tf.clear(); for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
     R.clearStatic(); this.tex = groundTexture(map, env); R.setMap(map, this.tex, env);
     if (this.season !== c.season) { this.season = c.season; R.atlas(leafAtlas(c.season), 'leafT'); const P = buildProps(c.season); this.pm = {}; for (const k in P) this.pm[k] = R.mesh(P[k]); for (const k of IMP.K) this.pm[k].arr = P[k]; R.grove.bake(this.pm); for (const k of IMP.K) delete this.pm[k].arr; for (const k of ['tracer', 'flag', 'crater', 'grass', 'flower', 'hole', 'table', 'decT', 'decS']) { if (this.dynB[k]) R.dyn.splice(R.dyn.indexOf(this.dynB[k]), 1); this.dynB[k] = R.batch(this.pm[k]); } const D = this.dynB; D.tracer.cast = D.grass.cast = D.flower.cast = D.crater.cast = 0; D.decT.dec = D.decS.dec = 1; D.grass.keep = D.flower.keep = D.decT.keep = 1; }
     this.bc = new Int16Array(map.nx * map.ny).fill(-1); for (const b of map.bld) for (let j = b.j; j < b.j + b.h; j++) for (let i = b.i; i < b.i + b.w; i++) this.bc[j * map.nx + i] = b.id; this.cox = {}; this.bow = {}; this.cut = {}; this.aim = {};
@@ -211,6 +211,7 @@ class World {
         else if (p === POSE.WCL) { q = 'wclutch'; if (m.kind !== 'wclutch') m.hit(-Math.cos(a), -Math.sin(a), .8); }
         if (hurt) { /* 제 동작을 한다 */ } else if (s.st === ST.SURR) { q = 'surr'; hold = 0; } else if (still && od < cre && s.st < ST.SURR) { if (emp && !d.mort) { q = 'gunner'; ha = m.tb ? a : s.tur; } else q = 'crew'; hold = 0; }
         if (gn && s.fold > 0 && !hurt && s.st < ST.PIN && p === POSE.WALK) { const S = this.sim.pushSlot(u, od, s.n, s.fold), c = Math.cos(s.h), z = Math.sin(s.h); if (S.length > 2 && Math.hypot(s.x + c * S[0] - z * S[1] - x, s.y + z * S[0] + c * S[1] - y) < .5) { const X = s.x + c * S[2] - z * S[3] - x, Y = s.y + z * S[2] + c * S[3] - y; m.ht = [X * Math.cos(a) + Y * Math.sin(a), S[4], -X * Math.sin(a) + Y * Math.cos(a), od < 2 && s.n > 2 ? 1 : 0]; q = 'push'; hold = 0; } } // 포에 붙어 민다
+        const G0 = this.grz[key]; if (G0 && tm >= G0[0] && tm < G0[0] + .3 && m.gzT !== G0[0]) { m.gzT = G0[0]; if (!hurt) m.hit(Math.cos(G0[1]), Math.sin(G0[1]), .6); } // 탄이 스치면 움찔한다
         const T0 = this.thr[key], E0 = this.mle && this.mle[key]; if (E0 !== undefined && tm >= E0 && tm < E0 + .9 && !hurt && s.st < ST.SURR) { q = 'stab'; m.mle = E0; } if (T0 !== undefined && tm >= T0 && tm < T0 + 1.5 && q !== 'surr') { q = 'throw'; m.thr = T0; }
         const S0 = this.shots[key]; m.sh = S0 && tm >= S0[0] && tm < S0[0] + 4 ? S0 : null; m.fire = !!m.sh; const am = this.aim[key]; m.am = am && tm > am[0] - .3 && tm < am[0] + am[3] ? angDiff(m.a, Math.atan2(am[2] - y, am[1] - x)) : null; if (still && m.am !== null && Math.abs(m.am) < .3) m.am = null; m.rel = this.rel[key]; m.act = gn ? s.recT + od * .25 : emp ? s.recT || S0 && S0[0] : -9;
         m.bore = b && b.kind === 'wood' ? 1.13 : .97; const pt = am && m.am === null && tm > am[0] - .3 && tm < am[0] + am[3] ? clamp((R.hf(am[1], am[2]) + 1 - h0 - (hole ? .5 : 1)) / Math.max(6, Math.hypot(am[1] - x, am[2] - y)), -.35, .3) : 0; m.pit = (m.pit || 0) + (pt - (m.pit || 0)) * (1 - Math.exp(-dt * 6)); const HH = m.tb && od === 0 && still ? (q, w) => H(q, w) + m.tb : H;
@@ -294,6 +295,7 @@ class FX {
       this.bullets(e, t, sim, m0, n, gap, w.mv);
     } else if (e.k === 'rel') { const d = e.d || 0; W.rel[e.u + ',' + e.i] = [t + d, t + d + SA[e.w].rl]; if (see(e.u) && near(e.x, e.y) < 45) A.reload(e.w, e.x, hf(e.x, e.y) + 1, e.y, d); }
     else if (e.k === 'thr') W.thr[e.u + ',' + e.i] = t;
+    else if (e.k === 'grz') W.grz[e.u + ',' + e.i] = [t + e.d, e.a];
     else if (e.k === 'mle') { (W.mle || (W.mle = {}))[e.u + ',' + e.i] = t; if (near(e.x, e.y) < 90) this.late(t + .28, () => A.melee(e.x, hf(e.x, e.y) + 1.2, e.y)); }
     else if (e.k === 'gun') {
       this.late(t, tm => { const t = tm; const g = GUN[e.g], u = sim.units[e.u], ca = Math.cos(e.a), sa = Math.sin(e.a), vv = u.cls === 'veh' && W.cox[u.id] ? W.cox[u.id].v : [0, 0], M = u.cls !== 'inf' && W.muz[u.id], x = M ? M[0] : e.x + ca, z = M ? M[2] : e.y + sa, y = M ? M[1] : e.z0, s = g.cal / 75;
@@ -321,6 +323,7 @@ class FX {
   }
   // 탄 하나가 박히는 자리. k: 1 땅 2 벽 3 나무 4 사람 6 방패 (5 차량은 bullets 에서)
   strike(t, b, dx, dz, soil, nr, dl) {
+    if (b[3] === 7) { this.add(t, .4, [b[0], b[1], b[2]], [dx * .6, .4, dz * .6], -1, .04, .24, [.5, .46, .38], .45, { dr: 3 }); b = [b[0] + dx * 1.1, b[1], b[2] + dz * 1.1, 1]; } // 스친 탄: 옷에서 먼지가 일고 바로 뒤 땅에 박힌다
     const R = this.R, k = b[3], rnd = q => (Math.random() - .5) * q, p = [b[0], b[1], b[2]], far = nr > 200;
     if (k === 1) {
       if (R.W.map.type(p[0], p[2]) === T.WATER) { this.add(t, .55, p, [rnd(.4), 3.4, rnd(.4)], -9.8, .07, .3, [.85, .9, .93], .7, { dr: .5 }); return; }
