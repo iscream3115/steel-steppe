@@ -8,7 +8,7 @@ const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
   has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k); },
   // 준비됐으면 모델, 아니면 불러오기를 시작하고 null
-  get(k, R) { if (this.off || !this.has(k)) return null; const m = this.M[k]; if (m) return m.ok ? m : null; const o = this.M[k] = { ok: 0 }; const s = document.createElement('script'); s.src = 'js/m_' + k + '.js'; s.onload = () => this.build(k, o, R).catch(e => { o.err = e; console.warn('모델을 읽지 못해 기본 모델을 쓴다', k, e); }); s.onerror = () => { o.err = 1; }; document.head.append(s); return null; },
+  get(k, R) { if (!this.has(k) && PLANE_API.has(k)) return this.M[k] || (this.M[k] = PLANE_API.make(k, R)); /* 코드로 만든 비행기와 폭탄 */ if (this.off || !this.has(k)) return null; const m = this.M[k]; if (m) return m.ok ? m : null; const o = this.M[k] = { ok: 0 }; const s = document.createElement('script'); s.src = 'js/m_' + k + '.js'; s.onload = () => this.build(k, o, R).catch(e => { o.err = e; console.warn('모델을 읽지 못해 기본 모델을 쓴다', k, e); }); s.onerror = () => { o.err = 1; }; document.head.append(s); return null; },
   bytes(b) { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; },
   // 바퀴들을 감싼 궤도 안쪽 선을 같은 간격 NB개 점으로 만든다. 진행 방향은 차가 앞으로 갈 때 궤도가 도는 쪽
   belt(wh) {

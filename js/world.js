@@ -97,7 +97,7 @@ class World {
       const ax = V3.add([x, y0, y], V3.mul(n, wy)), tn = (F, S, k) => { const c = Math.cos(k), s = Math.sin(k); return [V3.add(V3.mul(F, c), V3.mul(S, s)), V3.sub(V3.mul(S, c), V3.mul(F, s))]; };
       for (const s of [-1, 1]) if (nw !== s) { const [F, N] = tn(f, n, -od / wy); R.put(this.lazy('GW' + k0 + s, () => buildGun(k0, { pt: 'w', sd: s })), ...ax, F, N, r, 1, t); }
       const [F, N] = tn(f, n, -lf), O = V3.sub(ax, V3.mul(N, wy)), at = p => V3.add(O, V3.add(V3.mul(F, p[0]), V3.add(V3.mul(N, p[1]), V3.mul(r, p[2])))); R.put(this.lazy('GB' + key, () => buildGun(k0, o)), O[0] - F[0] * rec * .18, O[1] - F[1] * rec * .18, O[2] - F[2] * rec * .18, F, N, r, 1, t);
-      for (const s of [-1, 1]) { const [Ft, Rt] = tn(F, r, s * .3 * smooth(.12, .88, fd)); R.put(this.lazy('GT' + k0 + s, () => buildGun(k0, { pt: 't', sd: s })), ...at([-.05, .46, s * .18]), Ft, N, Rt, 1, t); }
+      for (const s of [-1, 1]) { const [Ft, Rt] = tn(F, r, BOXT[k0] ? 0 : s * .3 * smooth(.12, .88, fd)); R.put(this.lazy('GT' + k0 + s, () => buildGun(k0, { pt: 't', sd: s })), ...at([-.05, .46, s * .18]), Ft, N, Rt, 1, t); }
       if (!fd && !wr) R.put(this.lazy('GA' + k0, () => buildGun(k0, { pt: 'a' })), x, y0, y, f, n, r, 1, t); return;
     }
     const q = plain ? this.lazy('G' + d.look, () => buildGun(d.look)) : this.lazy(['G', d.look, u.id, L.length, ns, nw, wr ? 1 : 0, L.length ? L[L.length - 1].t : 0].join('_'), () => buildGun(d.look, { h: L.slice(-12).map(q => [q.y, q.z, q.c, q.he]), ns, nw, wr })); let [f, n, r] = this.basis(x, y, h); const t = this.tint(u);
