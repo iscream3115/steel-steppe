@@ -852,6 +852,16 @@ LANGS.en = {
  "자세": "Pose",
  "복장": "Uniform",
  "사격 기록": "Shot log",
-"작전": "Operations",
- "작전 전투": "Operation Battle"
+ "작전": "Operations",
+ "작전 전투": "Operation Battle",
+ "대기": "Waiting",
+ "전투를 그만둘까요?": "Break off the battle?",
+ "지금까지의 손실이 그대로 작전에 남고, 이곳은 적이 차지합니다. 저장하고 나가면 나중에 작전 지도에서 이어서 싸울 수 있습니다.": "Losses so far carry over to the operation, and the enemy takes this ground. If you save and leave, you can continue the battle later from the operation map.",
+ "그만두고 물러나기": "Break off and withdraw",
+ "저장하고 나가기": "Save and leave",
+ "작전 지도로 돌아갈까요?": "Return to the operation map?",
+ "아직 싸움이 시작되지 않았습니다. 전투 명령서로 돌아가 자동 판정에 맡길 수도 있습니다.": "The fighting has not started yet. You can go back to the battle order and leave it to automatic resolution.",
+ "작전 지도로": "To operation map",
+ "턴 계산이 끝난 뒤 저장할 수 있습니다": "You can save after the turn has been calculated",
+ "예비 {0}개 (자리가 나면 들어옴)": "reserve: {0} (enter as space opens)",
 };
