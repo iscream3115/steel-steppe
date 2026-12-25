@@ -33,14 +33,14 @@ function groundTexture(map, env) {
 // 정밀 모델의 전차장 해치 [x, z, 반지름] (포탑 축 기준)
 const HATCH = { t60: [.055, -.177, .28, .445] }; // [x, z, 반지름, 높이]. 높이는 해치 위로 손잡이가 솟은 모델에만 적는다
 class World {
-  constructor(R) { this.R = R; this.hitB = {}; this.saH = {}; this.dynB = {}; this.L = {}; this.po = {}; this.rel = {}; this.muz = {}; this.odo = {}; this.mk = new Set(); this.men = new Map(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.it = 0; this.ltm = 0; this.lrt = 0; this.fr = 0; }
+  constructor(R) { this.R = R; this.hitB = {}; this.saH = {}; this.dynB = {}; this.L = {}; this.po = {}; this.rel = {}; this.muz = {}; this.odo = {}; this.mk = new Set(); this.men = new Map(); this.shots = {}; this.thr = {}; this.grz = {}; this.mzl = {}; this.blast = []; this.it = 0; this.ltm = 0; this.lrt = 0; this.fr = 0; }
   // 필요할 때 한 번 만들어 두는 인스턴스 배치
   lazy(k, f) { return this.L[k] || (this.L[k] = this.R.batch(this.R.mesh(f()))); }
   // 화면에 그릴 모델: 정밀 모델이 준비됐으면 그것을, 아니면 기본 모델을 거리에 맞춰 고른다
   veh(k, d, hiQ) { const e = Ext.get(k, this.R); return e ? e.lod[d > 65 * hiQ ? 1 : 0] : this.vehicle(k, d > 130 * hiQ ? 1 : 0); }
   vehicle(k, lo) { const id = 'V' + k + lo; return this.L[id] || (this.L[id] = (() => { const m = lo ? buildVehicle(UNITS[k], lo) : vehModel(k), R = this.R; return { h: R.batch(R.mesh(m.h)), t: R.batch(R.mesh(m.t)), piv: m.piv, mz: m.mz }; })()); }
   setup(sim) {
-    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.mzl = {}; this.blast = []; this.mk.clear(); if (this.tf) this.tf.clear(); for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
+    const R = this.R, map = sim.map, c = sim.cfg, env = envFor(c); this.sim = sim; this.env = env; this.map = map; this.rel = {}; this.muz = {}; this.odo = {}; this.men.clear(); this.shots = {}; this.thr = {}; this.grz = {}; this.mzl = {}; this.blast = []; this.mk.clear(); if (this.tf) this.tf.clear(); for (const i in this.hitB) for (const b of this.hitB[i].b) if (b) R.drop(b); this.hitB = {}; this.saH = {}; HitDecal.cache.clear();
     R.clearStatic(); this.tex = groundTexture(map, env); R.setMap(map, this.tex, env);
     if (this.season !== c.season) { this.season = c.season; R.atlas(leafAtlas(c.season), 'leafT'); const P = buildProps(c.season); this.pm = {}; for (const k in P) this.pm[k] = R.mesh(P[k]); for (const k of IMP.K) this.pm[k].arr = P[k]; R.grove.bake(this.pm); for (const k of IMP.K) delete this.pm[k].arr; for (const k of ['tracer', 'flag', 'crater', 'grass', 'flower', 'hole', 'table', 'decT', 'decS']) { if (this.dynB[k]) R.dyn.splice(R.dyn.indexOf(this.dynB[k]), 1); this.dynB[k] = R.batch(this.pm[k]); } const D = this.dynB; D.tracer.cast = D.grass.cast = D.flower.cast = D.crater.cast = 0; D.decT.dec = D.decS.dec = 1; D.grass.keep = D.flower.keep = D.decT.keep = 1; }
     this.bc = new Int16Array(map.nx * map.ny).fill(-1); for (const b of map.bld) for (let j = b.j; j < b.j + b.h; j++) for (let i = b.i; i < b.i + b.w; i++) this.bc[j * map.nx + i] = b.id; this.cox = {}; this.bow = {}; this.cut = {}; this.aim = {};
@@ -63,6 +63,7 @@ class World {
     // 전장 밖: 땅 그림의 숲 자리에 먼 나무 모형을 심는다. 가까운 둘레만 조금 자세한 모형을 쓴다
     { const M = Terra.M - 40, st2 = 11; for (let j = 0, q = 0; j < (map.H + 2 * M) / st2; j++) for (let i = 0; i < (map.W + 2 * M) / st2; i++, q++) { const x = (i + hash2(q, 1, s)) * st2 - M, y = (j + hash2(q, 2, s)) * st2 - M, od = Math.max(-x, -y, x - map.W, y - map.H); if (od < 6 || hash2(q, 3, s) < od / 2200) continue; if (od > 24 ? Terra.wood(c, x, y) : fbm(x / 120, y / 120, s + 100) > .6) tree(x, y, q + 1e5, od); else if (hash2(q, 4, s) < .006) tree(x, y, q + 1e5, od); } }
     for (const b of map.bld) if (b.kind === 'wood' && hash2(b.id, 1, s) < .8) for (let e = 0; e < 4; e++) if (hash2(b.id, e + 2, s) < .5) { const a = e * Math.PI / 2, x = b.x + Math.cos(a) * (b.w * 4 + 4), y = b.y + Math.sin(a) * (b.h * 4 + 4); if (map.type(x, y) === T.GRASS || map.type(x, y) === T.TALL) R.putYaw(st('fence', x, y), x, R.hf(x, y), y, a + Math.PI / 2, 1, tint(b.id, e)); }
+    if (c.range) for (const d of RANGE.M) for (let y = 12; y < map.H; y += 58) { const x = map.rx(d); if (map.type(x, y) !== T.BLDG) R.putYaw(st('mark', x, y), x, R.hf(x, y), y, 0, 1, [1, 1, 1, 5]); }
     this.houses = map.bld.map(b => { map.wins(b); const h = buildHouse(b, s), mk = v => { if (!v.length) return null; const q = R.batch(R.mesh(v), true); q.own = 1; q.c = [b.x, b.z + 5, b.y, 26, 0]; R.putYaw(q, b.x, b.z, b.y, b.yaw, 1, [1, 1, 1, 5]); return q; }; return { b, w: mk(h.w), r: mk(h.r), rb: null }; });
     this.stRub = R.batch(this.pm.rubble, true); this.rubDone = {}; this.stRub0 = 0;
     for (const k of new Set(sim.units.filter(u => u.cls === 'veh').map(u => u.k))) { this.vehicle(k, 0); this.vehicle(k, 1); Ext.get(k, R); }
@@ -76,7 +77,7 @@ class World {
   // 화포 한 문. 그 시각까지의 탄흔과 파손을 모형에 반영한다
   // 외부 모델 화포. h: 포가 방향, a: 포신 방향, fd: 다리를 접은 정도(0 펼침, 1 다 접음), od: 바퀴가 굴러간 거리
   putGunX(e, u, x, y, h, a, rec, D) {
-    const R = this.R, G = e.gun, q = e.lod[Math.hypot(x - R.eye[0], y - R.eye[2]) > 65 * (R.q > 0 ? 1 : .55) ? 1 : 0], { t, ns = 0, nw = 0, wr = 0, fd = 0, od = 0, L = [] } = D; let [f, n, r] = this.basis(x, y, h), y0 = R.hf(x, y); const w = wr ? .5 : EXT_LUM, T = [w, w, w, Ext.roll(t[3], od)], W1 = [1, 1, 1, 0];
+    const R = this.R, G = e.gun, q = e.lod[Math.hypot(x - R.eye[0], y - R.eye[2]) * R.zk > 65 * (R.q > 0 ? 1 : .55) ? 1 : 0], { t, ns = 0, nw = 0, wr = 0, fd = 0, od = 0, L = [] } = D; let [f, n, r] = this.basis(x, y, h), y0 = R.hf(x, y); const w = wr ? .5 : EXT_LUM, T = [w, w, w, Ext.roll(t[3], od)], W1 = [1, 1, 1, 0];
     if (nw) { const k = nw * (wr ? .26 : .2), c = Math.cos(k), s = Math.sin(k), n2 = V3.add(V3.mul(n, c), V3.mul(r, s)); r = V3.sub(V3.mul(r, c), V3.mul(n, s)); n = n2; y0 -= .04; }
     let O = [x, y0, y]; const lf = .13 * smooth(0, .12, fd); if (lf) { const wy = gunWheel(UNITS[u.k].look), c = Math.cos(lf), s = Math.sin(lf), F = V3.sub(V3.mul(f, c), V3.mul(n, s)), N = V3.add(V3.mul(n, c), V3.mul(f, s)); O = V3.sub(V3.add(O, V3.mul(n, wy)), V3.mul(N, wy)); f = F; n = N; } // 다리를 들면 축을 중심으로 앞으로 기운다
     const at = p => V3.add(O, V3.add(V3.mul(f, p[0]), V3.add(V3.mul(n, p[1]), V3.mul(r, p[2] || 0)))), tn = (F, S, k) => { const c = Math.cos(k), s = Math.sin(k); return [V3.add(V3.mul(F, c), V3.mul(S, s)), V3.sub(V3.mul(S, c), V3.mul(F, s))]; }, put = (B, o, F, N, S) => B && R.put(B, ...o, F, N, S, 1, T);
@@ -171,7 +172,7 @@ class World {
   // v: 유닛별 보간 상태, tm: 재생 시각
   draw(v, M, tm, shown) {
     this.hitN = 0;
-    const R = this.R, sim = this.sim, map = this.map, eye = R.eye; const rt = performance.now() / 1000, dt = clamp(tm - this.ltm, 0, .5); this.it += clamp(rt - this.lrt, 0, .1); this.lrt = rt; this.ltm = tm; R.live = dt > 0; this.fr++; this.cold = 5; const FP = R.planes(R.VP), vis = (x, y, z, r) => !FP.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -r); const RD = [], occ = new Map(), CUT = this.cut || {}, W1 = [1, 1, 1, 0], far = (x, y, h = 0) => Math.hypot(x - eye[0], h - eye[1], y - eye[2]), hiQ = R.q > 0 ? 1 : .55;
+    const R = this.R, sim = this.sim, map = this.map, eye = R.eye; const rt = performance.now() / 1000, dt = clamp(tm - this.ltm, 0, .5); this.it += clamp(rt - this.lrt, 0, .1); this.lrt = rt; this.ltm = tm; R.live = dt > 0; this.fr++; this.cold = 5; const FP = R.planes(R.VP), vis = (x, y, z, r) => !FP.some(p => p[0] * x + p[1] * y + p[2] * z + p[3] < -r); const RD = [], occ = new Map(), CUT = this.cut || {}, W1 = [1, 1, 1, 0], far = (x, y, h = 0) => Math.hypot(x - eye[0], h - eye[1], y - eye[2]), hiQ = (R.q > 0 ? 1 : .55) / R.zk;
     for (const u of sim.units) {
       const s = v[u.id], cr = s.car >= 0 ? sim.units[s.car] : null, vs = s.st === ST.RIDE ? !!cr && shown(cr, v[s.car]) : shown(u, s); if (u.wk && tm >= u.wk.t && (vs || u.wk.seen)) { u.wk.seen = 1; this.putGun(u, u.wk.x, u.wk.y, u.wk.h, tm, 0, [.6, .6, .6], { x: u.wk.x, y: u.wk.y, h: u.wk.h, fold: u.wk.fd || 0 }); } if (!vs) { delete this.muz[u.id]; continue; } const d = UNITS[u.k];
       if (s.st === ST.OFF || s.st === ST.GONE) continue;
@@ -210,6 +211,7 @@ class World {
         else if (p === POSE.WCL) { q = 'wclutch'; if (m.kind !== 'wclutch') m.hit(-Math.cos(a), -Math.sin(a), .8); }
         if (hurt) { /* 제 동작을 한다 */ } else if (s.st === ST.SURR) { q = 'surr'; hold = 0; } else if (still && od < cre && s.st < ST.SURR) { if (emp && !d.mort) { q = 'gunner'; ha = m.tb ? a : s.tur; } else q = 'crew'; hold = 0; }
         if (gn && s.fold > 0 && !hurt && s.st < ST.PIN && p === POSE.WALK) { const S = this.sim.pushSlot(u, od, s.n, s.fold), c = Math.cos(s.h), z = Math.sin(s.h); if (S.length > 2 && Math.hypot(s.x + c * S[0] - z * S[1] - x, s.y + z * S[0] + c * S[1] - y) < .5) { const X = s.x + c * S[2] - z * S[3] - x, Y = s.y + z * S[2] + c * S[3] - y; m.ht = [X * Math.cos(a) + Y * Math.sin(a), S[4], -X * Math.sin(a) + Y * Math.cos(a), od < 2 && s.n > 2 ? 1 : 0]; q = 'push'; hold = 0; } } // 포에 붙어 민다
+        const G0 = this.grz[key]; if (G0 && tm >= G0[0] && tm < G0[0] + .3 && m.gzT !== G0[0]) { m.gzT = G0[0]; if (!hurt) m.hit(Math.cos(G0[1]), Math.sin(G0[1]), .6); } // 탄이 스치면 움찔한다
         const T0 = this.thr[key], E0 = this.mle && this.mle[key]; if (E0 !== undefined && tm >= E0 && tm < E0 + .9 && !hurt && s.st < ST.SURR) { q = 'stab'; m.mle = E0; } if (T0 !== undefined && tm >= T0 && tm < T0 + 1.5 && q !== 'surr') { q = 'throw'; m.thr = T0; }
         const S0 = this.shots[key]; m.sh = S0 && tm >= S0[0] && tm < S0[0] + 4 ? S0 : null; m.fire = !!m.sh; const am = this.aim[key]; m.am = am && tm > am[0] - .3 && tm < am[0] + am[3] ? angDiff(m.a, Math.atan2(am[2] - y, am[1] - x)) : null; if (still && m.am !== null && Math.abs(m.am) < .3) m.am = null; m.rel = this.rel[key]; m.act = gn ? s.recT + od * .25 : emp ? s.recT || S0 && S0[0] : -9;
         m.bore = b && b.kind === 'wood' ? 1.13 : .97; const pt = am && m.am === null && tm > am[0] - .3 && tm < am[0] + am[3] ? clamp((R.hf(am[1], am[2]) + 1 - h0 - (hole ? .5 : 1)) / Math.max(6, Math.hypot(am[1] - x, am[2] - y)), -.35, .3) : 0; m.pit = (m.pit || 0) + (pt - (m.pit || 0)) * (1 - Math.exp(-dt * 6)); const HH = m.tb && od === 0 && still ? (q, w) => H(q, w) + m.tb : H;
@@ -275,7 +277,7 @@ class FX {
     const R = this.R, t = e.t, A = this.A, hf = R.hf, W = R.W, near = (x, z) => Math.hypot(x - R.eye[0], z - R.eye[2]), rnd = k => (Math.random() - .5) * k, soil = R.env.snow ? [.8, .82, .85] : R.env.wet > .5 ? [.3, .24, .18] : [.48, .39, .28];
     if (e.k === 'sa') {
       const w = SA[e.w], u = sim.units[e.u], n = e.n || w.b, D = dist2d(e.x, e.y, e.tx, e.ty) || 1, dx = (e.tx - e.x) / D, dz = (e.ty - e.y) / D, gy = [POSE.PRONE, POSE.CRAWL].includes(e.p) ? .3 : e.p === POSE.KNEEL ? 1.05 : e.p === POSE.HOLE ? .8 : 1.35, bl = u.cls === 'veh' ? null : gy, fx = .33 + w.len / 1000 - .34, em = (e.w[0] === 'h' || e.w === 'maxim' || u.cls === 'veh') && W.muz[u.id];
-      W.shots[e.u + ',' + e.i] = [t, n, w.rpm ? 60 / w.rpm : .45]; const mm = e.i >= 0 && !em && W.mzl[e.u + ',' + e.i], m0 = em && u.cls !== 'veh' ? em.slice() : mm ? mm.slice() : [e.x + dx * (u.cls === 'veh' ? 1.6 : fx), sim.map.hAt(e.x, e.y) + (bl === null ? UNITS[u.k].dim[2] * .75 : sim.floor(u) + bl), e.y + dz * (u.cls === 'veh' ? 1.6 : fx)], y1 = hf(e.tx, e.ty) + .8, gap = w.rpm ? 60 / w.rpm : .45, cl = near(e.x, e.y);
+      W.shots[e.u + ',' + e.i] = [t, n, w.rpm ? 60 / w.rpm : .45]; const mm = e.i >= 0 && !em && W.mzl[e.u + ',' + e.i], m0 = em && u.cls !== 'veh' ? em.slice() : mm ? mm.slice() : [e.x + dx * (u.cls === 'veh' ? 1.6 : fx), sim.map.hAt(e.x, e.y) + (bl === null ? UNITS[u.k].dim[2] * .75 : sim.floor(u) + bl), e.y + dz * (u.cls === 'veh' ? 1.6 : fx)], y1 = hf(e.tx, e.ty) + .8, gap = w.rpm ? 60 / w.rpm : .45, cl = near(e.x, e.y) * R.zk; // 배율로 당겨 보면 그만큼 가까이 있는 것처럼 자세히 그린다
       const key = e.u + ',' + e.i; if (e.i >= 0) W.aim[key] = [t, e.tx, e.ty, n * gap + 2.2];
       const bp = i => e.b && e.b.length > i * 4 + 3 ? [e.b[i * 4], e.b[i * 4 + 2], e.b[i * 4 + 1], e.b[i * 4 + 3]] : [e.tx, y1 - .7, e.ty, 1]; // 시뮬레이션이 계산한 그 탄의 끝점
       for (let i = 0; i < n; i++) { const dl = i * gap, tc = w.rpm ? (i % 4 === 0) : Math.random() < .12, V = see(e.u);
@@ -285,7 +287,7 @@ class FX {
           const q = u.cls === 'veh' ? (e.bw && W.bow[u.id] || W.cox[u.id]) : em ? W.muz[u.id] : W.mzl[key], ok = q && (q.t === undefined || Math.abs(tm - q.t) < .12), p = ok ? [q[0], q[1], q[2]] : m0, vx = ok && q.v ? q.v[0] : 0, vz = ok && q.v ? q.v[1] : 0;
           const cc = u.s === GE ? [1.5, 1.15, .5] : [.7, 1.45, .6], b = bp(i), dd = Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]) || 1, ft = dd / w.mv;
           if (tc) { this.tr.push({ t: t + dl, d: ft, a: p, b, c: cc, l: 9, w: .8 }); if (b[3] === 1 && dd > 60 && Math.random() < .4) { const a = Math.random() * .5 - .25, L = 40 + Math.random() * 110, ux = (b[0] - p[0]) / dd, uz = (b[2] - p[2]) / dd; this.tr.push({ t: t + dl + ft, d: L / (w.mv * .4), a: b.slice(0, 3), b: [b[0] + (ux - uz * a) * L, b[1] + L * (.1 + Math.random() * .35), b[2] + (uz + ux * a) * L], c: cc, l: 5, w: .55 }); } }
-          else if (V && cl < 160) this.tr.push({ t: t + dl, d: ft, a: p, b, c: [.5, .48, .42], l: 3.5, w: .22 }); // 예광탄이 아닌 탄은 희미하게만 보인다
+          else if (V && cl < 320) this.tr.push({ t: t + dl, d: ft, a: p, b, c: [.5, .48, .42], l: 3.5, w: .22 }); // 예광탄이 아닌 탄은 희미하게만, 320m 안에서만 보인다
           if (V && cl < 420) { this.add(tm, .05, V3.add(p, [dx * .04, 0, dz * .04]), [dx * 2 + vx, 0, dz * 2 + vz], 0, .16, .34, [1.4, .95, .4], .9, { glow: 1 }); if (cl < 160) { this.add(tm, .5 + Math.random() * .5, p, [dx * 2.2 + rnd(.6) + vx * .4, .35, dz * 2.2 + rnd(.6) + vz * .4], 0, .05, .42, [.72, .71, .68], .16, { dr: 4 }); this.light(tm, .05, p, 9, [5, 3.2, 1.3]); } if (cl < 45) { const bk = u.cls === 'veh' ? .1 : w.len / 1000 - .4; this.add(tm, 1.1, [p[0] - dx * bk, p[1], p[2] - dz * bk], [-dz * (1.4 + Math.random()) + vx, 1.6 + Math.random(), dx * (1.4 + Math.random()) + vz], -9.8, .014, .014, [.85, .62, .25], 1, { hard: 1 }); } }
         });
         if (hb[3] && near(hb[0], hb[2]) < 450) this.strike(t + dl + hd, hb, dx, dz, soil, near(hb[0], hb[2]), i * gap + hd); }
@@ -293,6 +295,7 @@ class FX {
       this.bullets(e, t, sim, m0, n, gap, w.mv);
     } else if (e.k === 'rel') { const d = e.d || 0; W.rel[e.u + ',' + e.i] = [t + d, t + d + SA[e.w].rl]; if (see(e.u) && near(e.x, e.y) < 45) A.reload(e.w, e.x, hf(e.x, e.y) + 1, e.y, d); }
     else if (e.k === 'thr') W.thr[e.u + ',' + e.i] = t;
+    else if (e.k === 'grz') W.grz[e.u + ',' + e.i] = [t + e.d, e.a];
     else if (e.k === 'mle') { (W.mle || (W.mle = {}))[e.u + ',' + e.i] = t; if (near(e.x, e.y) < 90) this.late(t + .28, () => A.melee(e.x, hf(e.x, e.y) + 1.2, e.y)); }
     else if (e.k === 'gun') {
       this.late(t, tm => { const t = tm; const g = GUN[e.g], u = sim.units[e.u], ca = Math.cos(e.a), sa = Math.sin(e.a), vv = u.cls === 'veh' && W.cox[u.id] ? W.cox[u.id].v : [0, 0], M = u.cls !== 'inf' && W.muz[u.id], x = M ? M[0] : e.x + ca, z = M ? M[2] : e.y + sa, y = M ? M[1] : e.z0, s = g.cal / 75;
@@ -320,6 +323,7 @@ class FX {
   }
   // 탄 하나가 박히는 자리. k: 1 땅 2 벽 3 나무 4 사람 6 방패 (5 차량은 bullets 에서)
   strike(t, b, dx, dz, soil, nr, dl) {
+    if (b[3] === 7) { this.add(t, .4, [b[0], b[1], b[2]], [dx * .6, .4, dz * .6], -1, .04, .24, [.5, .46, .38], .45, { dr: 3 }); b = [b[0] + dx * 1.1, b[1], b[2] + dz * 1.1, 1]; } // 스친 탄: 옷에서 먼지가 일고 바로 뒤 땅에 박힌다
     const R = this.R, k = b[3], rnd = q => (Math.random() - .5) * q, p = [b[0], b[1], b[2]], far = nr > 200;
     if (k === 1) {
       if (R.W.map.type(p[0], p[2]) === T.WATER) { this.add(t, .55, p, [rnd(.4), 3.4, rnd(.4)], -9.8, .07, .3, [.85, .9, .93], .7, { dr: .5 }); return; }
@@ -365,6 +369,7 @@ class FX {
     list.sort((a, b) => b[0] - a[0]); let i = 0; for (const p of list) for (let k = 1; k < 11; k++) B[i++] = p[k]; this.n = n;
     this.lt = this.lt.filter(l => tm < l.t + l.d); for (const l of this.lt) { if (tm < l.t) continue; const k = 1 - (tm - l.t) / l.d; LT.push({ p: l.p, r: l.r, c: V3.mul(l.c, k * k) }); } const pw = l => (l.c[0] * l.r) / (6 + Math.hypot(l.p[0] - R.cam.x, l.p[2] - R.cam.y)); R.lights = LT.sort((a, b) => pw(b) - pw(a)).slice(0, 10);
     this.tr = this.tr.filter(q => tm < q.t + q.d + .1); for (const q of this.tr) { const s = tm - q.t; if (s < 0 || s > q.d) continue; const X = q.bl ? Math.min(q.L, balX(q.bl, s)) : 0, k = q.bl ? X / q.L : s / q.d, d = V3.sub(q.b, q.a), l = V3.dot(d, d) ** .5 || 1, p = V3.add(q.a, V3.mul(d, k)); let f = V3.mul(d, 1 / l); if (q.bl) { const h = balY(q.bl, q.L); p[1] += k * h - balY(q.bl, X); f = V3.norm(V3.add(f, [0, h / q.L - balS(q.bl, X), 0])); } // 포물선을 따라 날며 점점 느려진다
-      if (q.smk && Math.random() < .7) this.add(tm, 1.4, p.slice(), [0, .3, 0], 0, .1, .5, [.8, .79, .76], .35); const dc = Math.hypot(p[0] - R.eye[0], p[1] - R.eye[1], p[2] - R.eye[2]), w = q.w * Math.max(.6, dc / 85), r = V3.norm(V3.cross(f, [0, 1, 0])); R.put(R.W.dynB.tracer, p[0], p[1], p[2], V3.mul(f, Math.min(q.l, l * k + .3)), V3.mul(V3.cross(r, f), w), V3.mul(r, w), 1, [q.c[0], q.c[1], q.c[2], 4]); }
+      if (q.smk && Math.random() < .7) this.add(tm, 1.4, p.slice(), [0, .3, 0], 0, .1, .5, [.8, .79, .76], .35); const dc = Math.hypot(p[0] - R.eye[0], p[1] - R.eye[1], p[2] - R.eye[2]) * R.zk, far = q.bl ? 0 : smooth(80, 360, dc), w = q.w * Math.max(.6, dc / 85) * (1 + far * .8), len = q.l * (1 + far * .7), br = 1 + far * .3, // 먼 총탄은 한 화소보다 가늘어져 사라지므로 조금 굵고 길고 밝게 그린다
+        r = V3.norm(V3.cross(f, [0, 1, 0])); R.put(R.W.dynB.tracer, p[0], p[1], p[2], V3.mul(f, Math.min(len, l * k + .3)), V3.mul(V3.cross(r, f), w), V3.mul(r, w), 1, [q.c[0] * br, q.c[1] * br, q.c[2] * br, 4]); }
   }
 }
