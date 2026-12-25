@@ -4,14 +4,14 @@
 const OPMAP = {}, OPS = {};
 const OP = (() => {
   const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  const PHASE = ['새벽', '낮', '저녁', '밤'];
+  const PHASE = [TR('새벽'), TR('낮'), TR('저녁'), TR('밤')];
   // 화기 한 문의 몫. 같은 무기는 어느 진영이 써도 같다. s: 보병에게, h: 전차에게, 이름은 화면에 쓴다
   const EQ = {
-    rifle: { s: .01, h: 0 }, mg34: { s: .11, h: 0, n: 'MG 34' }, dp: { s: .08, h: 0, n: 'DP 기관총' }, maxim: { s: .14, h: 0, n: '맥심 기관총' },
-    mor5: { s: .1, h: 0, n: '5cm 박격포' }, mor8: { s: .32, h: 0, n: '8cm 박격포' }, mor12: { s: .5, h: 0, n: '120mm 박격포' },
-    ig75: { s: .5, h: .1, n: '7.5cm 보병포' }, rg76: { s: .5, h: .15, n: '76mm 연대포' }, p45: { s: .15, h: .25, n: '45mm 대전차포' },
-    p37: { s: .1, h: .14, n: '3.7cm 대전차포' }, p50: { s: .2, h: .5, n: '5cm 대전차포' }, f88: { s: 1, h: 1.4, n: '8.8cm 고사포' },
-    stug: { s: 1.1, h: .5, n: '3호 돌격포', v: 1 }, t34: { s: 1.2, h: .5, n: 'T-34', v: 1 }, t70: { s: .45, h: .15, n: 'T-70', v: 1 }
+    rifle: { s: .01, h: 0 }, mg34: { s: .11, h: 0, n: 'MG 34' }, dp: { s: .08, h: 0, n: TR('DP 기관총') }, maxim: { s: .14, h: 0, n: TR('맥심 기관총') },
+    mor5: { s: .1, h: 0, n: TR('5cm 박격포') }, mor8: { s: .32, h: 0, n: TR('8cm 박격포') }, mor12: { s: .5, h: 0, n: TR('120mm 박격포') },
+    ig75: { s: .5, h: .1, n: TR('7.5cm 보병포') }, rg76: { s: .5, h: .15, n: TR('76mm 연대포') }, p45: { s: .15, h: .25, n: TR('45mm 대전차포') },
+    p37: { s: .1, h: .14, n: TR('3.7cm 대전차포') }, p50: { s: .2, h: .5, n: TR('5cm 대전차포') }, f88: { s: 1, h: 1.4, n: TR('8.8cm 고사포') },
+    stug: { s: 1.1, h: .5, n: TR('3호 돌격포'), v: 1 }, t34: { s: 1.2, h: .5, n: 'T-34', v: 1 }, t70: { s: .45, h: .15, n: 'T-70', v: 1 }
   };
   const TYPE = { inf: { mp: 18, off: 1 }, mot: { mp: 18, off: 1 }, eng: { mp: 18, off: 1 }, rec: { mp: 20, off: 1.1 }, tank: { mp: 20, off: 1.9 }, at: { mp: 12, off: 1.7 } };
   const STACK = 6, FIT = 22; // 한 칸의 한도(중대 1, 대대 2, 연대 5), 이보다 조직력이 낮으면 공격하지 못한다
@@ -20,7 +20,7 @@ const OP = (() => {
   class Op {
     constructor(def, o = {}) {
       this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map];
-      if (o.load) { this.S = JSON.parse(o.load); return; }
+      if (o.load) { this.S = JSON.parse(o.load); for (const u of this.S.units) if (u.src) u.n = this.name(u); return; } // 언어를 바꾸고 이어해도 이름이 맞게
       const n = this.w * this.h, S = this.S = { v: 2, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
       for (const u of def.units) if (!u.t) this.put(u);
@@ -45,11 +45,14 @@ const OP = (() => {
     }
     // ---- 부대 ----
     put(q) {
-      const S = this.S, u = { id: q.id, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, res: 0, prep: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
+      const S = this.S, u = { id: q.id, src: q.id, cut: 0, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, res: 0, prep: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
       if (!(u.g in S.pri)) S.pri[u.g] = 1;
       if (q.dug) { const i = this.i(u.x, u.y); S.fort[u.s][i] = Math.max(S.fort[u.s][i], q.dug); }
       S.units.push(u); return u;
     }
+    // 부대의 이름. src: 갈라져 나온 처음 부대, cut: 떼어 낸 번호
+    name(u) { const q = this.d.units.find(q => q.id === u.src), n = q ? q.n : u.n; return u.cut ? TR`${n} / 떼어 낸 중대 ${u.cut}` : n; }
+    group(g) { return (this.d.gn || {})[g] || g; }
     at(x, y, s) { return this.S.units.filter(u => u.x === x && u.y === y && (s === undefined || u.s === s)); }
     unit(id) { return this.S.units.find(u => u.id === id); }
     mine(u) { return u.s === this.S.me && !(u.ai && this.S.me === 1); } // 양옆 소련 사단은 플레이어가 소련군일 때도 AI가 움직인다
