@@ -78,8 +78,6 @@ class FxArt {
   bind(P) { const gl = this.R.gl; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.a); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.b); gl.uniform1i(P.u.uFA, 5); gl.uniform1i(P.u.uFB, 6); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.R.sm); gl.uniform1i(P.u.uShRaw, 13); }
 }
 // 사건마다의 움직임. world.js 의 FX.handle 과 build 가 부른다
-// 그리는 구덩이 반지름. 시뮬레이션의 값은 포탄에 맞춘 식이라 큰 폭탄에서는 실제(250kg 이면 지름 12m 안팎)보다 훨씬 커진다
-const craterR = r => r < 4.5 ? r : 4.5 + (r - 4.5) * .16;
 const FxLib = {
   soilC(R) { return R.env.snow ? [.8, .82, .85] : R.env.wet > .5 ? [.3, .24, .18] : [.48, .39, .28]; },
   // 뭉게연기 하나. h: 처음의 뜨거움, hl: 식는 데 걸리는 시간
