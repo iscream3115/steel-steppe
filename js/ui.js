@@ -199,7 +199,7 @@ const UI = {
 
 const Menu = {
   sc: SCENARIOS[0], side: 0, mode: 'wego', q: { side: 1, type: 'attack', y: 43.55, theme: 'village', weather: 'clear', pts: 1300, mode: 'wego', xp: 2, buy: [], arty: [] },
-  TABS: [['sc', TR('시나리오')], ['qb', TR('즉석 전투')], ['save', TR('이어하기')], ['rng', TR('사격장')], ['arm', TR('병기고')], ['help', TR('야전 교범')]],
+  TABS: [['sc', TR('시나리오')], ['op', TR('작전')], ['qb', TR('즉석 전투')], ['save', TR('이어하기')], ['rng', TR('사격장')], ['arm', TR('병기고')], ['help', TR('야전 교범')]],
   keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } },
   saved() { try { return localStorage.getItem('steppe.save'); } catch (e) { return null; } },
   // 왼쪽은 접어 둔 표지(제목, 차례, 설정), 오른쪽은 그 화면의 종이. 뒤에는 그때의 작전 지도를 편다
@@ -209,17 +209,17 @@ const Menu = {
       $('#m-g').onchange = e => { Game.R.q = +e.target.value; Game.W.gc = null; this.keep('steppe.gfx', e.target.value); }; $('#m-v').oninput = e => { Game.A.setVol(+e.target.value); this.keep('steppe.vol', e.target.value); }; $('#m-l').onchange = e => { this.keep('steppe.lang', e.target.value); if (new URLSearchParams(location.search).has('lang')) location.search = '?lang=' + e.target.value; else location.reload(); }; $('#wl').onclick = e => { const b = e.target.closest('[data-i]'); if (b) this.pick(b.dataset.i); };
     }
     if (setH($('#menu .tabs'), this.TABS.filter(t => t[0] !== 'save' || sv).map(t => `<button class="p ${t[0] === tab ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join(''))) m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => b.dataset.t === 'save' ? this.load(b) : this.show(b.dataset.t));
-    const arm = tab === 'arm'; m.className = 'va menu' + (arm ? ' arm' : ''); $('#menu .r').hidden = !arm; if (Game.arm && !arm) Armory.close(); UI.skin(tab === 'sc' ? this.side : tab === 'qb' ? this.q.side : tab === 'rng' ? this.rq.side : 0);
-    if (arm) { setH($('#wl'), ''); Game.arm ? Armory.list() : Armory.open(); } else ({ sc: () => this.scen(), qb: () => this.quick(), rng: () => this.range(), help: () => this.help() })[tab]();
+    const arm = tab === 'arm'; m.className = 'va menu' + (arm ? ' arm' : ''); $('#menu .r').hidden = !arm; if (Game.arm && !arm) Armory.close(); UI.skin(tab === 'sc' ? this.side : tab === 'qb' ? this.q.side : tab === 'rng' ? this.rq.side : tab === 'op' ? OpView.side : 0);
+    if (arm) { setH($('#wl'), ''); Game.arm ? Armory.list() : Armory.open(); } else ({ sc: () => this.scen(), op: () => OpView.page(), qb: () => this.quick(), rng: () => this.range(), help: () => this.help() })[tab]();
   },
   load(b) { try { Game.resume(this.saved()); } catch (e) { console.error(e); b.textContent = TR('저장 파일을 읽지 못했습니다'); } },
   // 종이를 새로 쓰되 읽던 자리는 지킨다
   put(cls, l, r) { const f = $('#fs'), p = $('#mp'), K = {}; document.querySelectorAll('#menu [data-k]').forEach(e => K[e.dataset.k] = e.scrollTop); f.className = 'p list ' + cls; f.innerHTML = l; p.innerHTML = r; document.querySelectorAll('#menu [data-k]').forEach(e => { e.scrollTop = K[e.dataset.k] || 0; }); },
-  pick(i) { this.sc = SCENARIOS.find(q => q.id === i); this.ht = 0; this.scen(); },
+  pick(i) { const s = SCENARIOS.find(q => q.id === i); if (!s) return; this.sc = s; this.ht = 0; this.scen(); },
   // 벽의 작전 지도. s 가 벌어진 때의 지도를 펴고, pins 면 그 지도에 드는 시나리오를 번호 핀으로 꽂는다
   wall(s, pins, cap = 1) {
     const [id, px, py] = Paper.at(s), vw = innerWidth / UI.z, h = innerHeight / UI.z, n = document.documentElement.classList.contains('nar'), k = n ? .68 : Math.max(.8, (vw - 934) / 2016), W = 2100 * k, H = 1623 * k, a = n ? 260 : 340, b = vw - (n ? 494 : 594), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), x = cl((a + b) / 2 - px * k, b - 16 - W, a + (n ? 58 : 66)), y = cl(h * .46 - py * k, h - 16 - H, 16);
-    setH($('#wl'), `<div class="wall"><div class="sheet" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px;background-image:url(maps/${id}.webp)">${pins ? SCENARIOS.map((q, i) => { const p = Paper.AT[q.id]; return p && p[0] === id ? `<button class="pin ${q === s ? 'on' : ''}" data-i="${q.id}" style="left:${p[1] * k}px;top:${p[2] * k}px" title="${q.name}" aria-label="${q.name}"><b>${i + 1}</b>${q === s ? `<span>${q.name}</span>` : ''}</button>` : ''; }).join('') : ''}</div></div>${cap ? `<div class="p cap" style="left:${(a + b) / 2}px"><b>${Paper.SHEET[id][1]}</b><span>${Paper.SHEET[id][0]}</span></div>` : ''}`);
+    setH($('#wl'), `<div class="wall"><div class="sheet" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px;background-image:url(maps/${id}.webp)">${pins ? (pins.length ? pins : SCENARIOS).map((q, i) => { const p = Paper.AT[q.id]; return p && p[0] === id ? `<button class="pin ${q === s ? 'on' : ''}" data-i="${q.id}" style="left:${p[1] * k}px;top:${p[2] * k}px" title="${q.name}" aria-label="${q.name}"><b>${i + 1}</b>${q === s ? `<span>${q.name}</span>` : ''}</button>` : ''; }).join('') : ''}</div></div>${cap ? `<div class="p cap" style="left:${(a + b) / 2}px"><b>${Paper.SHEET[id][1]}</b><span>${Paper.SHEET[id][0]}</span></div>` : ''}`);
   },
   sel(id, a, v, n) { return `<label><span>${n}</span><select id="${id}">${a.map(q => `<option value="${q[0]}" ${String(q[0]) === String(v) ? 'selected' : ''}>${q[1]}</option>`).join('')}</select></label>`; },
   box(k, a, v) { return `<span class="pick">${a.map(q => `<button data-${k}="${q[0]}" class="${q[0] === v ? 'on' : ''}" aria-pressed="${q[0] === v}">${q[1]}</button>`).join('')}</span>`; },

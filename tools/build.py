@@ -4,7 +4,7 @@ import os, shutil, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'dist'); O = os.path.join(D, 'SteelSteppe')
 if os.path.isdir(O): shutil.rmtree(O)
 os.makedirs(os.path.join(O, 'js')); shutil.copytree(os.path.join(R, 'maps'), os.path.join(O, 'maps'))
-for f in ['index.html', 'style.css', 'NOTICE.txt']: shutil.copy2(os.path.join(R, f), O)
+for f in ['index.html', 'style.css', 'op.css', 'op.html', 'NOTICE.txt']: shutil.copy2(os.path.join(R, f), O)
 for f in sorted(os.listdir(os.path.join(R, 'js'))):
     if f.endswith('.js'): shutil.copy2(os.path.join(R, 'js', f), os.path.join(O, 'js'))
 T = [('한국어', '압축을 모두 푼 뒤 index.html 을 더블클릭합니다. 압축 파일 안에서 바로 열면 실행되지 않습니다. PC의 크롬이나 엣지 최신판을 권합니다. 설치와 인터넷 연결은 필요 없습니다. 조작법은 F1. 언어는 메뉴의 Language 에서 바꿉니다.'),

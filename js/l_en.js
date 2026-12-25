@@ -852,4 +852,5 @@ LANGS.en = {
  "자세": "Pose",
  "복장": "Uniform",
  "사격 기록": "Shot log",
+"작전": "Operations"
 };
