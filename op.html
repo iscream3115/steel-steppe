@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>강철 초원 — 작전 (시제품)</title><link rel="stylesheet" href="op.css"></head>
+<body>
+<header><b id="o-name"></b><span id="o-date"></span><span id="o-wx"></span><span id="o-art"></span>
+  <nav><button id="b-sup" aria-pressed="false">보급로</button><button id="b-help">도움말</button><button id="b-quit">처음으로</button><button id="b-go" class="main">턴 진행</button></nav></header>
+<main><aside id="left"><section id="sel"></section><section id="pri"></section></aside>
+  <div id="field"><canvas id="map"></canvas></div>
+  <aside id="right"><h2>보고</h2><div id="rep" aria-live="polite"></div></aside></main>
+<div id="tip" hidden></div><div id="dlg"></div>
+<script src="js/op.js"></script><script src="js/op_ai.js"></script><script src="js/op_polunino_map.js"></script><script src="js/op_polunino.js"></script><script src="js/opview.js"></script>
+</body></html>

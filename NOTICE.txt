@@ -4,4 +4,6 @@
 Stability AI Community License: https://stability.ai/license
 일부 차량과 화포 모델: Meshy(https://www.meshy.ai)로 만든 뒤 줄이고 고쳤다.
 
+작전 지도(폴루니노): 도로, 물길, 철도, 숲은 (c) OpenStreetMap contributors, Open Database License(https://www.openstreetmap.org/copyright). 고도는 AWS Terrain Tiles(https://registry.opendata.aws/terrain-tiles/)에서 뽑았다.
+
 시나리오는 실제 상황에서 착상한 가상의 교전이다.
