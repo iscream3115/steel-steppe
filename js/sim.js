@@ -7,7 +7,7 @@ const POSE = { STAND: 0, RUN: 1, KNEEL: 2, PRONE: 3, DEAD: 4, WALK: 5, CRAWL: 6,
 const US = 19, MS = 6;
 const LIGHT = .3; // 근접전에서 맞은 병사 가운데 경상의 비율
 // 탄이 몸에 닿았을 때의 굴림. 그림에 없는 작은 땅의 굴곡과 장구류 때문에 스치고 끝날 확률: 엎드려 가만히 있으면 높고, 서서 움직이면 낮다
-const GRAZE = { prone: .34, low: .25, up: .18, crawl: .26, move: .15 }, GLIGHT = .27; // GLIGHT: 경상이 될 확률. 나머지는 전투불능
+const GRAZE = { prone: .44, low: .34, up: .25, crawl: .35, move: .23 }, GDOWN = .08, GLIGHT = .31, FLOW = .17, FMID = .5; // GDOWN: 사격에 눌린 병사가 몸을 더 낮춘 몫. FLOW, FMID: 엎드리거나 앉은 병사가 파편에 드러나는 정도. GLIGHT: 경상이 될 확률. 나머지는 전투불능
 // 자세별로 드러나는 몸: [반폭, 아래, 위, 총구 높이] (m)
 const MBODY = [[.24, 0, 1.72, 1.4], [.25, 0, 1.6, 1.2], [.25, 0, 1.12, 1.05], [.26, 0, .34, .3], null, [.24, 0, 1.7, 1.25], [.27, 0, .42, .3], [.25, 0, 1.2, 1.05], [.24, 0, 1.72, 1.42], [.2, 0, .42, .3], [.16, 0, .1, .2], [.23, .9, 1.65, 1.35], null, null, null, [.26, 0, 1, 1], [.25, -.2, .92, .75], [.25, 0, 1.6, 1.3], [.25, 0, 1.4, 1.2]];
 // 자세별 눈높이와 눈에 띄는 정도
@@ -213,7 +213,7 @@ class Sim {
   // 총에 맞은 병사: 스치거나, 경상(움켜쥐었다가 다시 싸운다)이거나, 전투불능(즉사하거나, 눕거나, 앉거나, 기어서 물러난다). far: 사격에 맞았다 (근접전은 스치지 않는다). 스쳤으면 1을 돌려준다
   shotAt(u, i, src, far, fa) { // fa: 쏜 부대가 없을 때(항공 기총) 탄이 날아온 쪽
     const m = u.men[i], r = this.rng, t = this.t; if (!m || !m.ok) return; const from = fa ?? Math.atan2(this.units[src].y - m.y, this.units[src].x - m.x);
-    const q = far ? r.range(0, 1) : 1, g = far ? this.graze(m) : 0; if (q < g) { this.addSupp(u, 6); m.cd += r.range(.6, 1.6); return 1; }
+    const q = far ? r.range(0, 1) : 1, g = far ? this.graze(m) + (u.supp > 45 ? GDOWN : 0) : 0; if (q < g) { this.addSupp(u, 6); m.cd += r.range(.6, 1.6); return 1; }
     if (!m.wl && (far ? q < g + GLIGHT : r.chance(LIGHT))) { m.wl = r.chance(.6) ? 'arm' : 'leg'; m.wu = +(t + r.range(6, 14)).toFixed(1); m.w0 = t; m.cd = Math.max(m.cd, m.wu - t); this.addSupp(u, 6); u.mor -= 22 / u.men.length; return; }
     if (r.chance(.55)) this.wound(m, from + Math.PI);
     this.casualty(u, i, src);
@@ -1041,7 +1041,7 @@ class Sim {
         const p = .92 * Math.exp(-Math.pow(q / (R * (rm ? .6 : .42)), 1.6)) * (low ? .42 + .5 * Math.exp(-q / (R * .15)) : mid ? .7 : 1) * (1 - (m.cv || 0) * (m.v > .3 ? 0 : .1)) * cv;
         if (r.chance(p)) { this.blastAt(u, i, side !== u.s ? src : -1, x, y, q / R); if (!this.active(u)) break; continue; }
         // 파편: 거리의 제곱에 반비례해 성겨진다. 낮은 자세, 구덩이, 땅의 굴곡과 벽이 막는다
-        let A = pit ? (air ? .5 : m.p === POSE.HOLED ? .02 : .1) : low ? (air ? .8 : .24) : mid ? .62 : 1; if (bl) A *= bl === hb ? .5 * Math.pow(.12, Math.abs(Math.round((m.z || 0) / 3) - bf)) : .1; else A *= wood ? .7 : fort && !pit ? .6 : 1 - cov * .6;
+        let A = pit ? (air ? .5 : m.p === POSE.HOLED ? .02 : .1) : low ? (air ? .8 : FLOW) : mid ? FMID : 1; if (bl) A *= bl === hb ? .5 * Math.pow(.12, Math.abs(Math.round((m.z || 0) / 3) - bf)) : .1; else A *= wood ? .7 : fort && !pit ? .6 : 1 - cov * .6;
         if (A > .03 && q > 4 && !bl && !M.ground(x, y, z0, m.x, m.y, M.hAt(m.x, m.y) + (low ? .25 : 1))) A *= .12;
         if (r.chance(1 - Math.exp(-.69 * A * (F / Math.max(q, .6)) ** 2 * Math.exp(-q / 60)))) this.fragAt(u, i, side !== u.s ? src : -1, x, y, q / F); if (!this.active(u)) break;
       }
