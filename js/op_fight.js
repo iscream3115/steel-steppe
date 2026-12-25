@@ -67,7 +67,7 @@
       for (const [id, L] of B.list.slice(B.k)) {
         const [x, y] = this.xy(id), A = L.map(i => this.unit(i)).filter(Boolean); if (!A.length) continue; const s = A[0].s, D = this.at(x, y, 1 - s); if (!D.length) continue; const own = s === me ? A : D; if (!own.some(u => this.mine(u))) continue;
         const g = s === me ? this.guess(A, x, y, this.sup(B, s, id)) : null;
-        out.push({ id, x, y, att: s, own: own.map(u => u.id), foe: this.known(me).filter(e => s === me ? e.x === x && e.y === y : A.some(u => u.id === e.id)), from: s === me ? A.map(u => [u.x, u.y]) : null, r: g ? g.r : null, pick: B.pick.includes(id) ? 1 : 0 });
+        out.push({ id, x, y, att: s, own: own.map(u => u.id), foe: this.known(me).filter(e => s === me ? e.x === x && e.y === y : A.some(u => u.id === e.id)), from: s === me ? A.map(u => [u.x, u.y]) : null, r: g ? g.r : null, guns: this.sup(B, me, id), pick: B.pick.includes(id) ? 1 : 0 });
       }
       return out;
     },
@@ -146,9 +146,9 @@
     },
     fightDone(R) {
       const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R); if (e) return bad(e);
-      const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), a0 = B.rep.loss.slice(), lost = [0, 0];
+      const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), U = [], a0 = B.rep.loss.slice(), lost = [0, 0];
       for (const q of o.units) {
-        const u = this.unit(q.id), r = u.ro, held = own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
+        const u = this.unit(q.id), r = u.ro, eq0 = { ...u.eq }, held = own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
         for (const p of sent) {
           const x = M.get(p.id), e = r.L.find(e => e.id === p.id); if (x.st === 'never') continue; in_++; const was = live(e), gone = x.st === 'surr', key = e.q;
           if (e.m) {
@@ -162,12 +162,13 @@
           }
           const A = Object.values(x.ammo || {}); if (A.length) used += p.ammo - sum(A, v => v) / A.length;
         }
-        const men0 = u.men; u.men -= dead; r.men = u.men; B.rep.loss[u.s] += dead;
+        const men0 = u.men, org0 = u.org, ammo0 = u.ammo, eq = {}; u.men -= dead; r.men = u.men; B.rep.loss[u.s] += dead;
         if (in_) { u.ammo = Math.max(0, u.ammo - used / sent.length); u.org = Math.max(3, Math.min(100, u.org - ((u.s === att ? 9 : 4) + 90 * dead / Math.max(1, men0) + 20 * out / Math.max(1, men0)))); }
-        u.bat = S.turn;
+        u.bat = S.turn; for (const k in eq0) if (eq0[k] > u.eq[k]) eq[k] = eq0[k] - u.eq[k];
+        U.push({ id: u.id, n: u.n, s: u.s, men0, men: u.men, org0: Math.round(org0), org: Math.round(u.org), ammo0: +ammo0.toFixed(2), ammo: +u.ammo.toFixed(2), lost: eq });
       }
       B.cur = null; this.prune(); c.A = c.A.filter(u => S.units.includes(u)); c.D = c.D.filter(u => S.units.includes(u)); const L = B.rep.loss;
-      B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att).map(u => u.n), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], hand: 1 });
+      B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att).map(u => u.n), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], direct: 1, u: U });
       this.after(B, c, own === att ? 'win' : 'fail'); B.k++; return this.run(B);
     }
   });

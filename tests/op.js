@@ -1,6 +1,6 @@
 // 작전 모드 시험: AI끼리 끝까지 돌려 규칙이 깨지지 않는지 보고 실제 결과와 견준다.  node tests/op.js [반복] [자세히 v 또는 -] [시작 시드]
 const fs = require('fs'), path = require('path');
-const src = ['op', 'op_cmd', 'op_ask', 'op_fight', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+const src = ['util', 'op', 'op_cmd', 'op_ask', 'op_fight', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
 const { OP, OPS } = new Function(src + '\nreturn {OP,OPS};')(), D = OPS.polunino, N = +process.argv[2] || 40, V = process.argv[3] === 'v', S0 = +process.argv[4] || 1;
 const bad = m => { throw Error(m); }, avg = a => a.reduce((p, q) => p + q, 0) / a.length, sd = a => { const m = avg(a); return Math.sqrt(avg(a.map(v => (v - m) ** 2))); };
 // 처음에 있던 병사와 도착한 병사는 부대에 있거나, 손실이거나, 흩어진 부대의 남은 병사다. 한 명도 사라지거나 되살아나지 않는다
@@ -114,7 +114,7 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
         const wrong = [x => { x.no = 'x'; }, x => { x.units.splice(i, 1); }, x => { x.units.push({ ...x.units[i] }); }, x => { x.own = 2; }, x => { const e = x.units.find(e => e.men); e.men = [...e.men, [999, 'k98']]; }, x => { const e = x.units.find(e => e.men && e.men.length); if (e) e.men.push(e.men[0]); else x.no = 0; }, x => { x.units[i].st = '?'; }, x => { x.units.find(e => e.ammo).ammo.sa = 9; }];
         for (const f of wrong) { const x = copy(); f(x); if (!op.fightDone(x).err || op.save() !== s2) bad('틀린 결과를 받아들임 ' + f); n.wrong++; }
         const M = new Map(res.units.map(e => [e.id, e])), before = {}, L0 = op.S.hold.rep.loss.slice(); for (const u of o.units) before[u.id] = { men: op.unit(u.id).men, dead: u.groups.flatMap(g => g.u).reduce((a, e) => { const x = M.get(e.id), was = e.men ? e.men.length : e.crew; return a + (x.st === 'never' ? 0 : was - (x.st === 'surr' ? 0 : e.men ? x.men.length : x.crew)); }, 0) };
-        const S = op.S, rep = S.hold.rep, k = rep.fights.length; p = op.fightDone(res); if (p.err) bad('바른 결과를 물리침: ' + p.err); if (op.fightDone(res).err === undefined) bad('같은 결과를 두 번 받음'); const f = rep.fights[k], dead = [0, 0]; for (const u of o.units) dead[u.s] += before[u.id].dead; n.dead[0] += dead[0]; n.dead[1] += dead[1]; if (!f.hand) bad('직접 싸운 표시'); n.ka += f.ka + f.kd;
+        const S = op.S, rep = S.hold.rep, k = rep.fights.length; p = op.fightDone(res); if (p.err) bad('바른 결과를 물리침: ' + p.err); if (op.fightDone(res).err === undefined) bad('같은 결과를 두 번 받음'); const f = rep.fights[k], dead = [0, 0]; for (const u of o.units) dead[u.s] += before[u.id].dead; n.dead[0] += dead[0]; n.dead[1] += dead[1]; if (!f.direct || f.u.length !== o.units.length || f.u.some(x => x.men0 !== before[x.id].men || x.men !== x.men0 - before[x.id].dead || x.s === undefined || Object.values(x.lost).some(v => !(v > 0)))) bad('부대별 결과'); n.ka += f.ka + f.kd;
         if ([f.s === 0 ? f.la : f.ld, f.s === 1 ? f.la : f.ld].some((v, s) => s === f.s ? v !== dead[s] : v < dead[s])) bad(`손실 ${f.la}:${f.ld} ≠ ${dead}`); if (f.res === 'win') n.win++;
         for (const u of o.units) { const v = op.unit(u.id); if (v && before[u.id].men - before[u.id].dead < v.men) bad('되살아난 병사 ' + u.n); for (const e of (v && v.ro ? v.ro.L : [])) ids.add(e.id); }
       }
