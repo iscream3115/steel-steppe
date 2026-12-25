@@ -163,19 +163,21 @@ class Turf {
   clear() { this.C.clear(); this.key = ''; this.n = 0; }
   make(a, b, st, holes) {
     const W = this.W, R = W.R, map = W.map, snow = W.env.snow, N = Math.round(9 / st), ct = R.ct, g = { d: new Float32Array(16 * 16), n: 0 }, fl = { d: new Float32Array(16 * 4), n: 0 };
-    const cr = holes.filter(c => Math.abs(c.x - a * 9 - 4.5) < 5 + c.r * 1.5 && Math.abs(c.y - b * 9 - 4.5) < 5 + c.r * 1.5);
+    const cr = holes.filter(c => Math.abs(c.x - a * 9 - 4.5) < 5 + c.r * 3.2 && Math.abs(c.y - b * 9 - 4.5) < 5 + c.r * 3.2);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const A = a * N + i, B = b * N + j, x = (A + hash2(A, B, 2)) * st, y = (B + hash2(A, B, 3)) * st; if (x < 0 || y < 0 || x > map.W || y > map.H) continue;
       const t = map.type(x, y), k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 120 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
-      const q0 = hash2(A, B, 1), pt = fbm(x / 14, y / 14, 91, 3); if (snow ? pt < .52 || q0 > .22 : q0 > (t === T.FOREST ? .4 : .55 + pt * .8)) continue; if (cr.some(c => Math.hypot(c.x - x, c.y - y) < c.r * 1.45)) continue;
-      const q = .82 + .34 * hash2(A, B, 4); R.putYaw(!snow && q0 < .03 && pt > .54 ? fl : g, x, R.hf(x, y), y, A * 7 + B, (snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45), [q, q, q, 5]);
+      const q0 = hash2(A, B, 1), pt = fbm(x / 14, y / 14, 91, 3); if (snow ? pt < .52 || q0 > .22 : q0 > (t === T.FOREST ? .4 : .55 + pt * .8)) continue; let bn = 1; for (const c of cr) { const d = Math.hypot(c.x - x, c.y - y) / c.r; if (d < 3.2) bn = Math.min(bn, d < 1.45 ? 0 : c.t === undefined ? 1 : (d - 1.45) / 1.75 + .5 * (fbm((x - c.x) / c.r / d * 2.2 + c.x, (y - c.y) / c.r / d * 2.2 + c.y, 17, 2) - .5)); } if (bn < .3 || bn < .7 && q0 > bn * .5) continue; // 폭발 자리는 풀이 벗겨지고 둘레는 그을린다
+      const q = (.82 + .34 * hash2(A, B, 4)) * clamp(.25 + bn * .85, .3, 1); R.putYaw(!snow && q0 < .03 && pt > .54 ? fl : g, x, R.hf(x, y), y, A * 7 + B, (snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45), [q, q, q, 5]);
     }
     return { g: g.d.slice(0, g.n * 16), f: fl.d.slice(0, fl.n * 16) };
   }
   update() {
     const W = this.W, R = W.R, cam = R.cam, G = W.dynB.grass, F = W.dynB.flower; if (cam.dist * R.zk > 170) { G.hide = F.hide = 1; return; } G.hide = F.hide = 0;
     const st = [1.5, .9, .75][R.q], r = [30, 50, 74][R.q], k0 = R.zk < 1 ? clamp(1 - r * .5 / cam.dist, .55, 1) : .55, x = lerp(R.eye[0], cam.x, k0), y = lerp(R.eye[2], cam.y, k0); R.turfC = [x, y, r];
-    const H = W.sim.holes || [], n = W.ncr + H.length; if (n !== this.n || st !== this.st) { this.C.clear(); this.key = ''; this.n = n; this.st = st; }
+    const H = W.sim.holes || [], n = W.ncr + H.length; if (n !== this.n || st !== this.st) {
+      if (st === this.st && H.length === this.nh && n > this.n && n - this.n < 40) for (const c of W.sim.craters.slice(this.n - H.length, W.ncr)) { const q = c.r * 3.2; for (let j = Math.floor((c.y - q) / 9); j <= (c.y + q) / 9; j++) for (let i = Math.floor((c.x - q) / 9); i <= (c.x + q) / 9; i++) this.C.delete(i + ',' + j); } // 새 탄흔 둘레만 다시 심는다
+      else this.C.clear(); this.key = ''; this.n = n; this.nh = H.length; this.st = st; }
     const ci = Math.floor(x / 9), cj = Math.floor(y / 9), key = ci + ',' + cj; if (key === this.key) return;
     let hs = null, done = 1; const t0 = performance.now(), k = Math.ceil(r / 9) + 1, L = [];
     for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) { const d = Math.hypot(a, b); if (d * 9 < r + 9) L.push([d, ci + a, cj + b]); } L.sort((a, b) => a[0] - b[0]); const use = [];
