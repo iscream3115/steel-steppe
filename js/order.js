@@ -1,7 +1,7 @@
 'use strict';
 // 작전과 전투 잇기의 전투 쪽: 작전이 넘긴 자료(order)로 전투를 시작하고, 끝난 상태(result)를 돌려준다. 자료의 모양은 OPERATIONS.md '주고받는 자료'
 // 쓰는 법: sim = new Sim(Sim.fromOrder(order)) … 끝나면 sim.result()
-const ORD = { mor: [40, .6], edge: .17, // 시작 사기 = 40 + 0.6 × 조직력 (사용자가 정함). edge: 공격 쪽이 늘어서는 가장자리 띠의 폭
+const ORD = { mor: [40, .6], edge: .17, wd: [.5, 1.5, 720], // 시작 사기 = 40 + 0.6 × 조직력 (사용자가 정함). edge: 공격 쪽이 늘어서는 가장자리 띠의 폭. wd: AI 수비대가 물러날 때 [잃은 병력이나 전투력, 아는 적 / 남은 아군, 물러나는 데 주는 시간(초)]
   n: { hq: TR('중대 본부 + 관측반'), rifle: TR('소총소대') } };
 Sim.fromOrder = o => {
   if (!o || o.v !== 1) throw Error('order.v'); let h = 7; for (const c of o.no) h = (h * 31 + c.charCodeAt(0)) % 99991;
@@ -24,7 +24,9 @@ Object.assign(Sim.prototype, {
   },
   // 싸우는 부대가 처음보다 줄면 다음 묶음이 들어온다
   waves() {
+    if (this.wd) this.leave();
     for (const s of [0, 1]) {
+      if (this.wd && this.wd.s === s) continue;
       const G = this.groups.filter(g => g.s === s && g.w && !g.in).sort((a, b) => a.w - b.w); if (!G.length) continue; const n = this.units.filter(u => u.s === s && this.active(u) && u.st < ST.PANIC || u.s === s && u.st === ST.RIDE).length;
       if (n + G[0].u.length > this.w0[s]) continue; G[0].in = 1; for (const i of G[0].u) this.units[i].arr = this.t / TURN + 1;
       this.ev('msg', { s, m: TR`증원 도착: ${G[0].n}` });
@@ -32,6 +34,22 @@ Object.assign(Sim.prototype, {
   },
   // 이 묶음이 들어오는 가장자리: 싸움 전에 있던 칸의 쪽. [축 0 x·1 y, 끝 0·1]
   side(g) { const [x, y] = g.pos || [this.homeX(g.s), this.map.H / 2], a = x - this.map.W / 2, b = y - this.map.H / 2; return Math.abs(a) + Math.abs(b) < 60 ? [0, g.s === GE ? 0 : 1] : Math.abs(a) >= Math.abs(b) ? [0, a > 0 ? 1 : 0] : [1, b > 0 ? 1 : 0]; },
+  // 물러날 가장자리: 적이 들어온 쪽은 피한다. 자기 편 쪽이 비어 있으면 그쪽, 아니면 부대들에게서 가까운 쪽
+  exit(s) {
+    const M = this.map, bad = new Set(this.groups.filter(g => g.s !== s).map(g => this.side(g).join())), home = [0, s === GE ? 0 : 1]; if (!bad.has(home.join())) return home;
+    const U = this.units.filter(u => u.s === s && this.alive(u)), n = U.length || 1, x = U.reduce((a, u) => a + u.x, 0) / n, y = U.reduce((a, u) => a + u.y, 0) / n, L = [[0, 0, x], [0, 1, M.W - x], [1, 0, y], [1, 1, M.H - y]].filter(e => !bad.has(e[0] + ',' + e[1])).sort((a, b) => a[2] - b[2]);
+    return L.length ? L[0].slice(0, 2) : home;
+  },
+  toEdge(u, [a, e]) { const q = a ? u.y : u.x; return e ? (a ? this.map.H : this.map.W) - q : q; },
+  // 물러나는 쪽: 가장자리에 닿은 부대는 전장을 떠난다. 더 물러날 부대가 없거나 시간이 다 되면 전투가 끝난다
+  leave() {
+    const { s, t, e } = this.wd; if (this.over) return; let n = 0;
+    for (const u of this.units) if (u.s === s && this.alive(u)) {
+      if (u.wd && u.st < ST.PANIC && this.toEdge(u, e) < 14) { for (const i of u.pax) this.units[i].st = ST.GONE; u.pax = []; u.st = ST.GONE; u.orders = []; u.spd = 0; this.txt(u, TR('전장 이탈'), 3); }
+      else if (!u.immob && u.st < ST.BROKEN) n++;
+    }
+    if (!n || this.t - t > ORD.wd[2]) { this.over = { why: TR`${SIDE[s].name}이 전장에서 물러났다`, lose: s }; for (const o of this.objs) o.own = 1 - s; }
+  },
   // 전투가 끝난 상태. quit: 그만둔 쪽 (상대가 땅을 차지한다)
   result(quit) {
     const o = this.cfg.order, g = this.objs[0], r2 = v => +Math.max(0, v).toFixed(3), L = [];

@@ -355,6 +355,7 @@ LANGS.en = {
  "{0}: 사격 임무 종료": "{0}: fire mission complete",
  "{0}이 '{1}' 점령": "{0} captured '{1}'",
  "{0}의 전투력이 붕괴했다": "{0}: combat strength collapsed",
+ "{0}이 전장에서 물러났다": "{0}: withdrew from the field",
  "제한 시간 종료": "Time is up",
  "무승부": "Draw",
  "전술적 승리": "Tactical victory",
