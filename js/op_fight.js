@@ -173,7 +173,7 @@
       }
       B.cur = null; this.prune(); c.A = c.A.filter(u => S.units.includes(u)); c.D = c.D.filter(u => S.units.includes(u)); const L = B.rep.loss;
       B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att).map(u => u.n), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], hand: 1, us: U });
-      this.after(B, c, own === att ? 'win' : 'fail'); B.k++; return this.run(B);
+      this.after(B, c, own === att ? 'win' : 'fail', 1); B.k++; return this.run(B);
     }
   });
   // 선분과 다각형을 네모 안으로 자른다

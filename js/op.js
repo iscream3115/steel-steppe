@@ -212,25 +212,26 @@ const OP = (() => {
         this.after(B, c, res);
     }
     // 이긴 쪽이 칸을 차지한다
-    after(B, c, res) {
+    after(B, c, res, hand) {
       const rep = B.rep, { x, y, s, A, D: Du } = c;
-      if (res === 'win' || res === 'rout') { const f = rep.fights[rep.fights.length - 1], b = rep.loss[s]; for (const u of Du) this.fall(u, A, res === 'rout', rep); f.ld += rep.loss[s] - b; if (!this.at(x, y, s).length) this.enter(B, c); }
+      if (res === 'win' || res === 'rout') { const f = rep.fights[rep.fights.length - 1], b = rep.loss[s]; for (const u of Du) this.fall(u, A, res === 'rout', rep, hand); f.ld += rep.loss[s] - b; if (!this.at(x, y, s).length) this.enter(B, c); }
       else for (const u of A) this.halt(u);
     }
     // 25명 아래로 줄어든 부대는 흩어진다. 남은 병사는 S.gone 에 센다
     prune() { const S = this.S; S.gone = S.gone || [0, 0]; S.units = S.units.filter(u => { if (u.men > 25) return true; S.gone[u.s] += u.men; return false; }); }
     // 물러난다. 갈 곳이 없으면 무너져 사라진다
-    fall(u, A, rout, rep) {
+    fall(u, A, rout, rep, hand) {
       const S = this.S; this.halt(u); S.fort[u.s][this.i(u.x, u.y)] *= .5; if (rout) { this.cas(u, u.men * .2, rep); u.org = Math.min(u.org, 12); }
       const home = this.d.src[u.s]; let ok = false;
       for (let k = 0; k < (rout ? 2 : 1); k++) {
         const L = D4.map(([a, b]) => [u.x + a, u.y + b]).filter(([x, y]) => this.inn(x, y) && !this.at(x, y, 1 - u.s).length && this.room(x, y, u.s, u.sz) && !A.some(q => q.x === x && q.y === y));
-        if (!L.length) { if (!k) ok = this.through(u, rep); break; } L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
+        if (!L.length) { if (!k && hand) ok = this.through(u, rep); break; } L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
         [u.x, u.y] = L[0]; S.own[this.i(u.x, u.y)] = u.s; if (rep.moves[u.id]) rep.moves[u.id].push([u.x, u.y]); ok = true;
       }
       if (!ok) this.cas(u, u.men, rep);
     }
-    // 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다
+    // 직접 싸운 전투의 생존자는 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다.
+    // 자동 판정에는 쓰지 않는다: 쉰 명 남짓한 패잔병이 살아나 폴루니노 뒤를 막으면 소련군의 공격이 줄어 실제와 멀어진다
     through(u, rep) {
       const home = this.d.src[u.s], far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]), seen = new Set([this.i(u.x, u.y)]); let E = [[[u.x, u.y]]];
       for (let n = 0; n < 4 && E.length; n++) {
