@@ -1,10 +1,10 @@
-// 작전에서 고른 전투를 진짜 전투 엔진으로 싸우고, 결과가 전략맵에 맞게 돌아오는가. 같은 전투의 자동 판정과 손실도 견준다:  node tests/link.js  (전투 하나만: node tests/link.js 시드 진영 몇째)
+// 작전에서 고른 전투를 진짜 전투 엔진으로 싸우고, 결과가 전략맵에 맞게 돌아오는가. 같은 전투의 자동 판정과 손실도 견준다:  node tests/link.js  (전투 하나만: node tests/link.js 시드 진영 몇째 [난수 0~] [stay: 수비대가 물러나지 않는다])
 const fs = require('fs'), path = require('path'), A = process.argv.slice(2);
 if (!A.length) {
   const { spawn } = require('child_process'), L = [[1, 1, 0], [2, 1, 2], [3, 1, 4], [4, 1, 7], [5, 0, 0], [6, 0, 2], [7, 0, 4], [8, 0, 7]]; let bad = 0;
   Promise.all(L.map(a => new Promise(r => { const p = spawn(process.execPath, [__filename, ...a.map(String)]); let t = ''; p.stdout.on('data', d => t += d); p.stderr.on('data', d => t += d); p.on('close', c => { if (c) bad++; r(t.trim()); }); }))).then(R => { console.log(R.join('\n')); console.log(bad ? `틀림: ${bad}판` : 'OK   모든 전투가 전략맵으로 돌아왔다'); process.exit(bad ? 1 : 0); });
 } else {
-  const [seed, me, skip] = A.map(Number), G = require('./battle.js'), src = ['util', 'op', 'op_cmd', 'op_ask', 'op_fight', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+  const [seed, me, skip, salt = 0] = A.map(Number), G = require('./battle.js'), src = ['util', 'op', 'op_cmd', 'op_ask', 'op_fight', 'op_ai', 'op_polunino_map', 'op_polunino'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
   const { OP, OPS } = new Function(src + '\nreturn { OP, OPS };')(), die = m => { console.log('틀림', A.join(' '), m); process.exit(1); };
   const op = new OP.Op(OPS.polunino, { seed, me }); let p, n = 0;
   find: while (!op.S.over) {
@@ -15,7 +15,8 @@ if (!A.length) {
   if (!p || p.hold !== 'fight') die('싸울 전투가 없다');
   const o = JSON.parse(JSON.stringify(p.order)), was = op.save(), auto = new OP.Op(OPS.polunino, { load: was }), k = op.S.hold.rep.fights.length, all = S => S.units.reduce((a, u) => a + u.men, 0);
   const ra = auto.S.hold.rep; auto.fightAuto(); const fa = ra.fights[k];
-  const t0 = Date.now(), s = new G.Sim(G.Sim.fromOrder(o)), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start();
+  const t0 = Date.now(), cfg = G.Sim.fromOrder(o); cfg.rs += salt * 1e5; if (A[4] === 'stay') G.Commander.prototype.lost = () => false;
+  const s = new G.Sim(cfg), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start();
   while (!s.over && s.t < o.turns * 60 + 600) { C.forEach(c => c.think()); for (let i = 0; i < 600 && !s.over; i++) s.step(); s.events.length = 0; }
   const res = JSON.parse(JSON.stringify(s.result())), sent = o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e => ({ ...e, s: u.s, w: g.w })))), R = new Map(res.units.map(u => [u.id, u]));
   const e = op.fightCheck(o, res); if (e) die('fightCheck: ' + e);
