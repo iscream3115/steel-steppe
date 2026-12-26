@@ -93,11 +93,21 @@ class Commander {
     const own = sim.units.filter(u => u.s === s && (sim.active(u) && u.st < ST.PANIC || u.st === ST.OFF || u.st === ST.RIDE)).reduce(w, 0), foe = Object.keys(sim.known[s]).map(i => sim.units[i]).filter(u => sim.alive(u)).reduce(w, 0);
     if (foe < own * ORD.wd[1]) return false; sim.wd = { s, t: sim.t, e: sim.exit(s) }; return true;
   }
+  // 물러나는 부대와 적 사이에 연막을 친다. 가진 연막탄만 쓴다. 박격포는 첫 1분 동안 남아 쏘고, 포대는 관측반이나 본부가 살아 있어야 부른다
+  veil(L) {
+    const sim = this.sim, t = sim.t, S = new Set(), P = []; if (t - sim.wd.t > 200) return S;
+    for (const [u, D] of [...L].reverse()) { if (D > 600 || D < 40) continue; const e = this.enemies(u).sort((a, b) => dist2d(a.x, a.y, u.x, u.y) - dist2d(b.x, b.y, u.x, u.y))[0], k = Math.min(50, D * .35) / D, x = lerp(u.x, e.x, k), y = lerp(u.y, e.y, k); if (![...P, ...sim.smokes.filter(s => !s.k && t < s.t0 + s.life - 25).map(s => [s.x, s.y])].some(q => dist2d(q[0], q[1], x, y) < 24)) P.push([x, y]); }
+    if (!P.length) return S;
+    const U = L.map(q => q[0]), o = U.filter(u => sim.D(u).fo || sim.D(u).hq).sort((a, b) => (sim.D(b).fo || 0) - (sim.D(a).fo || 0))[0], Q = P.slice(0, 6), cx = Q.reduce((a, q) => a + q[0], 0) / Q.length, cy = Q.reduce((a, q) => a + q[1], 0) / Q.length, R = clamp(Math.max(...Q.map(q => dist2d(q[0], q[1], cx, cy))), 35, 90);
+    if (o) sim.batt.forEach((b, i) => { if (b.s !== this.s || b.left < 4 || !ARTY[b.k].smoke || sim.missions.some(m => m.b === i && (m.smk || m.st === 2))) return; if (b.busy) sim.cancelArty(i); sim.callArty(i, o.id, cx, cy, R, Math.min(b.left, 18), 1); }); // 이미 효력사 중인 포격은 끊지 않는다
+    let n = 0; if (t - sim.wd.t < 50) for (const f of U) { const d = sim.D(f); if (!(f.smk > 0) || f.st > ST.OK) continue; const q = [...P.slice(n), ...P.slice(0, n)].find(([x, y]) => { const r = dist2d(f.x, f.y, x, y); return d.mort ? r > MORT[d.mort].min && r < MORT[d.mort].rng && (f.c2 || sim.losP(f, x, y) > .05) : f.cls === 'veh' && d.gun && f.vt < 0 && r < 700 && sim.losP(f, x, y) > .06; }); if (!q) continue; sim.clear(f); f.hide = 0; f.arc = null; f.tf = { x: q[0], y: q[1], smoke: 1, exp: t + 50 }; S.add(f.id); n++; }
+    return S;
+  }
   // 뒤에 있는 절반이 먼저 빠지고, 적에게 가까운 절반은 1분 더 엄호한 뒤 따라간다. 밀 수 없는 포는 버린다
   *pullOut(risk) {
-    const sim = this.sim, { t, e } = sim.wd, M = sim.map, D = u => this.enemies(u).reduce((a, q) => Math.min(a, dist2d(q.x, q.y, u.x, u.y)), 1e4), L = this.mine().filter(u => u.st < ST.PANIC && !u.immob).map(u => [u, D(u)]).sort((a, b) => b[1] - a[1]), all = sim.t - t > 50;
+    const sim = this.sim, { t, e } = sim.wd, M = sim.map, D = u => this.enemies(u).reduce((a, q) => Math.min(a, dist2d(q.x, q.y, u.x, u.y)), 1e4), L = this.mine().filter(u => u.st < ST.PANIC && !u.immob).map(u => [u, D(u)]).sort((a, b) => b[1] - a[1]), all = sim.t - t > 50, sm = this.veil(L);
     for (const [i, [u]] of L.entries()) {
-      if (!all && i >= L.length / 2 || u.wd && u.orders.length) continue; u.wd = 1; u.hide = 0; u.keep = 0; u.tf = null; u.arc = null;
+      if (!all && i >= L.length / 2 || u.wd && u.orders.length || sm.has(u.id)) continue; u.wd = 1; u.hide = 0; u.keep = 0; u.tf = null; u.arc = null;
       if (u.cls === 'gun') { sim.gunKill(u, -1, 1); if (!sim.alive(u)) continue; } sim.clear(u);
       const q = e[1] ? (e[0] ? M.H : M.W) - 4 : 4, k = (e[0] ? u.x : u.y);
       for (const o of [0, 60, -60, 160, -160]) { const z = clamp(k + o, 8, (e[0] ? M.W : M.H) - 8); if (sim.order(u, 'quick', e[0] ? z : q, e[0] ? q : z, { risk })) break; }
