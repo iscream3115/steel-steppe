@@ -121,6 +121,13 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
       if (p.hold) bad('끝나지 않은 전투'); if (p.t !== t || op.S.turn !== t + 1 || op.S.hold) bad('턴이 제대로 끝나지 않음'); check(op);
     }
   }
+  // 뒤가 우군으로 꽉 찼으면 지나서 빠지고, 적에게 에워싸였으면 무너진다
+  for (const ring of [0, 1]) {
+    const op = new OP.Op(D, { seed: 1, me: 0 }), S = op.S, u = S.units.find(u => u.s === 0 && u.sz === 2), foe = S.units.filter(u => u.s === 1).slice(0, 4), pals = S.units.filter(q => q.s === 0 && q !== u).slice(0, 8), men = u.men, X = 7, Y = 16, rep = { loss: [0, 0], moves: { [u.id]: [[X, Y]] }, fights: [] };
+    S.units = [u, ...foe.slice(0, 3 + ring), ...(ring ? [] : pals)]; [u.x, u.y] = [X, Y]; [[0, -1], [0, 1], [1, 0], [-1, 0]].forEach(([a, b], i) => { if (foe[i]) [foe[i].x, foe[i].y] = [X + a, Y + b]; }); if (!ring) for (const q of pals) [q.x, q.y] = [X - 1, Y]; if (!ring && op.room(X - 1, Y, 0, u.sz)) bad('옆 칸이 차지 않음');
+    op.fall(u, [], false, rep); const P = rep.moves[u.id];
+    if (ring ? u.men : u.men !== men || u.x === X && u.y === Y || !op.room(u.x, u.y, 0, 0) || op.at(u.x, u.y, 1).length || P.length < 3 || P.some((p, i) => i && Math.abs(p[0] - P[i - 1][0]) + Math.abs(p[1] - P[i - 1][1]) !== 1)) bad('물러나기 ' + (ring ? '포위' : '꽉 찬 우군 칸') + ' ' + JSON.stringify([men, u.men, P]));
+  }
   if (!n.win || !n.auto || !n.wave || !n.m120) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
   console.log(`전투와 잇기: 전투 ${n.fight}번, 넘긴 부대 평균 ${(n.sent / n.fight).toFixed(0)}개, 첫 물결 최대 ${n.max}개, 나눠 들어간 전투 ${n.wave}번, 도중에 자동 판정 ${n.auto}번, 물리친 틀린 결과 ${n.wrong}개, 병사 수 오차 0`);
 }

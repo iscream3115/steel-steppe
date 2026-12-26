@@ -225,10 +225,21 @@ const OP = (() => {
       const home = this.d.src[u.s]; let ok = false;
       for (let k = 0; k < (rout ? 2 : 1); k++) {
         const L = D4.map(([a, b]) => [u.x + a, u.y + b]).filter(([x, y]) => this.inn(x, y) && !this.at(x, y, 1 - u.s).length && this.room(x, y, u.s, u.sz) && !A.some(q => q.x === x && q.y === y));
-        if (!L.length) break; L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
+        if (!L.length) { if (!k) ok = this.through(u, rep); break; } L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
         [u.x, u.y] = L[0]; S.own[this.i(u.x, u.y)] = u.s; if (rep.moves[u.id]) rep.moves[u.id].push([u.x, u.y]); ok = true;
       }
       if (!ok) this.cas(u, u.men, rep);
+    }
+    // 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다
+    through(u, rep) {
+      const home = this.d.src[u.s], far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]), seen = new Set([this.i(u.x, u.y)]); let E = [[[u.x, u.y]]];
+      for (let n = 0; n < 4 && E.length; n++) {
+        const N = []; for (const P of E) for (const [a, b] of D4) { const [x, y] = P[P.length - 1], p = [x + a, y + b]; if (!this.inn(p[0], p[1]) || seen.has(this.i(p[0], p[1])) || this.at(p[0], p[1], 1 - u.s).length) continue; seen.add(this.i(p[0], p[1])); N.push([...P, p]); }
+        const end = P => P[P.length - 1], G = N.filter(P => this.room(...end(P), u.s, u.sz)).sort((P, Q) => far(end(P)) - far(end(Q)))[0];
+        if (G) { [u.x, u.y] = end(G); this.S.own[this.i(u.x, u.y)] = u.s; if (rep.moves[u.id]) rep.moves[u.id].push(...G.slice(1)); return true; }
+        E = N;
+      }
+      return false;
     }
     rest() {
       const S = this.S; for (const u of S.units) {
