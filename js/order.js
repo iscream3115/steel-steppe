@@ -59,8 +59,9 @@ Object.assign(Sim.prototype, {
       // 격파된 전차에서는 일부만 살아 나온다
       if (d.cls === 'veh') { const hurt = u.st === ST.BURN ? .6 : u.st === ST.KO ? .42 : 0; q.crew = 0; for (let i = 0; i < u.crew; i++) if (hash2(u.id, i, u.kv + 11) >= hurt) q.crew++; q.veh = u.st === ST.BURN ? 'burn' : u.st === ST.KO ? 'dead' : u.st === ST.BAIL ? 'left' : u.immob ? 'immob' : u.gunOut ? 'gun' : 'ok'; if (q.veh === 'dead' || q.veh === 'burn') q.st = 'ok'; }
       else { q.men = u.men.filter(m => m.ok).map(m => [m.no, m.w]); if (d.gun || d.mort) q.gun = u.gunOut || u.wk && !u.wk.ab ? 0 : 1; }
+      if (this.wd && u.s === this.wd.s && q.st === 'ok' && this.active(u)) { q.st = 'out'; if (d.cls === 'veh' && u.immob) q.veh = 'left'; } // 물러나던 중에 끝났다. 움직이지 못하는 차는 버린다
       q.ammo = ammo; L.push(q);
     }
-    return { v: 1, no: o.no, own: quit === 0 || quit === 1 ? 1 - quit : g.cont && this.over?.lose === undefined ? -1 : g.own, units: L };
+    return { v: 1, no: o.no, own: quit === 0 || quit === 1 ? 1 - quit : this.wd && this.over?.lose === undefined ? 1 - this.wd.s : g.cont && this.over?.lose === undefined ? -1 : g.own, units: L };
   }
 });
