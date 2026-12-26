@@ -44,19 +44,19 @@ Object.assign(Renderer.prototype, {
 });
 // 나무 숲. 가까운 나무만 모형으로 그리고, 먼 나무와 그 그림자는 여덟 방향 × 세 높이에서 미리 찍어 둔 그림으로 그린다.
 // 그림에는 색과 법선이 들어 있어 볕과 그늘을 모형과 똑같이 받는다
-const IMP = { K: ['fir', 'oak', 'birch', 'fruit'], A: 8, E: [.12, .6, 1.12], S: 160, L: 4 };
+const IMP = { K: ['fir', 'oak', 'birch', 'fruit', 'fir2', 'oak2', 'birch2'], A: 8, E: [.12, .6, 1.12], S: 160, L: 4 };
 const IMP_V = `layout(location=0)in vec3 p;layout(location=2)in vec4 c;layout(location=3)in vec4 r0;layout(location=4)in vec4 r1;layout(location=5)in vec4 r2;layout(location=6)in vec4 tint;
 uniform mat4 uVP;uniform vec3 uFrom,uSd;uniform vec4 uLod;uniform float uTime;out vec2 vQ;out vec3 vW,vT;flat out vec4 vF;flat out vec4 vR;
 void main(){float s=length(r0.xyz);vec3 C=vec3(r0.w,r1.w+c.g*s,r2.w);float D=distance(C,uLod.xyz);vec3 d=uSd.y>0.?uSd:normalize(uFrom-C);vec3 x=normalize(vec3(d.z,0.,-d.x)+vec3(1e-5,0.,0.)),y=cross(d,x);
  vec2 l=vec2(r0.x*d.x+r2.x*d.z,r0.z*d.x+r2.z*d.z);float a=atan(l.y,l.x)/6.28318*8.+8.,e=asin(clamp(d.y,0.,1.));e=e<.6?(e-.12)/.48:1.+(e-.6)/.52;e=clamp(e,0.,2.);
  vQ=p.xy*.5+.5;vF=vec4(a,e,c.r,uLod.w>0.?smoothstep(uLod.w-14.,uLod.w,D):1.);vT=tint.rgb;vR=vec4(r0.x,r0.z,r2.x,r2.z)/s;vec3 w=C+(x*p.x+y*p.y)*c.b*s;w.x+=sin(uTime*1.3+C.x*.35+C.z*.27)*(p.y+1.)*.03*s;vW=w;gl_Position=vF.w<=0.?vec4(2.,2.,2.,1.):uVP*vec4(w,1.);}`;
-const IMP_T = `uniform sampler2D uIc,uIn;vec2 iuv(vec2 q,vec4 F,vec2 h){float a=mod(floor(F.x+h.x),8.),e=min(floor(F.y+h.y),2.);return(vec2(a,F.z*3.+e)+clamp(q,.01,.99))/vec2(8.,12.);}`;
+const IMP_T = `uniform sampler2D uIc,uIn;vec2 iuv(vec2 q,vec4 F,vec2 h){float a=mod(floor(F.x+h.x),8.),e=min(floor(F.y+h.y),2.);return(vec2(a,F.z*3.+e)+clamp(q,.01,.99))/vec2(8.,${IMP.K.length * 3}.);}`;
 class Grove {
   constructor(R) {
     this.R = R; const V = '#version 300 es\nprecision highp float;precision highp int;\n', iv = `in vec2 vQ;in vec3 vW,vT;flat in vec4 vF;flat in vec4 vR;out vec4 o;`;
     R.pImp = R.prog(V + IMP_V, V + GLSL_LIGHT + IMP_T + iv + `uniform float uIr;
 void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=texture(uIc,q,-.5);float a=clamp((t.a-.42)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.04+.92*fract(g*3.7+.13))discard;vec4 k=texture(uIn,q);vec3 m=k.xyz*2.-1.;vec3 n=normalize(vec3(vR.x*m.x+vR.y*m.z,m.y,vR.z*m.x+vR.w*m.z));
- vec3 c=t.rgb*t.rgb*vT*vT;if(uSnow>.5)c=mix(c,vec3(.72,.76,.82),smoothstep(.5,.95,n.y)*.45*k.a);o=vec4(fog(lit(c,n,vW+n*uIr+uSun*.5,.85,0.,.75+.25*n.y,k.a*.55),vW),1.);}`);
+ vec3 c=t.rgb*t.rgb*vT*vT;if(uSnow>.5)c=mix(c,vec3(.72,.76,.82),smoothstep(.5,.95,n.y)*(vF.z==0.||vF.z==4.?.45:.2)*k.a);o=vec4(fog(lit(c,n,vW+n*uIr+uSun*.5,.85,0.,.75+.25*n.y,k.a*.55)+c*leak(.10),vW),1.);}`);
     R.pImpS = R.prog(V + IMP_V, V + IMP_T + iv + `void main(){if(texture(uIc,iuv(vQ,vF,vec2(.5))).a<.4)discard;o=vec4(1.);}`);
     const FV = `layout(location=0)in vec3 p;layout(location=1)in vec3 n0;layout(location=2)in vec4 c;uniform mat4 uVP;out vec3 vN;out vec4 vC;flat out int vM;void main(){vN=n0;vC=c;vM=int(c.a+.5);gl_Position=uVP*vec4(p,1.);}`;
     this.pB = R.prog(V + FV, V + `uniform sampler2D uLeaf;in vec3 vN;in vec4 vC;flat in int vM;layout(location=0)out vec4 o;layout(location=1)out vec4 q;void main(){vec3 n=normalize(vN),c;float lf=0.;if(vM>=20&&vM<28){int i=vM-20;vec2 z=clamp(vC.rg,.012,.988);z.y=1.-z.y;vec4 t=texture(uLeaf,(vec2(float(i%4),float(i/4))+z)/vec2(4.,2.));if(t.a<.45)discard;c=pow(t.rgb,vec3(2.2))*vC.b*vC.b*1.25;lf=1.;}else c=pow(vC.rgb*.97,vec3(2.2));o=vec4(sqrt(c),1.);q=vec4(n*.5+.5,lf);}`);
@@ -84,10 +84,10 @@ void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=t
   }
   reset() { for (const b of this.far || []) { this.R.gl.deleteVertexArray(b.vao); this.R.gl.deleteBuffer(b.ib); } this.far = []; this.cell = {}; this.near = {}; }
   // p: [x, 높이, z, 방향, 크기, 색조]
-  add(k, p, out) {
-    const R = this.R, C = out ? 420 : 128, a = Math.floor(p[0] / C), b = Math.floor(p[2] / C), id = k + (out ? '~' : '') + a + ',' + b; let q = this.cell[id]; if (!q) { q = this.cell[id] = R.batch(this.L[k]); R.dyn.pop(); const x = (a + .5) * C, z = (b + .5) * C; q.c = [x, R.hf(x, z) + 5, z, C * .75 + 22, 0]; this.far.push(q); }
+  add(k0, p, out) { // 같은 나무도 두 가지 모양을 섞어 심는다
+    const R = this.R, k = k0 !== 'fruit' && hash2(Math.round(p[0] * 8), Math.round(p[2] * 8), 31) < .5 ? k0 + '2' : k0, C = out ? 420 : 128, a = Math.floor(p[0] / C), b = Math.floor(p[2] / C), id = k + (out ? '~' : '') + a + ',' + b; let q = this.cell[id]; if (!q) { q = this.cell[id] = R.batch(this.L[k]); R.dyn.pop(); const x = (a + .5) * C, z = (b + .5) * C; q.c = [x, R.hf(x, z) + 5, z, C * .75 + 22, 0]; this.far.push(q); }
     R.putYaw(q, ...p); if (!out || out < 200) { const n = Math.floor(p[0] / 32) * 4096 + Math.floor(p[2] / 32); (this.near[n] || (this.near[n] = [])).push([k, p]); }
-    return { k, p, B: [[q, q.n - 1]] };
+    return { k: k0 === 'birch' ? k0 : k, p, B: [[q, q.n - 1]] };
   }
   // 나무 하나를 감추거나 다시 세운다 (쓰러진 나무는 js/world.js 가 그린다). 그림은 땅속 깊이 내려 감춘다
   show(h, on) { h.p[6] = on ? 0 : 1; for (const [b, i] of h.B) { const o = i * 16 + 7; if (on) b.d[o] += 1e4; else b.d[o] -= 1e4; b.dirty = 1; } }
@@ -101,7 +101,7 @@ void main(){float g=ign();if(g>=vF.w)discard;vec2 q=iuv(vQ,vF,vec2(.5));vec4 t=t
   objs() { return IMP.K.map(k => this.B[k]); }
   draw(tm, sun) {
     const R = this.R, gl = R.gl; if (!this.far.length || R.noTree) return; const P = sun ? R.pImpS : R.pImp, u = P.u; R.setU(P, tm); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.T[0]); gl.uniform1i(u.uIc, 4); if (u.uIn) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.T[1]); gl.uniform1i(u.uIn, 5); gl.uniform1f(u.uIr, 1.7); }
-    const e = R.eye0 || R.eye; gl.uniform3fv(u.uFrom, R.eye); gl.uniform3fv(u.uSd, sun || [0, -1, 0]); gl.uniform4f(u.uLod, e[0], e[1], e[2], sun ? 0 : this.D); R.drawB(this.far); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
+    const e = R.eye0 || R.eye; gl.uniform3fv(u.uFrom, R.eye); gl.uniform3fv(u.uSd, sun || [0, -1, 0]); gl.uniform4f(u.uLod, e[0], e[1], e[2], sun ? 0 : this.D); R.drawB(this.far, sun ? 3 : 0); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
   }
 }
 
