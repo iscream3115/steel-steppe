@@ -4,14 +4,14 @@
 const OPMAP = {}, OPS = {};
 const OP = (() => {
   const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  const PHASE = ['새벽', '낮', '저녁', '밤'];
+  const PHASE = [TR('새벽'), TR('낮'), TR('저녁'), TR('밤')];
   // 화기 한 문의 몫. 같은 무기는 어느 진영이 써도 같다. s: 보병에게, h: 전차에게, 이름은 화면에 쓴다
   const EQ = {
-    rifle: { s: .01, h: 0 }, mg34: { s: .11, h: 0, n: 'MG 34' }, dp: { s: .08, h: 0, n: 'DP 기관총' }, maxim: { s: .14, h: 0, n: '맥심 기관총' },
-    mor5: { s: .1, h: 0, n: '5cm 박격포' }, mor8: { s: .32, h: 0, n: '8cm 박격포' }, mor12: { s: .5, h: 0, n: '120mm 박격포' },
-    ig75: { s: .5, h: .1, n: '7.5cm 보병포' }, rg76: { s: .5, h: .15, n: '76mm 연대포' }, p45: { s: .15, h: .25, n: '45mm 대전차포' },
-    p37: { s: .1, h: .14, n: '3.7cm 대전차포' }, p50: { s: .2, h: .5, n: '5cm 대전차포' }, f88: { s: 1, h: 1.4, n: '8.8cm 고사포' },
-    stug: { s: 1.1, h: .5, n: '3호 돌격포', v: 1 }, t34: { s: 1.2, h: .5, n: 'T-34', v: 1 }, t70: { s: .45, h: .15, n: 'T-70', v: 1 }
+    rifle: { s: .01, h: 0 }, mg34: { s: .11, h: 0, n: 'MG 34' }, dp: { s: .08, h: 0, n: TR('DP 기관총') }, maxim: { s: .14, h: 0, n: TR('맥심 기관총') },
+    mor5: { s: .1, h: 0, n: TR('5cm 박격포') }, mor8: { s: .32, h: 0, n: TR('8cm 박격포') }, mor12: { s: .5, h: 0, n: TR('120mm 박격포') },
+    ig75: { s: .5, h: .1, n: TR('7.5cm 보병포') }, rg76: { s: .5, h: .15, n: TR('76mm 연대포') }, p45: { s: .15, h: .25, n: TR('45mm 대전차포') },
+    p37: { s: .1, h: .14, n: TR('3.7cm 대전차포') }, p50: { s: .2, h: .5, n: TR('5cm 대전차포') }, f88: { s: 1, h: 1.4, n: TR('8.8cm 고사포') },
+    stug: { s: 1.1, h: .5, n: TR('3호 돌격포'), v: 1 }, t34: { s: 1.2, h: .5, n: 'T-34', v: 1 }, t70: { s: .45, h: .15, n: 'T-70', v: 1 }
   };
   const TYPE = { inf: { mp: 18, off: 1 }, mot: { mp: 18, off: 1 }, eng: { mp: 18, off: 1 }, rec: { mp: 20, off: 1.1 }, tank: { mp: 20, off: 1.9 }, at: { mp: 12, off: 1.7 } };
   const STACK = 6, FIT = 22; // 한 칸의 한도(중대 1, 대대 2, 연대 5), 이보다 조직력이 낮으면 공격하지 못한다
@@ -20,7 +20,7 @@ const OP = (() => {
   class Op {
     constructor(def, o = {}) {
       this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map];
-      if (o.load) { this.S = JSON.parse(o.load); return; }
+      if (o.load) { this.S = JSON.parse(o.load); for (const u of this.S.units) if (u.src) u.n = this.name(u); return; } // 언어를 바꾸고 이어해도 이름이 맞게
       const n = this.w * this.h, S = this.S = { v: 2, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
       for (const u of def.units) if (!u.t) this.put(u);
@@ -45,11 +45,14 @@ const OP = (() => {
     }
     // ---- 부대 ----
     put(q) {
-      const S = this.S, u = { id: q.id, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, res: 0, prep: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
+      const S = this.S, u = { id: q.id, src: q.id, cut: 0, s: q.s, n: q.n, type: q.type || 'inf', sz: q.sz || 2, g: q.g, x: q.x, y: q.y, men: q.men, men0: q.men, eq: { ...q.eq }, broke: {}, org: q.org || 90, ammo: q.ammo || 1.2, est: q.est ? 1 : 0, ai: q.ai ? 1 : 0, ech: q.ech || 1, path: [], atk: 0, res: 0, prep: 0, acc: 0, stop: false, moved: 0, sup: 1, dug: q.dug || 0, bat: 0 };
       if (!(u.g in S.pri)) S.pri[u.g] = 1;
       if (q.dug) { const i = this.i(u.x, u.y); S.fort[u.s][i] = Math.max(S.fort[u.s][i], q.dug); }
       S.units.push(u); return u;
     }
+    // 부대의 이름. src: 갈라져 나온 처음 부대, cut: 떼어 낸 번호
+    name(u) { const q = this.d.units.find(q => q.id === u.src), n = q ? q.n : u.n; return u.cut ? TR`${n} / 떼어 낸 중대 ${u.cut}` : n; }
+    group(g) { return (this.d.gn || {})[g] || g; }
     at(x, y, s) { return this.S.units.filter(u => u.x === x && u.y === y && (s === undefined || u.s === s)); }
     unit(id) { return this.S.units.find(u => u.id === id); }
     mine(u) { return u.s === this.S.me && !(u.ai && this.S.me === 1); } // 양옆 소련 사단은 플레이어가 소련군일 때도 AI가 움직인다
@@ -119,11 +122,21 @@ const OP = (() => {
     }
     // ---- 한 턴 ----
     advance(o = {}) {
-      const S = this.S; if (S.over) return null; const rep = { t: S.turn, date: this.date(), moves: {}, fights: [], arrive: [], loss: [0, 0] };
+      const S = this.S; if (S.over || S.hold) return null; const rep = { t: S.turn, date: this.date(), moves: {}, fights: [], arrive: [], loss: [0, 0] };
       for (const s of [0, 1]) this.think(s, o.auto || s !== S.me);
       if (S.plans.length) this.runPlans();
       for (const u of S.units) { rep.moves[u.id] = [[u.x, u.y]]; u.moved = 0; }
-      const hits = this.move(rep); this.battles(hits, rep, o); this.rest(); this.supply();
+      const B = this.battles(this.move(rep), rep);
+      // o.hand: 직접 싸울 전투를 고르도록 멈춘다 (js/op_fight.js). 멈춘 자리는 S.hold 에 남아 그대로 저장된다
+      if (o.hand) { S.hold = B; const F = this.fights(); if (F.length) return { hold: 'pick', fights: F }; S.hold = null; }
+      return this.run(B);
+    }
+    // 남은 전투를 차례로 치르고 턴을 마친다
+    run(B) {
+      const S = this.S, rep = B.rep;
+      // 전차가 모두 고장 난 전차대대처럼 싸울 부대가 없으면 자동으로 판정한다
+      while (B.k < B.list.length) { const c = this.meet(B, B.list[B.k]); if (c && B.pick.includes(c.id)) { this.begin(B, c); const o = this.brief(); if ([0, 1].every(s => o.units.some(u => u.s === s && u.groups.length))) return { hold: 'fight', order: o }; B.cur = null; } if (c) this.settle(B, c); B.k++; }
+      S.hold = null; this.prune(); this.rest(); this.supply();
       S.art.forEach(a => { a.fire = []; });
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
@@ -143,7 +156,7 @@ const OP = (() => {
           if (u.stop || !u.path.length || u.men <= 25) continue; u.acc += TYPE[u.type].mp / N * (.6 + .4 * u.org / 100);
           const [x, y] = u.path[0], c = this.cost(u, u.x, u.y, x, y); let foe = this.at(x, y, 1 - u.s);
           // 흩어진 패잔병은 밀어내며 지나간다
-          if (foe.length && u.sz > 1 && this.fit(u) && foe.every(e => e.org <= 30 || e.men <= 90)) { for (const e of foe) { this.cas(e, e.men * .15, rep); this.fall(e, [u], false, rep); e.stop = true; } S.units = S.units.filter(e => e.men > 25); foe = this.at(x, y, 1 - u.s); }
+          if (foe.length && u.sz > 1 && this.fit(u) && foe.every(e => e.org <= 30 || e.men <= 90)) { for (const e of foe) { this.cas(e, e.men * .15, rep); this.fall(e, [u], false, rep); e.stop = true; } this.prune(); foe = this.at(x, y, 1 - u.s); }
           if (foe.length) { // 접촉
             if (u.atk && this.fit(u)) { const id = this.i(x, y); if (!hits.has(id)) hits.set(id, []); hits.get(id).push(u); } else this.halt(u);
             u.stop = true; continue;
@@ -166,19 +179,28 @@ const OP = (() => {
     guns(s) { const g = this.d.art[s].guns; let n = 0; for (const [t, k] of g) if (this.S.turn >= t) n = k; return Math.max(1, n + this.favorGuns(s)); }
     shots(s) { return Math.min(this.guns(s), Math.floor(this.S.art[s].sh / this.d.art[s].use)); }
     battles(hits, rep) {
-      const S = this.S, busy = new Set(hits.keys()), left = [this.shots(0), this.shots(1)], spend = (s, n) => { S.art[s].sh -= n * this.d.art[s].use; left[s] -= n; };
+      const S = this.S, left = [this.shots(0), this.shots(1)], spend = (s, n) => { S.art[s].sh -= n * this.d.art[s].use; left[s] -= n; };
       const plan = [new Map(), new Map()]; for (const s of [0, 1]) for (const id of S.art[s].fire || []) plan[s].set(id, (plan[s].get(id) || 0) + 1);
       // 전투가 없는 칸에도 지시한 포격은 떨어진다
       const shell = (s, id, k) => { const x = id % this.w, y = Math.floor(id / this.w); for (const u of this.at(x, y, 1 - s)) { this.cas(u, u.men * .022 * k / Math.pow(this.cover(x, y, u.s), .8) * (.6 + .8 * this.rnd()), rep); u.org = Math.max(5, u.org - 6 * k / Math.sqrt(this.cover(x, y, u.s))); } };
       for (const s of [0, 1]) for (const [id, k] of plan[s]) { const n = Math.min(k, left[s]); if (n < 1) { plan[s].delete(id); continue; } plan[s].set(id, n); spend(s, n); shell(s, id, n); }
       const list = [...hits.entries()].sort((a, b) => b[1].length - a[1].length);
-      for (const [id, A0] of list) {
-        const x = id % this.w, y = Math.floor(id / this.w), A = A0.filter(u => S.units.includes(u) && u.men > 0 && Math.abs(u.x - x) + Math.abs(u.y - y) === 1); if (!A.length) continue; const s = 1 - A[0].s, had = this.at(x, y, s).length, came = had ? this.reserve(x, y, s, busy, rep) : [], Du = this.at(x, y, s);
-        const enter = () => { for (const u of A.sort((p, q) => q.org - p.org)) if (this.room(x, y, u.s, u.sz)) { u.x = x; u.y = y; u.path = u.path.slice(1); if (!u.path.length) u.atk = 0; S.own[id] = u.s; rep.moves[u.id].push([x, y]); } };
-        if (!Du.length) { enter(); continue; }
+      return { rep, k: 0, left, pick: [], cur: null, busy: [...hits.keys()], plan: plan.map(m => [...m]), list: list.map(([id, L]) => [id, L.map(u => u.id)]) };
+    }
+    // 한 전투에 낀 부대를 정한다. 막는 부대가 없으면 그냥 들어간다
+    meet(B, [id, ids]) {
+      const S = this.S, rep = B.rep, left = B.left, busy = new Set(B.busy), A0 = ids.map(i => this.unit(i)).filter(Boolean);
+        const x = id % this.w, y = Math.floor(id / this.w), A = A0.filter(u => S.units.includes(u) && u.men > 0 && Math.abs(u.x - x) + Math.abs(u.y - y) === 1); if (!A.length) return null; const s = 1 - A[0].s, had = this.at(x, y, s).length, came = had ? this.reserve(x, y, s, busy, rep) : [], Du = this.at(x, y, s);
+        if (!Du.length) { this.enter(B, { id, x, y, A }); return null; }
         // 수비 쪽 포병은 남은 사격으로 스스로 돕는다
-        const da = Math.min(2, left[s]); if (da) spend(s, da);
-        const w = this.weigh(A, [...Du.map(u => [u, 1]), ...this.helpers(x, y, s, busy)], x, y, plan[1 - s].get(id) || 0, da), r = w.r * (.8 + .4 * this.rnd()), am = A.reduce((a, u) => a + u.men, 0), dm = Du.reduce((a, u) => a + u.men, 0), a0 = rep.loss.slice();
+        const da = Math.min(2, left[s]); if (da) { S.art[s].sh -= da * this.d.art[s].use; left[s] -= da; }
+        return { id, x, y, s, A, D: Du, came, da, busy };
+    }
+    enter(B, { id, x, y, A }) { for (const u of A.sort((p, q) => q.org - p.org)) if (this.room(x, y, u.s, u.sz)) { u.x = x; u.y = y; u.path = u.path.slice(1); if (!u.path.length) u.atk = 0; this.S.own[id] = u.s; B.rep.moves[u.id].push([x, y]); } }
+    // 자동 판정
+    settle(B, c) {
+      const S = this.S, rep = B.rep, { id, x, y, s, A, D: Du, came, da, busy } = c;
+        const w = this.weigh(A, [...Du.map(u => [u, 1]), ...this.helpers(x, y, s, busy)], x, y, this.sup(B, 1 - s, id), da), r = w.r * (.8 + .4 * this.rnd()), am = A.reduce((a, u) => a + u.men, 0), dm = Du.reduce((a, u) => a + u.men, 0), a0 = rep.loss.slice();
         // 무너지기 시작하면 공격 쪽의 손실은 줄고, 버티면 끝까지 얻어맞는다
         const la = (w.ds * 25 + da * 55) * (this.night ? .65 : 1) * cl(Math.sqrt(am / 1400), .6, 1.7) * cl(1.5 - .4 * r, .35, 1.25) * (.8 + .4 * this.rnd()), ld = w.pa / Math.pow(w.cov, 1.2) * 4.2 * cl(.5 + .4 * r, .5, 1.6) * (.8 + .4 * this.rnd());
         for (const u of A) { const n = this.cas(u, Math.min(la * u.men / am, u.men * .4), rep); u.org -= 9 + 90 * n / Math.max(1, u.men + n) + (r < .8 ? 6 : 0); u.ammo -= .3; }
@@ -187,21 +209,37 @@ const OP = (() => {
         const res = r > 3 ? 'rout' : r > 1.5 ? 'win' : r > .8 ? 'draw' : 'fail';
         for (const u of [...A, ...Du]) { u.bat = S.turn; u.org = cl(u.org, 3, 100); u.ammo = Math.max(0, u.ammo); }
         rep.fights.push({ x, y, came, s: 1 - s, a: A.map(u => u.n), d: Du.map(u => u.n), res, la: rep.loss[1 - s] - a0[1 - s], ld: rep.loss[s] - a0[s], ka, kd });
-        if (res === 'win' || res === 'rout') { const f = rep.fights[rep.fights.length - 1], b = rep.loss[s]; for (const u of Du) this.fall(u, A, res === 'rout', rep); f.ld += rep.loss[s] - b; if (!this.at(x, y, s).length) enter(); }
-        else for (const u of A) this.halt(u);
-      }
-      S.units = S.units.filter(u => u.men > 25);
+        this.after(B, c, res);
     }
+    // 이긴 쪽이 칸을 차지한다
+    after(B, c, res) {
+      const rep = B.rep, { x, y, s, A, D: Du } = c;
+      if (res === 'win' || res === 'rout') { const f = rep.fights[rep.fights.length - 1], b = rep.loss[s]; for (const u of Du) this.fall(u, A, res === 'rout', rep); f.ld += rep.loss[s] - b; if (!this.at(x, y, s).length) this.enter(B, c); }
+      else for (const u of A) this.halt(u);
+    }
+    // 25명 아래로 줄어든 부대는 흩어진다. 남은 병사는 S.gone 에 센다
+    prune() { const S = this.S; S.gone = S.gone || [0, 0]; S.units = S.units.filter(u => { if (u.men > 25) return true; S.gone[u.s] += u.men; return false; }); }
     // 물러난다. 갈 곳이 없으면 무너져 사라진다
     fall(u, A, rout, rep) {
       const S = this.S; this.halt(u); S.fort[u.s][this.i(u.x, u.y)] *= .5; if (rout) { this.cas(u, u.men * .2, rep); u.org = Math.min(u.org, 12); }
       const home = this.d.src[u.s]; let ok = false;
       for (let k = 0; k < (rout ? 2 : 1); k++) {
         const L = D4.map(([a, b]) => [u.x + a, u.y + b]).filter(([x, y]) => this.inn(x, y) && !this.at(x, y, 1 - u.s).length && this.room(x, y, u.s, u.sz) && !A.some(q => q.x === x && q.y === y));
-        if (!L.length) break; L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
+        if (!L.length) { if (!k) ok = this.through(u, rep); break; } L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
         [u.x, u.y] = L[0]; S.own[this.i(u.x, u.y)] = u.s; if (rep.moves[u.id]) rep.moves[u.id].push([u.x, u.y]); ok = true;
       }
       if (!ok) this.cas(u, u.men, rep);
+    }
+    // 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다
+    through(u, rep) {
+      const home = this.d.src[u.s], far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]), seen = new Set([this.i(u.x, u.y)]); let E = [[[u.x, u.y]]];
+      for (let n = 0; n < 4 && E.length; n++) {
+        const N = []; for (const P of E) for (const [a, b] of D4) { const [x, y] = P[P.length - 1], p = [x + a, y + b]; if (!this.inn(p[0], p[1]) || seen.has(this.i(p[0], p[1])) || this.at(p[0], p[1], 1 - u.s).length) continue; seen.add(this.i(p[0], p[1])); N.push([...P, p]); }
+        const end = P => P[P.length - 1], G = N.filter(P => this.room(...end(P), u.s, u.sz)).sort((P, Q) => far(end(P)) - far(end(Q)))[0];
+        if (G) { [u.x, u.y] = end(G); this.S.own[this.i(u.x, u.y)] = u.s; if (rep.moves[u.id]) rep.moves[u.id].push(...G.slice(1)); return true; }
+        E = N;
+      }
+      return false;
     }
     rest() {
       const S = this.S; for (const u of S.units) {

@@ -47,7 +47,7 @@ const Game = {
   endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } },
   replay() { if (this.frames.length < 3) return; this.phase = 'play'; this.seek(this.frames[0].t); this.paused = false; UI.all(); },
   seek(t) { this.fx.clear(); this.ft = t; this.ei = this.evs.findIndex(e => e.t >= t); if (this.ei < 0) this.ei = this.evs.length; this.W.saH = {}; this.W.rubDone = {}; this.W.stRub.n = this.W.stRub0; this.W.stRub.dirty = 1; },
-  autosave() { try { localStorage.setItem('steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
+  autosave() { try { localStorage.setItem(this.sim.cfg.order ? 'steppe.opb' : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
   canOrder() { return ['setup', 'orders', 'rt'].includes(this.phase) && !(this.phase === 'rt' && this.sim.over); },
   report() { this.phase === 'rt' && (this.paused = true); UI.report(); },
   toast(s, d = 4) { const e = document.createElement('div'); e.className = 'p toast'; e.textContent = s; const t = $('#toasts'); t.append(e); while (t.children.length > 5) t.firstChild.remove(); setTimeout(() => e.remove(), d * 1000); },
