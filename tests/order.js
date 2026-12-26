@@ -22,6 +22,7 @@ const sent = o => new Map(o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e =
   const [a, A] = make(O); run(a, A, 1); ok('초반에는 물러나지 않는다', !a.wd); lose(a); const b = G.Sim.load(a.save()); A[D].think(); ok('크게 잃으면 물러난다', a.wd && a.wd.s === D); const k = a.units.filter(u => u.s === D).reduce((n, u) => n + a.nOK(u), 0);
   for (let i = 0; i < 600; i++) a.step(); const c = G.Sim.load(a.save()); ok('물러나는 도중의 저장', c.wd && c.wd.t === a.wd.t); run(a, A, 20); const r = copy(a.result()), E = sent(O), L = r.units.filter(u => E.get(u.id).s === D), out = L.filter(u => u.st === 'out').reduce((n, u) => n + (u.men || []).length, 0);
   ok(`물러난 병사가 살아서 돌아온다 (${k}명 중 ${out}명)`, a.over && r.own === O.att && out > 0 && out <= k); ok('빠져나간 부대는 가장자리로 갔다', a.units.filter(u => u.s === D && u.st === ST.GONE && u.wd).every(u => a.toEdge(u, a.wd.e) < 14));
+  c.over = { why: '' }; c.objs[0].own = D; const z = c.result(); ok('물러나던 중에 시간이 다 되면: 땅은 상대에게, 남은 부대는 out', z.own === O.att && c.units.every((u, i) => u.s !== D || !c.active(u) || z.units[i].st === 'out')); ok('버린 포와 가져간 무기', c.units.every((u, i) => u.s !== D || !u.gunOut || z.units[i].gun === 0));
   const B = new G.Commander(b, O.att); for (let m = 0; m < 3; m++) { B.think(); for (let i = 0; i < 600; i++) b.step(); } ok('플레이어의 수비대는 스스로 물러나지 않는다', !b.wd && !b.units.some(u => u.wd));
   const o = copy(O), x = D ? 1500 : 30; for (const u of o.units) if (u.s !== D) u.pos = [x, 768]; const e = make(o)[0].exit(D); ok('적이 들어온 쪽으로는 물러나지 않는다', e.join() !== (D ? '0,1' : '0,0'));
 }
