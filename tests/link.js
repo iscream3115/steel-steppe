@@ -21,7 +21,10 @@ if (!A.length) {
   const e = op.fightCheck(o, res); if (e) die('fightCheck: ' + e);
   const men = {}; for (const u of op.S.units) men[u.id] = u.men; const rh = op.S.hold.rep, q = op.fightDone(res); if (q.err) die('fightDone: ' + q.err);
   const f = rh.fights[k]; if (!f || !f.hand) die('보고에 없다'); for (const u of f.us) if (u.men0 !== men[u.id] || u.men > u.men0) die('부대별 결과 ' + u.id);
-  const c = [0, 1].map(i => { const L = sent.filter(e => e.s === i && e.men), t = e => R.get(e.id), I = L.filter(e => t(e).st !== 'never'); return { n: I.reduce((a, e) => a + e.men.length, 0), d: I.reduce((a, e) => a + e.men.length - t(e).men.length, 0), nv: L.length - I.length, out: I.filter(e => t(e).st === 'out').length, all: L.reduce((a, e) => a + e.men.length, 0) }; });
-  const line = i => `${i ? '소련' : '독일'} ${c[i].d}/${c[i].n}명 (패주 ${c[i].out}, 못 들어옴 ${c[i].nv})`;
-  console.log(`OK   ${A.join(' ')} ${o.goal.n || '이름 없음'} ${o.no} 부대 ${sent.length}, ${(s.t / 60).toFixed(0)}/${o.turns}분, 공격 ${o.att ? '소련' : '독일'}, 차지 ${res.own} | ${line(1)}, ${line(0)} | 직접 ${f.res} 공 ${f.la} 수 ${f.ld} 차량 ${f.ka}/${f.kd} | 자동 ${fa.res} 공 ${fa.la} 수 ${fa.ld} 차량 ${fa.ka}/${fa.kd} | ${((Date.now() - t0) / 1000).toFixed(0)}초`);
+  const c = [0, 1].map(i => { const L = sent.filter(e => e.s === i && e.men), t = e => R.get(e.id), I = L.filter(e => t(e).st !== 'never'); return { n: I.reduce((a, e) => a + e.men.length, 0), d: I.reduce((a, e) => a + e.men.length - t(e).men.length, 0), nv: L.length - I.length, out: I.filter(e => t(e).st === 'out').length, outMen: I.reduce((a, e) => a + (t(e).st === 'out' ? t(e).men.length : 0), 0), all: L.reduce((a, e) => a + e.men.length, 0) }; });
+  // 살아 나간 병사는 작전 지도에서도 산 사람이다: 보고의 손실은 항복과 전투불능뿐이고, 진 쪽만 갈 곳이 없어 더 잃을 수 있다
+  const dead = [0, 0]; for (const e of sent) { const r = R.get(e.id); if (r.st !== 'never') dead[e.s] += e.men ? e.men.length - (r.st === 'surr' ? 0 : r.men.length) : e.crew - (r.st === 'surr' ? 0 : r.crew); }
+  const at = o.att, more = f.ld - dead[1 - at]; if (f.la !== dead[at] || more < 0 || f.res !== 'win' && more) die(`살아 나간 병사가 손실로 잡혔다 ${f.la}/${dead[at]} ${f.ld}/${dead[1 - at]}`);
+  const line = i => `${i ? '소련' : '독일'} ${c[i].d}/${c[i].n}명 ${(100 * c[i].d / c[i].n).toFixed(0)}% (이탈 ${c[i].out}개 부대 ${c[i].outMen}명 생존, 못 들어옴 ${c[i].nv})`;
+  console.log(`OK   ${A.join(' ')} ${o.goal.n || '이름 없음'} ${o.no} 부대 ${sent.length}, ${(s.t / 60).toFixed(0)}/${o.turns}분, 공격 ${o.att ? '소련' : '독일'}, 차지 ${res.own} | ${line(1)}, ${line(0)} | 직접 ${f.res} 공 ${f.la} 수 ${f.ld} 차량 ${f.ka}/${f.kd}${more ? ', 갈 곳이 없어 더 잃음 ' + more : ''} | 자동 ${fa.res} 공 ${fa.la} 수 ${fa.ld} 차량 ${fa.ka}/${fa.kd} | ${((Date.now() - t0) / 1000).toFixed(0)}초`);
 }
