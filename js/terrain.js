@@ -140,7 +140,7 @@ void main(){vec2 p=vW.xz,wq=p*.45;dx=dFdx(p);dy=dFdy(p);vec2 q=max(-p,p-uSize);f
  float bk=1.-smoothstep(uWl+.05,uWl+.75,vW.y+(n2-.5)*.3);c*=1.-.5*bk*(1.-uSnow);ro=mix(ro,.45,bk*(1.-uSnow));
  // 웅덩이: 낮은 곳과 바퀴 자국에만 고인다
  float pud=0.;if(uWet>0.){float wt=B.g*(.55+.45*uWet)+(n1-.5)*.75+(vn(p*.11+5.)-.5)*.5+(n2-.5)*.18-(sH-.45)*.35+(rd+so*.35)*.12;pud=smoothstep(.70,.78,wt)*step(od,0.)*uWet;float dm=smoothstep(.2,.65,wt);c*=mix(1.,.55,uWet*(.45+.55*dm));ro=mix(ro,mix(.75,.42,dm),uWet*(1.-gr*.5));ro=mix(ro,.06,pud);n=normalize(mix(n,vec3(0.,1.,0.),pud*.97));c=mix(c,vec3(.030,.025,.018),pud*.75);ao=mix(ao,1.,pud);}
- vec3 L=lit(c,n,vW,ro,0.,ao,0.);if(pud>0.){vec3 v=normalize(uEye-vW);float f=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);L+=skyc(r)*mix(.45,.9,smoothstep(.0,.25,r.y))*f*pud;}
+ vec3 L=lit(c,n,vW,ro,0.,ao,0.)+c*leak(.36*A.b*(1.-uSnow))*ao;if(pud>0.){vec3 v=normalize(uEye-vW);float f=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 r=reflect(-v,n);L+=skyc(r)*mix(.45,.9,smoothstep(.0,.25,r.y))*f*pud;}
  o=vec4(fog(L,vW),1.);}`;
 
 const WAT_GLSL = `in vec3 vN,vW;out vec4 o;uniform float uTime;uniform sampler2D uRef;uniform vec3 uRp,uR,uF;uniform sampler2D uHg;uniform vec2 uSize;
