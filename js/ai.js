@@ -87,12 +87,30 @@ class Commander {
     }
   }
   // 명령을 부대 하나씩 나눠 세운다. 실시간 전투는 여러 화면에 나눠 돌려 끊기지 않게 한다
+  // 작전 전투의 수비대: 크게 잃었고, 아는 적이 남은 아군(뒤 물결까지)보다 훨씬 많으면 버틸 가망이 없다
+  lost() {
+    const sim = this.sim, s = this.s, w = (a, u) => a + sim.worth(u) * (u.men.length ? sim.nOK(u) / u.men.length : 1), A = sim.units.filter(u => u.s === s && u.men.length), n = A.reduce((a, u) => a + u.men.length, 0) || 1, k = A.reduce((a, u) => a + (u.st === ST.SURR ? 0 : sim.nOK(u)), 0); if (Math.max(sim.loss(s), 1 - k / n) < ORD.wd[0]) return false;
+    const own = sim.units.filter(u => u.s === s && (sim.active(u) && u.st < ST.PANIC || u.st === ST.OFF || u.st === ST.RIDE)).reduce(w, 0), foe = Object.keys(sim.known[s]).map(i => sim.units[i]).filter(u => sim.alive(u)).reduce(w, 0);
+    if (foe < own * ORD.wd[1]) return false; sim.wd = { s, t: sim.t, e: sim.exit(s) }; return true;
+  }
+  // 뒤에 있는 절반이 먼저 빠지고, 적에게 가까운 절반은 1분 더 엄호한 뒤 따라간다. 밀 수 없는 포는 버린다
+  *pullOut(risk) {
+    const sim = this.sim, { t, e } = sim.wd, M = sim.map, D = u => this.enemies(u).reduce((a, q) => Math.min(a, dist2d(q.x, q.y, u.x, u.y)), 1e4), L = this.mine().filter(u => u.st < ST.PANIC && !u.immob).map(u => [u, D(u)]).sort((a, b) => b[1] - a[1]), all = sim.t - t > 50;
+    for (const [i, [u]] of L.entries()) {
+      if (!all && i >= L.length / 2 || u.wd && u.orders.length) continue; u.wd = 1; u.hide = 0; u.keep = 0; u.tf = null; u.arc = null;
+      if (u.cls === 'gun') { sim.gunKill(u, -1, 1); if (!sim.alive(u)) continue; } sim.clear(u);
+      const q = e[1] ? (e[0] ? M.H : M.W) - 4 : 4, k = (e[0] ? u.x : u.y);
+      for (const o of [0, 60, -60, 160, -160]) { const z = clamp(k + o, 8, (e[0] ? M.W : M.H) - 8); if (sim.order(u, 'quick', e[0] ? z : q, e[0] ? q : z, { risk })) break; }
+      yield;
+    }
+  }
   *plan() {
     if (this.sim.cfg.range) return;
     const sim = this.sim; if (!this.mem.goal) this.setup(); const m = sim.map, defend = sim.def === this.s, dir = this.s === GE ? 1 : -1;
     // 위험 지도: 노출된 셀은 비용 증가
     const DG = sim.cfg.big ? yield* this.danger() : null, BW = Math.ceil(m.nx / 4), dg = DG ? (x, y) => DG[(Math.floor(clamp(y, 0, m.H - 1) / 32)) * BW + Math.floor(clamp(x, 0, m.W - 1) / 32)] : null; this.dg = dg;
     const risk = DG ? k => .9 * (1 - TT[m.t[k]].con) + 1.1 * Math.min(4, DG[(((k / m.nx) | 0) >> 2) * BW + ((k % m.nx) >> 2)]) : k => .9 * (1 - TT[m.t[k]].con);
+    if (sim.cfg.order && defend && (sim.wd || this.lost())) { yield* this.pullOut(risk); return; }
     this.lift(); this.want = [];
     for (const gk in this.mem.goal) {
       const g = sim.groups[gk], us = g.u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (!us.length) continue;
