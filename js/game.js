@@ -44,7 +44,7 @@ const Game = {
     else if (this.phase === 'rt') { this.paused = !this.paused; UI.turn(); }
   },
   calc() { const t = performance.now(); while (this.cn < 600 && performance.now() - t < 14) { this.sim.step(); if (++this.cn % 2 === 0) this.frames.push(this.sim.snapshot()); } if (this.cn >= 600) { this.evs = this.sim.events; this.sim.events = []; this.ei = 0; this.ft = this.frames[0].t; this.phase = 'play'; this.paused = false; UI.all(); } },
-  endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } },
+  endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } },
   replay() { if (this.frames.length < 3) return; this.phase = 'play'; this.seek(this.frames[0].t); this.paused = false; UI.all(); },
   seek(t) { this.fx.clear(); this.ft = t; this.ei = this.evs.findIndex(e => e.t >= t); if (this.ei < 0) this.ei = this.evs.length; this.W.saH = {}; this.W.rubDone = {}; this.W.stRub.n = this.W.stRub0; this.W.stRub.dirty = 1; },
   autosave() { try { localStorage.setItem(this.sim.cfg.order ? 'steppe.opb' : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
@@ -85,7 +85,7 @@ const Game = {
         if (this.evs.length > 3000) { this.evs.splice(0, this.ei); this.ei = 0; } this.pumpEvents();
         if (this.phase === 'demo' && (sim.over || sim.t > 600)) { this.demo(); return; }
       }
-      this.updView(); if (this.phase === 'rt') { if ((this.uit = (this.uit || 0) + dt) > .35) { this.uit = 0; UI.clock(); UI.card(); UI.arty(); UI.oob(); } if (sim.over && !sim.rep) { sim.rep = 1; this.report(); } }
+      this.updView(); if (this.phase === 'rt') { if ((this.uit = (this.uit || 0) + dt) > .35) { this.uit = 0; Plt.tidy(); UI.clock(); UI.card(); UI.arty(); UI.oob(); } if (sim.over && !sim.rep) { sim.rep = 1; this.report(); } }
     }
     this.moveCam(dt); R.resize(); if (this.ov.width !== R.cw || this.ov.height !== R.ch) { this.ov.width = R.cw; this.ov.height = R.ch; }
     R.camera(this.cam); this.A.eye = R.eye; this.A.R = R.R;
@@ -113,11 +113,12 @@ const Game = {
   // ---- 선택/명령
   unitAt(mx, my) { let b = null, bd = 26; for (const u of this.sim.units) { const p = Overlay.pos[u.id]; if (!p) continue; const d = Math.min(Math.hypot(p[0] - mx, p[1] - my), Math.hypot(p[2] - mx, p[3] - my) * .9); if (d < bd) { bd = d; b = u; } } return b; },
   selU() { return this.sel.map(i => this.sim.units[i]).filter(u => this.sim.active(u)); },
-  select(ids) { this.sel = ids; UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
+  // one: 준 그대로 고른다. 아니면 묶인 소대는 통째로 고른다 (js/platoon.js)
+  select(ids, one) { if (this.mode === 'coy' || this.mode === 'who') { this.mode = null; UI.hint(); } this.sel = one ? ids : [...new Set(ids.flatMap(i => Plt.ids(i)))]; Plt.picked(); UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
   setMode(m) { this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
   spotter() { return this.selU().find(u => this.sim.D(u).fo || this.sim.D(u).hq); },
   instant(k) {
-    const sim = this.sim; if (!this.canOrder()) return; for (const u of this.selU()) {
+    const sim = this.sim; if (!this.canOrder()) return; if (k === 'stop' || k === 'undo') { if (Plt.stopCoy(this.selU()) && k === 'undo') { this.refresh(); this.A.ui(480); return; } } for (const u of this.selU()) {
       if (k === 'stop') { sim.clear(u); u.tf = null; u.arc = null; u.hide = 0; } else if (k === 'hide') u.hide = u.hide ? 0 : 1; else if (k === 'hatch') { u.hw = u.hw === 0 ? 1 : 0; sim.hatch(u); } else if (k === 'undo') { u.orders.pop(); if (!u.orders.length) u.delay = 0; }
       else if (k === 'wait') { const o = u.orders[u.orders.length - 1]; if (o) o.wait = (o.wait + 10) % 70; else u.orders.push({ k: 'move', x: u.x, y: u.y, path: [], i: 0, wait: 10, tid: -1 }); }
       else if (k === 'unmount') { if (u.pax.length) sim.dismount(u); else if (u.car >= 0) sim.dismount(sim.units[u.car]); }
@@ -126,7 +127,8 @@ const Game = {
   refresh() { if (this.phase === 'setup' || this.phase === 'orders' || (this.phase === 'rt' && this.paused)) { if (this.phase !== 'orders') { const s = this.sim.snapshot(); this.frames = [s, s]; this.ft = s.t; this.updView(); } } UI.card(); UI.cmds(); },
   click(mx, my, ev) {
     const sim = this.sim, m = this.mode, hit = this.unitAt(mx, my), g = this.R.pick(mx, my);
-    if (!m) { if (hit && (hit.s === this.side || this.v[hit.id].vis)) { if (ev.shiftKey && hit.s === this.side) this.select(this.sel.includes(hit.id) ? this.sel.filter(i => i !== hit.id) : [...this.sel.filter(i => sim.units[i].s === this.side), hit.id]); else this.select([hit.id]); } else if (!ev.shiftKey) this.select([]); return; }
+    if (m === 'coy') { if (g && this.canOrder()) Plt.point(g); return; } if (m === 'who') { if (hit && hit.s === this.side && (this.sel.includes(hit.id) || Plt.apart().has(hit.id))) Plt.one(hit.id); return; }
+    if (!m) { if (hit && (hit.s === this.side || this.v[hit.id].vis)) { const B = Plt.ids(hit.id); if (ev.shiftKey && hit.s === this.side) this.select(this.sel.includes(hit.id) ? this.sel.filter(i => !B.includes(i)) : [...this.sel.filter(i => sim.units[i].s === this.side), hit.id]); else this.select([hit.id]); } else if (!ev.shiftKey) this.select([]); return; }
     if (!g || !this.canOrder()) return; const us = this.selU().filter(u => u.s === this.side); if (!us.length) return;
     if (MOVE[m]) { this.moveTo(us, m, g, hit); UI.floors(us, mx, my, g); }
     else if (m === 'target' || m === 'light' || m === 'smoke') { const e = hit && hit.s !== this.side && this.v[hit.id].vis === 2 && m !== 'smoke' ? hit : null; for (const u of us) this.setTarget(u, e, g, m); this.mode = null; }
@@ -154,7 +156,7 @@ const Game = {
     this.A.ui(500); this.refresh(); UI.floors(us);
   },
   moveTo(us, k, g, hit, fresh) {
-    const fit = this.fits(us, g);
+    if (Plt.asks(us, k)) return Plt.who(k, g, hit); us = Plt.move(us, k, g, fresh); if (!us.length) return; const fit = this.fits(us, g);
     if (k === 'storm' && !this.sim.map.bldAt(g[0], g[1])) { this.toast(TR('돌입할 건물을 클릭하세요')); return; }
     const sim = this.sim, cx = us.reduce((a, u) => a + sim.lastPt(u)[0], 0) / us.length, cy = us.reduce((a, u) => a + sim.lastPt(u)[1], 0) / us.length; let bad = 0;
     if (k === 'mount') { const c = hit; if (!c || c.s !== this.side || c.cls !== 'veh') { this.toast(TR('탑승할 아군 차량을 클릭하세요')); return; } for (const u of us) { if (!sim.canMount(u, c)) { this.toast(TR`${sim.D(u).n}: 이 차량에 탈 수 없습니다`); continue; } if (this.phase === 'setup' && dist2d(u.x, u.y, c.x, c.y) < 60) sim.mount(u, c, 1); else sim.order(u, 'mount', c.x, c.y, { tid: c.id }); } this.mode = null; return; }
@@ -162,13 +164,16 @@ const Game = {
     if (bad) this.toast(bad === us.length ? TR('갈 수 없는 곳이거나 움직일 수 없는 유닛입니다') : TR`${bad}개 유닛은 갈 수 없습니다`);
   },
   rclick(mx, my, ev) {
-    if (this.mode) { this.mode = null; UI.cmds(); UI.hint(); return; } if (!this.canOrder()) return; const us = this.selU().filter(u => u.s === this.side); if (!us.length) return; const hit = this.unitAt(mx, my), g = this.R.pick(mx, my), sim = this.sim; if (!g) return;
+    if (this.mode) { Plt.q = Plt.then = null; if (this.mode === 'who') { this.mode = null; UI.card(); } this.mode = null; UI.cmds(); UI.hint(); return; } if (!this.canOrder()) return; let us = this.selU().filter(u => u.s === this.side); if (!us.length) return; const hit = this.unitAt(mx, my), g = this.R.pick(mx, my), sim = this.sim; if (!g) return;
     if (this.phase === 'setup') { const z = Commander.zone(sim, this.side); if (g[0] < z[0] || g[0] > z[1]) return this.toast(TR('배치 구역 밖입니다')); const cx = us.reduce((a, u) => a + u.x, 0) / us.length, cy = us.reduce((a, u) => a + u.y, 0) / us.length; let bad = 0; const fit = this.fits(us, g); for (const u of us) { const q = fit.has(u.id) ? 0 : 1, x = clamp(g[0] + (u.x - cx) * q, z[0] + 2, z[1] - 2), y = clamp(g[1] + (u.y - cy) * q, 3, sim.map.H - 3); if (u.st === ST.RIDE || !sim.map.mv(sim.map.ci(x, y), sim.mvKind(u))) { bad++; continue; } sim.clear(u); sim.place(u, x, y); } if (bad) this.toast(TR('그 지형에는 둘 수 없습니다')); }
+    else if (Plt.solo(us) && !(hit && hit.s === this.side && hit.cls === 'veh' && sim.paxCap(hit)) && !(sim.map.bldAt(g[0], g[1]) && this.held(sim.map.bldAt(g[0], g[1])))) return this.toast(TR('소대에 속한 분대는 따로 움직일 수 없습니다. 소대를 고르세요'));
     else if (hit && hit.s !== this.side && this.v[hit.id].vis === 2) for (const u of us) this.setTarget(u, hit, g, 'target'); else if (hit && hit.s === this.side && hit.cls === 'veh' && us.every(u => u.cls === 'inf') && sim.paxCap(hit)) this.moveTo(us, 'mount', g, hit);
-    else { const fit = this.fits(us, g), gb = sim.map.bldAt(g[0], g[1]), hot = gb && sim.units.some(e => e.s !== this.side && e.cls === 'inf' && this.v[e.id].vis === 2 && sim.alive(e) && sim.map.bldAt(this.v[e.id].x, this.v[e.id].y) === gb); for (const u of us) if (hot && sim.canStorm(u)) this.moveTo([u], 'storm', g, null, !ev.shiftKey); else this.moveTo([u], u.cls === 'veh' ? 'hunt' : 'quick', us.length > 1 && !fit.has(u.id) ? [g[0] + clamp(u.x - us[0].x, -60, 60), g[1] + clamp(u.y - us[0].y, -60, 60)] : g, null, !ev.shiftKey); }
+    else { if (sim.bound) { const gb = sim.map.bldAt(g[0], g[1]), B = us.filter(u => Plt.b(u)), hot = gb && this.held(gb); if (B.length && hot && Plt.asks(us, 'storm')) return Plt.who('storm', g); if (B.length && !hot) { us = Plt.move(us, 'quick', g, !ev.shiftKey); if (!us.length) { this.A.ui(540); this.refresh(); UI.floors(this.selU(), mx, my, g); return; } } }
+       const fit = this.fits(us, g), gb = sim.map.bldAt(g[0], g[1]), hot = gb && this.held(gb); for (const u of us) if (hot && sim.canStorm(u)) this.moveTo([u], 'storm', g, null, !ev.shiftKey); else this.moveTo([u], u.cls === 'veh' ? 'hunt' : 'quick', us.length > 1 && !fit.has(u.id) ? [g[0] + clamp(u.x - us[0].x, -60, 60), g[1] + clamp(u.y - us[0].y, -60, 60)] : g, null, !ev.shiftKey); }
     this.A.ui(540); this.refresh(); UI.floors(us, mx, my, g);
   },
-  cycle(d) { const us = this.sim.units.filter(u => u.s === this.side && this.sim.alive(u)); if (!us.length) return; const i = us.findIndex(u => u.id === this.sel[0]), u = us[(i + d + us.length) % us.length]; this.select([u.id]); this.cam.x = u.x; this.cam.y = u.y; },
+  held(b) { const s = this.sim; return s.units.some(e => e.s !== this.side && e.cls === 'inf' && this.v[e.id].vis === 2 && s.alive(e) && s.map.bldAt(this.v[e.id].x, this.v[e.id].y) === b); }, // 적이 든 것을 보고 있는 건물
+  cycle(d) { const us = this.sim.units.filter(u => u.s === this.side && this.sim.alive(u) && Plt.ids(u.id)[0] === u.id); if (!us.length) return; const i = us.findIndex(u => u.id === this.sel[0]), u = us[(i + d + us.length) % us.length]; this.select([u.id]); this.cam.x = u.x; this.cam.y = u.y; },
 };
 
 const Input = {
@@ -179,21 +184,21 @@ const Input = {
     cv.addEventListener('pointermove', e => { G.mouse = [e.clientX, e.clientY]; if (!dn || G.phase === 'demo') return; const dx = e.clientX - dn.lx, dy = e.clientY - dn.ly; dn.lx = e.clientX; dn.ly = e.clientY; dn.mv += Math.abs(dx) + Math.abs(dy); if (dn.mv < 6) return; const c = G.cam;
       if (dn.b === 2) { const q = 1 / Math.sqrt(c.zm || 1); c.go = null; c.yaw += dx * .005 * q; c.pitch = clamp(c.pitch + dy * .004 * q, .03, 1.5); } else if (dn.b === 1) { const v = c.dist * .0016 / (c.zm || 1); c.x += (-Math.sin(c.yaw) * -dx + Math.cos(c.yaw) * dy) * v; c.y += (Math.cos(c.yaw) * -dx + Math.sin(c.yaw) * dy) * v; G.follow = 0; } else if (!G.mode) box = [dn.x, dn.y, e.clientX, e.clientY]; });
     cv.addEventListener('pointerup', e => { const d = dn, b = box; dn = null; box = null; if (!d || G.phase === 'demo') return; if (d.b === 0 && b) { const x0 = Math.min(b[0], b[2]), x1 = Math.max(b[0], b[2]), y0 = Math.min(b[1], b[3]), y1 = Math.max(b[1], b[3]); G.select(G.sim.units.filter(u => { const p = Overlay.pos[u.id]; return u.s === G.side && G.sim.alive(u) && p && p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1; }).map(u => u.id)); } else if (d.mv < 6) d.b === 0 ? G.click(e.clientX, e.clientY, e) : d.b === 2 && G.rclick(e.clientX, e.clientY, e); });
-    cv.addEventListener('dblclick', e => { const u = G.unitAt(e.clientX, e.clientY); if (u && u.s === G.side && !G.mode) G.select(G.sim.groups[u.g].u.filter(i => G.sim.alive(G.sim.units[i]))); });
+    cv.addEventListener('dblclick', e => { const u = G.unitAt(e.clientX, e.clientY); if (u && u.s === G.side && !G.mode) G.select(Plt.b(u) ? Plt.whole(u.g) : G.sim.groups[u.g].u.filter(i => G.sim.alive(G.sim.units[i]))); });
     cv.addEventListener('wheel', e => { e.preventDefault(); if (G.phase !== 'demo' && e.ctrlKey) { wz += e.deltaY; if (Math.abs(wz) > 40) { G.zoom(wz < 0 ? 1 : -1); wz = 0; } } else if (G.phase !== 'demo') { const c = G.cam, o = c.dist; c.go = null; c.dist = clamp(c.dist * Math.exp(e.deltaY * .0012), 7, G.sim.cfg.big ? 1700 : 900); if (c.dist < o) { const g = G.R.pick(e.clientX, e.clientY), k = 1 - c.dist / o; if (g && !G.follow) { c.x = lerp(c.x, g[0], k * .7); c.y = lerp(c.y, g[1], k * .7); } } } }, { passive: false });
     addEventListener('blur', () => { G.keys = {}; });
     addEventListener('keyup', e => { G.keys[e.code] = 0; });
     addEventListener('keydown', e => {
       if (/SELECT|INPUT/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'F1') { e.preventDefault(); return UI.help(); } if (e.key === 'F2' && !$('#hud').hidden) { e.preventDefault(); if (!e.repeat) UI.hud(1); return; } if (!$('#modal').hidden) { if (e.key === 'Escape') { $('#modal').hidden = true; UI.bk = 0; } return; } if (G.phase === 'demo' || e.ctrlKey && e.code !== 'ControlLeft' || e.altKey) return; G.keys[e.code] = 1; if (e.repeat) return;
-      if (e.code === 'Space') { e.preventDefault(); if (G.phase === 'play' || G.phase === 'rt') { G.paused = !G.paused; UI.turn(); } } else if (e.code === 'Enter') { e.preventDefault(); G.go(); } else if (e.code === 'Escape') { if (G.mode) { G.mode = null; UI.cmds(); UI.hint(); } else G.select([]); } else if (e.code === 'Tab') { e.preventDefault(); G.follow = G.follow ? 0 : 1; if (G.sel.length) G.toast(G.follow ? TR('카메라가 유닛을 따라갑니다') : TR('카메라 추적 해제'), 2); } else if (e.code === 'KeyN') UI.oob(1); else if (e.code === 'KeyY') { G.R.noTree = G.R.noTree ? 0 : 1; G.toast(G.R.noTree ? TR('나뭇잎 숨김') : TR('나뭇잎 표시'), 2); } else if (e.key === ',' || e.key === '.') G.cycle(e.key === '.' ? 1 : -1);
+      if (e.code === 'Space') { e.preventDefault(); if (G.phase === 'play' || G.phase === 'rt') { G.paused = !G.paused; UI.turn(); } } else if (e.code === 'Enter') { e.preventDefault(); G.mode === 'coy' ? Plt.go() : G.go(); } else if (e.code === 'Escape') { if (G.mode === 'coy' || G.mode === 'who') Plt.stop(); else if (G.mode) { G.mode = null; UI.cmds(); UI.hint(); } else G.select([]); } else if (e.code === 'Tab') { e.preventDefault(); G.follow = G.follow ? 0 : 1; if (G.sel.length) G.toast(G.follow ? TR('카메라가 유닛을 따라갑니다') : TR('카메라 추적 해제'), 2); } else if (e.code === 'KeyN') UI.oob(1); else if (e.code === 'KeyJ') Plt.start(); else if (e.code === 'KeyY') { G.R.noTree = G.R.noTree ? 0 : 1; G.toast(G.R.noTree ? TR('나뭇잎 숨김') : TR('나뭇잎 표시'), 2); } else if (e.key === ',' || e.key === '.') G.cycle(e.key === '.' ? 1 : -1);
       else if (e.code === 'KeyX' || e.code === 'KeyZ') G.zoom(e.code === 'KeyX' ? 1 : -1);
       else if (/^Digit[1-9]$/.test(e.code) && (e.shiftKey || !G.sel.length)) G.height(+e.code[5]);
       else { const k = e.code.replace(/^(Key|Digit)/, ''); for (const g of CMDS) for (const c of g[1]) if (c[2] === k && G.sel.length && G.canOrder()) UI.cmd(c[0]); }
     });
-    $('#zm').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); G.zoom(+b.dataset.z); } }; $('#zm').title = TR('배율 (Z, X)'); $('#oob').onclick = UI.oobClick; $('#b-oob').innerHTML = `${TR('소대 목록')}<kbd> N</kbd>`; $('#b-oob').onclick = e => { e.currentTarget.blur(); UI.oob(1); }; $('#b-ui').title = TR('판을 모두 숨기거나 다시 펴기'); $('#b-ui').onclick = e => { e.currentTarget.blur(); UI.hud(1); }; UI.hud();
+    $('#zm').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); G.zoom(+b.dataset.z); } }; $('#zm').title = TR('배율 (Z, X)'); $('#oob').onclick = UI.oobClick; $('#card').onclick = e => Plt.tap(e); $('#card').onkeydown = e => { if (e.key === 'Enter' && e.target.closest('tr')) { e.stopPropagation(); Plt.tap(e); } }; $('#sup').addEventListener('click', e => { if (e.target.closest('h3') && Plt.groups().length) { Plt.open = !Plt.open; UI.arty(); } }); $('#b-oob').innerHTML = `${TR('소대 목록')}<kbd> N</kbd>`; $('#b-oob').onclick = e => { e.currentTarget.blur(); UI.oob(1); }; $('#b-ui').title = TR('판을 모두 숨기거나 다시 펴기'); $('#b-ui').onclick = e => { e.currentTarget.blur(); UI.hud(1); }; UI.hud();
     // 지도: 끌면 그곳을 보고, 포격이나 항공지원을 정하는 중이면 누른 곳을 조준한다
-    const mm = $('#mm'), at = e => { const r = mm.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1) * G.sim.map.W, clamp((e.clientY - r.top) / r.height, 0, 1) * G.sim.map.H]; }, aim = () => (G.mode === 'arty' || G.mode === 'air') && G.canOrder(), jump = e => { if (!(e.buttons & 1)) return; [G.cam.x, G.cam.y] = at(e); G.follow = 0; };
-    mm.addEventListener('pointerdown', e => { if (!aim()) return jump(e); if (e.button === 0) { G.aim(at(e)); if (!aim()) G.mmAt = null; } else if (e.button === 2) { G.mode = G.mmAt = null; Air.q.c = null; UI.cmds(); UI.hint(); } }); mm.addEventListener('pointermove', e => { G.mmAt = aim() ? at(e) : null; if (!G.mmAt) jump(e); }); mm.addEventListener('pointerleave', () => { G.mmAt = null; }); mm.addEventListener('contextmenu', e => e.preventDefault());
+    const mm = $('#mm'), at = e => { const r = mm.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1) * G.sim.map.W, clamp((e.clientY - r.top) / r.height, 0, 1) * G.sim.map.H]; }, aim = () => (G.mode === 'arty' || G.mode === 'air' || G.mode === 'coy') && G.canOrder(), jump = e => { if (!(e.buttons & 1)) return; [G.cam.x, G.cam.y] = at(e); G.follow = 0; };
+    mm.addEventListener('pointerdown', e => { if (!aim()) return jump(e); if (e.button === 0) { if (G.mode === 'coy') return Plt.point(at(e)); G.aim(at(e)); if (!aim()) G.mmAt = null; } else if (e.button === 2) { Plt.q = null; G.mode = G.mmAt = null; Air.q.c = null; UI.cmds(); UI.hint(); } }); mm.addEventListener('pointermove', e => { G.mmAt = aim() ? at(e) : null; if (!G.mmAt) jump(e); }); mm.addEventListener('pointerleave', () => { G.mmAt = null; }); mm.addEventListener('contextmenu', e => e.preventDefault());
     $('#b-help').title = TR('도움말 (F1)'); for (const [i, n] of [['#b-help', TR('도움말')], ['#b-snd', TR('소리 켜짐')], ['#b-save', TR('저장')], ['#b-end', TR('전투 종료')]]) $(i).textContent = n; $('#b-help').onclick = () => UI.help(); $('#b-snd').onclick = e => { G.A.init(); e.target.textContent = G.A.toggle() ? TR('소리 켜짐') : TR('소리 꺼짐'); }; $('#b-save').onclick = () => { if (G.phase === 'play' || G.phase === 'calc') return G.toast(TR('턴 재생이 끝난 뒤 저장할 수 있습니다')); G.toast(G.autosave() ? TR('저장했습니다. 메뉴의 이어하기로 불러옵니다.') : TR('저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.')); }; $('#b-end').onclick = () => UI.endAsk(); $('#b-rng').textContent = TR('표적 새로 세우기'); $('#b-rng').onclick = e => { e.target.blur(); G.rangeUp(); };
   },
 };
