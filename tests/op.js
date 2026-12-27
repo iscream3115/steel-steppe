@@ -131,3 +131,10 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
   if (!n.win || !n.auto || !n.wave || !n.m120) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
   console.log(`전투와 잇기: 전투 ${n.fight}번, 넘긴 부대 평균 ${(n.sent / n.fight).toFixed(0)}개, 첫 물결 최대 ${n.max}개, 나눠 들어간 전투 ${n.wave}번, 도중에 자동 판정 ${n.auto}번, 물리친 틀린 결과 ${n.wrong}개, 병사 수 오차 0`);
 }
+// 도착표를 고치기 전에 시작한 저장(rev 가 없다)은 옛 도착표를, 새 작전은 새 도착표를 따른다. 어느 쪽이든 화기는 꼭 한 번 온다
+for (const old of [0, 1]) for (const stop of [0, 2, 3, 10, 16, 21]) for (let q = 1; q <= 3; q++) {
+  let op = new OP.Op(D, { seed: q, me: q % 2 }); const got = {}, note = r => { for (const a of r.arrive) got[a.n] = (got[a.n] || []).concat(r.t + 1); }; if (old) delete op.S.rev;
+  while (!op.S.over) { if (op.S.turn === stop) op = new OP.Op(D, { load: op.save() }); note(op.advance({ auto: 1 })); }
+  for (const a of D.assets) { const t = old && a.was ? a.was.t : a.t; if (String(got[a.n]) !== String(t)) bad(`${old ? '옛' : '새'} 저장(턴 ${stop})의 ${a.n}: 턴 ${got[a.n]}에 옴, 맞는 턴 ${t}`); }
+}
+console.log('옛 저장과 새 작전의 화기 도착: 맞음');

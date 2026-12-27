@@ -9,10 +9,10 @@
     g_sq41: { m: ['mp40', 'mg34', ...rep('k98', 8)], sq: 1 }, g_pio: { m: ['mp40', 'mp40', 'mg34', ...rep('k98', 6)], sq: 1 }, g_mg: { m: ['hmg34', ...rep('k98', 4)] },
     g_m50: { m: rep('k98', 3) }, g_m81: { m: ['p38', ...rep('k98', 5)] }, g_pak36: { m: ['p38', ...rep('k98', 4)] }, g_pak38: { m: ['p38', ...rep('k98', 4)] }, g_88: { m: ['p38', ...rep('k98', 7)] }, stug3b: { c: 4 },
     s_hq: { m: ['ppsh', 'mosin', 'mosin'] }, s_cohq: { m: ['ppsh', 'ppsh', 'mosin', 'mosin'] }, s_fo: { m: ['ppsh', 'mosin', 'mosin'] },
-    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, t34a: { c: 4 }, t70: { c: 2 }
+    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, kv1: { c: 5 }, t34a: { c: 4 }, t70: { c: 2 }
   };
   // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 7.5cm 보병포와 76mm 연대포는 아직 전투에 나오지 않는다. 120mm 박격포는 4문마다 지도 밖 포병 한 포대로 보낸다
-  const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', t34: 't34a', t70: 't70' }];
+  const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', kv1: 'kv1', t34: 't34a', t70: 't70' }];
   const HQ = [['g_hq', 'g_cohq', 'g_fo'], ['s_hq', 's_cohq', 's_fo']], ARM = ['k98', 'mosin'], GUNW = { mg34: ['mg34', 'hmg34'], dp: ['dp28'] }, GUNS = [['a_105', 'a_150', 'a_81'], ['b_122', 'b_76', 'b_kat']];
   const live = e => e.m ? e.m.length : e.c, sum = (L, f) => L.reduce((a, e) => a + f(e), 0), front = r => sum(r.L, live), bad = m => ({ err: m });
   Object.assign(OP, { KIT, TEAM, CAP });
@@ -85,13 +85,13 @@
     // ---- 넘기는 자료. 상태를 바꾸지 않으므로 몇 번을 불러도 같다 ----
     brief() {
       const B = this.S.hold; if (!B || !B.cur) return null; const S = this.S, c = this.again(B), { x, y, s } = c, att = 1 - s, d = this.date(), sup = this.sup(B, att, c.id), f = this.field(x, y, this.turned(c)), now = this.phase;
-      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: GUNS[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))];
+      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: (this.d.guns || GUNS)[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))];
       const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120' }] : []; };
       this.waves(U); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP,
-        date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : now === 0 ? 'dawn' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: (this.site(x, y) || {}).n || '', pos: f.at(x, y), r: 120 }, dig: digs, units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
+        date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
+        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
         seen: this.known(S.me).filter(e => U.some(u => u.id === e.id)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
@@ -121,19 +121,21 @@
       const spin = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [-b, a], [-a, -b], [b, -a]][rot]; return [p + h, q + h]; }, back = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [b, -a], [-a, -b], [-b, a]][rot]; return [p + h, q + h]; };
       const at = (cx, cy) => spin((cx - x0 + .5) * CELL, (cy - y0 + .5) * CELL).map(Math.round), pad = 200, P = {}, G = { vil: { r: 120, kind: 'wood' }, road: 'dirt', river: [1e9, 6], brook: 3, wade: 1, theme: 'steppe', ...this.d.land };
       for (const k of ['road', 'rail', 'water', 'wood']) {
-        P[k] = []; for (const L of m.lines[k] || []) {
+        P[k] = []; for (const [no, L] of (m.lines[k] || []).entries()) {
           // 길은 { k 종류, p }, 물길은 { w 폭, wade 걸어서 건넘, p }
-          let km = 0; if (k === 'water') for (let i = 2; i < L.length; i += 2) km += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]); const dress = p => k === 'road' ? { k: G.road, p } : k === 'water' ? { w: km > G.river[0] ? G.river[1] : G.brook, wade: G.wade, p } : p;
+          let km = 0; if (k === 'water') for (let i = 2; i < L.length; i += 2) km += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]); const dress = p => k === 'road' ? { k: m.paved && m.paved[no] ? 'paved' : G.road, p } : k === 'water' ? m.deep && no < m.deep ? { w: G.river[1], wade: 0, p } : { w: km > G.river[0] ? G.river[1] : G.brook, wade: G.wade, p } : p;
           const q = []; for (let i = 0; i < L.length; i += 2) q.push([L[i] * 1000 - x0 * CELL, L[i + 1] * 1000 - y0 * CELL]);
           if (k === 'wood') { let a = q; for (const [i, v, sg] of [[0, -pad, 1], [0, W + pad, -1], [1, -pad, 1], [1, W + pad, -1]]) a = cutPoly(a, i, v, sg); if (a.length > 2) P[k].push(a.map(p => spin(p[0], p[1]).map(Math.round))); continue; }
           let run = []; const end = () => { if (run.length > 1) P[k].push(dress(run.map(p => spin(p[0], p[1]).map(Math.round)))); run = []; };
           for (let i = 0; i + 1 < q.length; i++) { const c = cutLine(q[i], q[i + 1], -pad, W + pad); if (!c) { end(); continue; } if (!run.length || run[run.length - 1] + '' !== c[0] + '') { end(); run.push(c[0]); } run.push(c[1]); } end();
         }
       }
-      const raw = this.raw = this.raw || (typeof atob === 'function' ? atob(m.e) : Buffer.from(m.e, 'base64').toString('latin1')), kx = m.ew / this.w, ky = m.eh / this.h, E = (i, j) => raw.charCodeAt(Math.max(0, Math.min(m.eh - 1, j)) * m.ew + Math.max(0, Math.min(m.ew - 1, i))) / 3 + 150;
+      const raw = this.raw = this.raw || (typeof atob === 'function' ? atob(m.e) : Buffer.from(m.e, 'base64').toString('latin1')), kx = m.ew / this.w, ky = m.eh / this.h, E = (i, j) => raw.charCodeAt(Math.max(0, Math.min(m.eh - 1, j)) * m.ew + Math.max(0, Math.min(m.ew - 1, i))) / 3 + (m.base === undefined ? 150 : m.base);
       const n = 25, z = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [a, b] = back(i * W / (n - 1), j * W / (n - 1)), u = (x0 + a / CELL) * kx - .5, v = (y0 + b / CELL) * ky - .5, p = Math.floor(u), q = Math.floor(v), s = u - p, t = v - q; z.push(+((E(p, q) * (1 - s) + E(p + 1, q) * s) * (1 - t) + (E(p, q + 1) * (1 - s) + E(p + 1, q + 1) * s) * t).toFixed(1)); }
       const vil = this.d.sites.filter(s => s.x >= x0 && s.x < x0 + N && s.y >= y0 && s.y < y0 + N).map(s => ({ n: s.n, pos: at(s.x, s.y), r: s.r || G.vil.r, kind: s.kind || G.vil.kind }));
-      return { at, data: { w: W, h: W, x0, y0, rot, theme: G.theme, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
+      // 건물: 작전 지도에 자리가 있으면 그대로 보낸다. 가운데 좌표와 x축, y축 길이(m)
+      const bld = []; if (m.bld) for (let i = 0; i < m.bld.length; i += 6) { const [bx, by, bw, bh, fl, br] = m.bld.slice(i, i + 6), a = bx - x0 * CELL, b = by - y0 * CELL; if (a < 0 || b < 0 || a > W || b > W) continue; const [p, q] = spin(a, b).map(Math.round); bld.push({ x: p, y: q, w: rot & 1 ? bh : bw, h: rot & 1 ? bw : bh, fl, kind: br ? 'brick' : 'wood' }); }
+      return { at, data: { ...(m.bld ? { bld } : {}), w: W, h: W, x0, y0, rot, theme: G.theme, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
     },
 
     // ---- 돌려받는 자료를 확인하고 반영한다. 틀리면 { err } 를 돌려주고 아무것도 바꾸지 않는다 ----

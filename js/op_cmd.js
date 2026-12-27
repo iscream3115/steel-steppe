@@ -35,7 +35,7 @@
     },
     // ---- 소련군: 공격 계획 ----
     planOf(u) { return (this.S.plans || []).find(p => p.u1.includes(u.id) || p.u2.includes(u.id)); },
-    lead() { return this.S.turn === 0 ? 0 : this.S.turn + 1; }, // 가장 이른 공격 시각. 첫날의 공격은 오래전에 준비했다
+    lead() { return this.S.turn === 0 ? this.d.h0 || 0 : this.S.turn + 1; }, // 가장 이른 공격 시각. 첫날의 공격은 오래전에 준비했다
     locked(p) { return p.st === 'go' || this.S.turn > 0 && p.h <= this.S.turn; }, // 이미 명령이 내려가 이번 턴에는 바꿀 수 없다
     planAdd(U, x, y) {
       const S = this.S, L = U.filter(u => this.mine(u) && u.men > 0 && !(this.planOf(u) && this.locked(this.planOf(u)))); if (!L.length) return null;
@@ -54,7 +54,7 @@
     // 목표 앞 back 칸 거리로 다가선다. AI와 계획이 함께 쓴다
     closeUp(u, t, back, south) {
       const foe = this.known(u.s), now = near(u, t), C = []; this.used = this.used || new Set(); if (now <= back) return;
-      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const d = Math.abs(x - t.x) + Math.abs(y - t.y); if (d >= back && d <= back + 2 && d < now && !foe.some(e => e.x === x && e.y === y) && y <= t.y + south) C.push({ x, y, q: (d - back) * 2.5 + near(u, { x, y }) * .6 + this.at(x, y, u.s).length * 1.5 + this.count(x, y) * 2 }); }
+      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const d = Math.abs(x - t.x) + Math.abs(y - t.y); if (d >= back && d <= back + 2 && d < now && !foe.some(e => e.x === x && e.y === y) && this.deep(x, y) <= this.deep(t.x, t.y) + south) C.push({ x, y, q: (d - back) * 2.5 + near(u, { x, y }) * .6 + this.at(x, y, u.s).length * 1.5 + this.count(x, y) * 2 }); }
       C.sort((p, q) => p.q - q.q); for (const c of C.slice(0, 6)) if (this.order(u, c.x, c.y, 0)) { this.used.add(c.x + ',' + c.y + '#' + u.id); break; }
     },
     runPlans() {

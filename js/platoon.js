@@ -1,7 +1,7 @@
 'use strict';
 // 소련군 소총소대는 통째로 움직인다: 소대장이 소리와 몸짓으로 이끌어 명령이 분대마다 갈라지지 않는다. 화면과 주고받는 모양은 README '소대 명령'
 // 르제프 작전의 전투(order가 있는 전투)에서만 켠다. 시나리오는 그대로다
-const PLT = { of: new Set(['s_hq', 's_sq41', 's_sq41a', 's_sq43', 's_mil', 's_nkvd', 's_guard']), book: 19421109, // book: 새 보병 교범. 이날부터는 소대와 분대 명령을 골라 쓴다
+const PLT = { of: new Set(['s_hq', 's_sq41', 's_sq41a', 's_sq43', 's_mil', 's_nkvd', 's_guard']), book: 19421109, town: [70, 6, 3], // book: 새 보병 교범. 이날부터는 소대와 분대 명령을 골라 쓴다. town: AI가 소대를 푸는 곳 [이 거리 안에, 집이 이만큼이면 풀고, 이보다 적으면 다시 묶는다]
   gap: 18, rad: 60, wide: 90, back: 80, wait: [60, 120], late: 6 }; // 분대 사이 최소 간격, 소대의 최대 반지름, 중대 공격에서 소대마다의 폭, 뒷줄의 거리(m), 출발까지 [보통, 중대 본부가 없을 때], 소대장이 없을 때 늦어지는 시간(초)
 Object.assign(Sim.prototype, {
   pltOn() { return !!this.cfg.order; },

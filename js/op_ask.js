@@ -20,7 +20,7 @@
     // 지금 이 상태로 기한이 되면 요구를 이룬 것인가
     askMet(a) {
       const S = this.S, q = this.askDef(a); if (a.kind === 'attack') return a.hit > 0;
-      return a.kind === 'reach' ? S.units.some(u => this.mine(u) && u.y >= q.y) : q.to.every(c => S.own[this.i(...c)] === S.me);
+      return a.kind === 'reach' ? S.units.some(u => this.mine(u) && this.deep(u.x, u.y) >= q.y) : q.to.every(c => S.own[this.i(...c)] === S.me);
     },
     askEnd(a, st, d) { a.st = st; a.by = this.S.turn; this.S.trust = cl(this.S.trust + d, 0, 100); return { id: a.id, ev: st, d }; },
     // 턴이 끝난 뒤. 지키라는 요구는 기한까지 기다리고 나머지는 이루는 즉시 끝난다
