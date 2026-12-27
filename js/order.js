@@ -39,7 +39,7 @@ Object.assign(Sim.prototype, {
   ring(s) { const L = this.outs(s); return !!L && !L.length; },
   // 물러날 가장자리: 적이 들어온 쪽은 피한다. 자기 편 쪽이 비어 있으면 그쪽, 아니면 부대들에게서 가까운 쪽
   exit(s) {
-    const B = this.outs(s); if (B && B.length) { const U = this.units.filter(u => u.s === s && this.alive(u)), d = e => U.reduce((a, u) => a + this.toEdge(u, e), 0); return B.map(e => [e, d(e)]).sort((p, q) => p[1] - q[1])[0][0]; }
+    const B = this.outs(s); if (B && B.length) return B[0]; // 작전이 좋은 곳부터 적어 준다
     const M = this.map, bad = new Set(this.groups.filter(g => g.s !== s).map(g => this.side(g).join())), home = [0, s === GE ? 0 : 1]; if (!bad.has(home.join())) return home;
     const U = this.units.filter(u => u.s === s && this.alive(u)), n = U.length || 1, x = U.reduce((a, u) => a + u.x, 0) / n, y = U.reduce((a, u) => a + u.y, 0) / n, L = [[0, 0, x], [0, 1, M.W - x], [1, 0, y], [1, 1, M.H - y]].filter(e => !bad.has(e[0] + ',' + e[1])).sort((a, b) => a[2] - b[2]);
     return L.length ? L[0].slice(0, 2) : home;

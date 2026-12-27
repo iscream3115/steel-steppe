@@ -28,7 +28,17 @@ const face = (s, a) => { const o = s.objs[0], L = sq(s).filter(u => s.groups[u.g
   const c = G.Sim.load(s.save()); ok('저장', JSON.stringify(c.trp) === JSON.stringify(s.trp) && c.units.every((u, k) => JSON.stringify(u.post) === JSON.stringify(s.units[k].post)) && c.groups.every((g, k) => g.df === s.groups[k].df));
   for (const u of c.units) { delete u.post; delete u.post2; } for (const g of c.groups) delete g.df; delete c.trp; const P = mine(c).map(u => [u, u.x, u.y]), K = new G.Commander(c, D); K.think(); ok('예전 저장: 지금 자리를 지킨다', P.every(([u, x, y]) => u.cls === 'veh' || !u.orders.length && u.post && dist(u.post[0], u.post[1], x, y) < 1));
 }
-{ // 시나리오의 배치는 그대로 예전 것을 쓴다
-  const s = new G.Sim(Object.assign({}, G.SCENARIOS[0], { rs: 1 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start(); C.forEach(c => c.think()); ok('시나리오에서는 꺼져 있다', !s.trp && !s.units.some(u => u.post));
+{ // 시나리오: 목표마다 나눠 서고, 시나리오가 정한 자리는 지키고, 조우전은 쓰지 않는다
+  const go = c => { const s = new G.Sim(Object.assign({}, c, { rs: 1 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start(); return [s, C]; };
+  for (const c of G.SCENARIOS) {
+    const [s, C] = go(c), d = s.def, bad = []; if (d < 0) { ok(c.id + ': 조우전은 예전 그대로', !s.trp && !s.units.some(u => u.post)); continue; }
+    const g = s.groups.filter(g => g.s === d && !g.arr), U = s.units.filter(u => u.s === d && s.active(u)), [z0, z1] = G.Commander.zone(s, d), at = new Set(g.map(g => g.at)), I = U.filter(u => u.cls === 'inf');
+    if (!g.every(g => g.df && s.objs[g.at]) || !at.has(0)) bad.push('목표'); if (!U.every(u => u.keep || u.x >= z0 && u.x <= z1 && s.map.mv(s.map.ci(u.x, u.y), s.mvKind(u)))) bad.push('구역'); if (!s.trp[d].length) bad.push('포격 구역'); if (g.length > 2 && s.objs.length > 1 && at.size < 2) bad.push('나누기');
+    if (c.road && !U.some(u => u.keep && s.groups[u.g].key === c.road)) bad.push('길을 막은 전차');
+    for (const u of s.units) if (u.s !== d) { u.x = d ? 6 : s.map.W - 6; } for (const b of s.batt) b.left = 0; s.missions = []; s.known[d] = {}; const P = I.map(u => [u, u.x, u.y]); C[d].think(); if (P.some(([u]) => u.orders.length)) bad.push('까닭 없이 움직임');
+    const b = G.Sim.load(s.save()); if (JSON.stringify(b.trp) !== JSON.stringify(s.trp) || b.groups.some((q, i) => q.at !== s.groups[i].at)) bad.push('저장'); ok(c.id + ': 시나리오의 수비 배치 ' + bad.join(), !bad.length);
+  }
+  const [s, C] = go(G.SCENARIOS[0]), d = s.def; for (const u of s.units) { delete u.post; delete u.post2; } for (const g of s.groups) { delete g.df; delete g.at; } delete s.trp; C[d].think(); ok('예전 저장: 가까운 목표를 맡고 지금 자리를 지킨다', s.units.filter(u => u.s === d && u.cls === 'inf' && s.active(u)).every(u => u.post && !u.orders.length)); for (let i = 0; i < 600; i++) s.step(); C[d].think();
+  const a = s.units.find(u => u.s === d && s.groups[u.g].arr); if (a) { for (const i of s.groups[a.g].u) { const u = s.units[i]; s.arrive(u); } C[d].think(); ok('뒤늦게 온 부대가 목표를 맡는다', s.objs[s.groups[a.g].at] && s.groups[a.g].df); }
 }
 process.exit(bad ? 1 : 0);
