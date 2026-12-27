@@ -11,12 +11,20 @@ const DEF = { small: 200, // 이보다 적은 수비대는 펴지 않고 목표�
   near: [260, 110], // 이 안에 아는 적이 없는 소대는 앞이 조용하다: [작전과 큰 전장, 좁은 시나리오]
   keep: 55, // 길을 막고 선 전차에 적 보병이 이만큼 다가오면 뚫린 것으로 친다
   screen: 12, // 앞줄이 그 전차보다 앞에 서는 거리
+  side: 230, // 옆 거점의 부대가 자기 칸 가운데에서 떨어져 서는 거리
   trp: [230, 330], reg: 45 }; // 미리 잡은 사격 구역: 목표에서의 거리, 이 안의 요청은 시사 없이 바로 쏜다(m)
 Object.assign(Commander.prototype, {
   // 적이 들어오는 쪽들 [{ a 방향, w 그쪽에서 오는 작전 부대의 비율 }]
   fronts() {
-    const sim = this.sim, M = new Map(); let n = 0; for (const g of sim.groups) if (g.s !== this.s) { const [a, e] = sim.side(g), k = a * 2 + e; if (!M.has(k)) M.set(k, new Set()); if (!M.get(k).has(g.op)) { M.get(k).add(g.op); n++; } }
+    const sim = this.sim, M = new Map(); let n = 0; for (const g of sim.groups) if (g.s !== this.s && !g.fix) { const [a, e] = sim.side(g), k = a * 2 + e; if (!M.has(k)) M.set(k, new Set()); if (!M.get(k).has(g.op)) { M.get(k).add(g.op); n++; } }
     return [...M].map(([k, S]) => ({ a: [Math.PI, 0, -Math.PI / 2, Math.PI / 2][k], w: S.size / n })).sort((p, q) => q.w - p.w || p.a - q.a);
+  },
+  // 옆 거점의 부대: 자기 칸 안의 가려지고 싸움터가 보이는 자리. 그 뒤로는 명령을 받지 않고 쏘기만 한다
+  sideUp() {
+    const sim = this.sim, m = sim.map, o = sim.objs[0];
+    for (const g of sim.groups) if (g.fix && g.s === this.s) { const [cx, cy] = g.pos, P = [0, .25, .5].map(t => [lerp(o.x, cx, t), lerp(o.y, cy, t)]), h = Math.atan2(o.y - cy, o.x - cx); for (const i of g.u) {
+      const u = sim.units[i], d = sim.D(u), p = this.bestPos(cx, cy, DEF.side, (x, y) => { const t = m.type(x, y); return u.cls === 'gun' && (t === T_.BLDG || t === T_.FOREST) ? -50 : m.cover(x, y) * 1.3 + m.conceal(x, y) * .9 + (d.mort ? 0 : this.view(x, y, 1.5, P) * 1.6); }, sim.mvKind(u), 14) || this.bestPos(cx, cy, DEF.side, () => 0, sim.mvKind(u), 9) || [cx, cy];
+      sim.place(u, p[0], p[1], d.mort ? h : Math.atan2(o.y - p[1], o.x - p[0])); u.put = 1; u.post = [+p[0].toFixed(1), +p[1].toFixed(1)]; } }
   },
   guardUp(groups) {
     const sim = this.sim, O = sim.objs, m = sim.map; if (sim.trp) sim.trp[this.s] = []; if (sim.cfg.order) return this.layOut(groups, O[0], 0);
@@ -27,7 +35,7 @@ Object.assign(Commander.prototype, {
   // 목표 하나의 둘레에 진지를 편다
   layOut(groups, o, at) {
     const sim = this.sim, m = sim.map, F = this.fronts(), [z0, z1] = Commander.zone(sim, this.s), D = u => sim.D(u), U = g => g.u.map(i => sim.units[i]);
-    const men = sim.units.reduce((a, u) => a + (u.s === this.s ? u.men.length : 0), 0), rifle = groups.filter(g => U(g).some(u => PLACE(D(u)) === 'sq')), full = rifle.filter(g => sim.cfg.order || U(g).reduce((a, u) => a + u.men.length, 0) > 20), sm = (sim.cfg.order ? men < DEF.small : full.length < 3) ? 1 : 0, kin = (a, r) => [clamp(o.x + Math.cos(a) * r, z0 + 6, z1 - 6), clamp(o.y + Math.sin(a) * r, 8, m.H - 8)];
+    const men = sim.units.reduce((a, u) => a + (u.s === this.s && !sim.fixed(u) && !sim.groups[u.g].rsv ? u.men.length : 0), 0), rifle = groups.filter(g => U(g).some(u => PLACE(D(u)) === 'sq')), full = rifle.filter(g => sim.cfg.order || U(g).reduce((a, u) => a + u.men.length, 0) > 20), sm = (sim.cfg.order ? men < DEF.small : full.length < 3) ? 1 : 0, kin = (a, r) => [clamp(o.x + Math.cos(a) * r, z0 + 6, z1 - 6), clamp(o.y + Math.sin(a) * r, 8, m.H - 8)];
     const nr = sm || rifle.length < 3 ? 0 : Math.max(1, Math.round(rifle.length * DEF.res)), res = nr ? full.slice(-nr) : [], line = rifle.filter(g => !res.includes(g));
     for (const f of F) f.L = []; for (const g of line) F.reduce((b, f) => f.w * (line.length + 1) - f.L.length > b.w * (line.length + 1) - b.L.length + 1e-9 ? f : b).L.push(g);
     const span = Math.min(2.4, TAU / F.length * .9); // 한 쪽이 맡는 활의 각도
@@ -73,7 +81,7 @@ Object.assign(Commander.prototype, {
   foes() { const sim = this.sim, K = sim.known[this.s], L = []; for (const i in K) { const u = sim.units[i], e = K[i]; if (sim.alive(u) && sim.t - e.seen < 60 && (e.r || 0) < 45) L.push({ u, x: e.x, y: e.y, veh: u.cls === 'veh', n: u.men.length ? sim.nOK(u) : 0 }); } return L; },
   // 매번의 결정: 뚫린 곳을 찾고, 예비를 보내고, 나머지는 진지를 지킨다
   *guard(risk, dir) {
-    const sim = this.sim, s = this.s, op = !!sim.cfg.order, up = u => sim.alive(u) && u.st < ST.PANIC, K = this.foes(), fit = u => u.cls === 'inf' && PLACE(sim.D(u)) === 'sq' && up(u), G = sim.groups.filter(g => g.s === s && g.u.some(i => up(sim.units[i]))), O = sim.objs.map((o, j) => j).sort((a, b) => sim.objs[b].pts - sim.objs[a].pts), use = new Map();
+    const sim = this.sim, s = this.s, op = !!sim.cfg.order, up = u => sim.alive(u) && u.st < ST.PANIC, K = this.foes(), fit = u => u.cls === 'inf' && PLACE(sim.D(u)) === 'sq' && up(u), G = sim.groups.filter(g => g.s === s && !g.fix && g.u.some(i => up(sim.units[i]))), O = sim.objs.map((o, j) => j).sort((a, b) => sim.objs[b].pts - sim.objs[a].pts), use = new Map();
     const calm = g => !K.some(e => g.u.some(i => up(sim.units[i]) && dist2d(sim.units[i].x, sim.units[i].y, e.x, e.y) < DEF.near[op || sim.cfg.big ? 0 : 1])), n = g => g.u.reduce((a, i) => a + (fit(sim.units[i]) ? sim.nOK(sim.units[i]) : 0), 0), hub = g => { const u = g.u.map(i => sim.units[i]).find(up); return [u.x, u.y]; };
     for (const g of G) { if (g.at === undefined && !op) { const c = hub(g); g.at = g.arr ? O.find(j => sim.objs[j].own !== s) ?? O[0] : O.reduce((a, j) => dist2d(...c, sim.objs[j].x, sim.objs[j].y) < dist2d(...c, sim.objs[a].x, sim.objs[a].y) ? j : a); } if (!g.df) this.relieve(g, sim.objs[g.at || 0], K); } // 뒤늦게 온 부대
     for (const j of O) {
@@ -112,7 +120,7 @@ Object.assign(Commander.prototype, {
   },
   // 미리 잡은 구역에 적이 모이면 관측반이나 본부가 부른다. 움직이는 적은 포탄이 떨어질 때쯤의 자리로 본다. 아는 적이 구역 밖이면 보통의 요청(arty)을 쓴다
   barrage(K) {
-    const sim = this.sim, o = sim.objs[0], T = sim.trp && sim.trp[this.s] || [], S = this.mine(), O = S.filter(u => (sim.D(u).fo || sim.D(u).hq) && u.st < ST.PANIC); if (!O.length) return;
+    const sim = this.sim, o = sim.objs[0], T = sim.trp && sim.trp[this.s] || [], S = this.mine(), O = S.filter(u => (sim.D(u).fo || sim.D(u).hq) && u.st < ST.PANIC && !sim.fixed(u)); if (!O.length) return;
     sim.batt.forEach((b, i) => {
       if (b.s !== this.s || b.busy || b.left <= 0) return; let z = null, bs = 2.4; const lead = ARTY[b.k].delay * .35 + 5;
       for (const p of T) { if (S.some(f => dist2d(f.x, f.y, p[0], p[1]) < 80 + ARTY[b.k].cal * .3 + (ARTY[b.k].wide ? 40 : 0)) || sim.missions.some(q => dist2d(q.x, q.y, p[0], p[1]) < 60)) continue; let v = 0; for (const e of K) { const D = dist2d(e.x, e.y, o.x, o.y) || 1, q = Math.min(D, e.u.spd > .5 ? Math.min(e.u.spd, 2) * lead : 0) / D; if (dist2d(lerp(e.x, o.x, q), lerp(e.y, o.y, q), p[0], p[1]) < 65) v += e.veh ? .3 : e.n / 9; } if (v > bs) { bs = v; z = p; } }

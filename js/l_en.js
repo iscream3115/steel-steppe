@@ -905,4 +905,5 @@ LANGS.en = {
  "소대에 속한 분대는 따로 움직일 수 없습니다. 소대를 고르세요": "A squad cannot act apart from its platoon. Select the platoon",
  "방향§공격": "Direction",
  "{0}분대": "Squad {0}",
+ "{0}이 들어온 보병의 절반을 잃고 공격을 그쳤다": "{0}: attack called off after losing half the infantry committed",
 };
