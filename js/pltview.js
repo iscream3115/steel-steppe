@@ -13,6 +13,16 @@ const Plt = {
   groups(S = Game.selU()) { const N = new Set(S.map(u => u.id)), G = new Set(); if (!S.length || !Game.sim.bound) return []; for (const u of S) { if (G.has(u.g) && this.b(u)) continue; const L = this.b(u); if (!L || !L.every(i => N.has(i))) return []; G.add(u.g); } return [...G]; },
   // 소대에서 한 분대만 고른 상태. 그 분대에는 탑승, 하차, 돌입, 층 선택만 따로 내린다
   solo(S = Game.selU()) { const L = Game.phase !== 'setup' && S.length === 1 && this.b(S[0]); return !!L && L.length > 1; },
+  // ---- 새 교범(1942년 11월 9일)부터는 소대마다 분대로 풀어 쓰거나 다시 묶는다. 풀면 엔진이 분대를 묶지 않으므로 나머지 화면은 다른 보병과 똑같이 움직인다
+  book() { const s = Game.sim, d = s.bound && s.unbind && s.cfg.order && s.cfg.order.date; return !!d && d.y * 1e4 + d.m * 100 + d.d >= PLT.book; },
+  loose(S = Game.selU()) { const s = Game.sim; return this.book() ? [...new Set(S.map(u => u.g))].filter(g => s.groups[g].sq && s.groups[g].s === Game.side && s.groups[g].u.filter(i => PLT.of.has(s.units[i].k) && s.active(s.units[i])).length > 1) : []; },
+  tied(S = Game.selU()) { return this.book() ? [...new Set(S.filter(u => this.b(u)).map(u => u.g))] : []; },
+  // 고른 소대들을 풀거나(1) 묶는다(0). 글쇠 I 는 묶인 소대가 있으면 풀고 없으면 묶는다
+  free(on) {
+    const G = Game, s = G.sim, T = this.tied(), L = on === undefined ? T.length ? T : this.loose() : on ? T : this.loose(), k = on === undefined ? +(T.length > 0) : on; if (!L.length || !G.canOrder()) return; const was = L.some(g => this.live(g)), one = G.sel.length === 1 && k;
+    if (G.mode === 'coy' || G.mode === 'who') this.stop(); for (const g of L) s.unbind(g, k); this.apT = 0; const I = one ? G.sel : L.flatMap(g => this.whole(g)); G.select([...new Set(I)], 1); G.refresh(); G.toast(k ? was ? TR('분대마다 명령합니다. 기다리던 중대 공격에서는 빠졌습니다') : TR('이제 분대마다 따로 명령합니다') : TR('소대를 묶었습니다. 이제 함께 움직입니다'), 3);
+  },
+  swap(on) { return Game.phase === 'play' ? '' : `<button data-free="${on}">${on ? TR('분대마다 명령') : TR('소대로 묶기')}<kbd> I</kbd></button>`; },
   ONE: ['storm', 'mount', 'unmount', 'floor', 'los'],
   // 건물에 돌입해 소대와 따로 명령받는 분대들
   apart() { const G = Game, s = G.sim, n = performance.now(); if (!s.bound) return new Set(); if (this.ap && this.apS === s && n - this.apT < 250) return this.ap; const A = this.ap = new Set(); this.apS = s; this.apT = n; for (const u of s.units) if (u.s === G.side && u.sb && s.alive(u) && s.apart(u)) A.add(u.id); return A; },
@@ -79,12 +89,12 @@ const Plt = {
     const G = Game, s = G.sim, L = this.groups(); if (!L.length || G.phase === 'setup' && G.sel.length === 1) return ''; const who = G.mode === 'who' && this.then, l = G.phase !== 'play' && L.map(g => this.live(g)).find(Boolean);
     const th = a => `<tr>${a.map(t => `<th>${t}</th>`).join('')}</tr>`, of = g => this.whole(g).concat(s.groups[g].u.filter(i => this.apart().has(i)));
     const body = L.length === 1 ? th(['', TR('병력'), TR('상태'), TR('제압')]) + of(L[0]).map(i => this.row(i, who && who.k)).join('') : th(['', TR('분대'), TR('병력'), TR('상태')]) + L.map(g => { const I = this.whole(g), n = I.filter(i => G.v[i].st).length; return `<tr class="pk" data-pl="${g}" tabindex="0"><td>${this.no(g)}</td><td>${I.filter(i => !UNITS[s.units[i].k].hq).length}</td><td>${I.reduce((a, i) => a + G.v[i].n, 0)}</td><td class="${n ? 'bad' : ''}">${n ? TR`${n}개 분대 흔들림` : ST_N[0]}</td></tr>`; }).join('');
-    return (L.length === 1 ? `<h2>${esc(s.groups[L[0]].n)}<small>${esc(this.no(L[0]))}</small></h2>` : TR`<h2>소총중대<small>소대 ${L.length}개</small></h2>`) + (l ? TR`<p class="lv"><b>중대 공격 ${this.mmss(l.t - s.t)} 뒤 출발</b><button data-e="edit">고치기</button><button data-e="drop">거두기</button></p>` : '') + `<table class="pt">${body}</table><p class="why">${who ? who.k === 'storm' ? TR('돌입할 분대를 고르세요.') : TR('탑승할 분대를 고르세요.') : TR('분대장에게는 무전기도 지도도 없습니다. 소대장이 소리와 몸짓으로 모두를 이끌어, 명령은 소대 전체에 내려갑니다.')}</p>`;
+    return (L.length === 1 ? `<h2>${esc(s.groups[L[0]].n)}<small>${esc(this.no(L[0]))}</small></h2>` : TR`<h2>소총중대<small>소대 ${L.length}개</small></h2>`) + (l ? TR`<p class="lv"><b>중대 공격 ${this.mmss(l.t - s.t)} 뒤 출발</b><button data-e="edit">고치기</button><button data-e="drop">거두기</button></p>` : '') + `<table class="pt">${body}</table><p class="why">${who ? who.k === 'storm' ? TR('돌입할 분대를 고르세요.') : TR('탑승할 분대를 고르세요.') : this.book() ? `${TR('소대가 함께 움직입니다. 1942년 11월의 새 교범에는 분대마다 뛰는 구령도 있습니다.')} ${this.swap(1)}` : TR('분대장에게는 무전기도 지도도 없습니다. 소대장이 소리와 몸짓으로 모두를 이끌어, 명령은 소대 전체에 내려갑니다.')}</p>`;
   },
   // 분대 하나를 고른 카드에 덧붙이는 글
-  note(u) { if (Game.phase === 'setup' || Game.phase === 'play' || Game.sel.length > 1) return ''; const a = this.apart().has(u.id); return a || this.solo([u]) ? `<p class="why">${a ? TR('건물에 돌입해 소대와 따로 명령받습니다. 밖으로 나오라고 명령하면 소대로 돌아옵니다.') : TR('소대에서 이 분대만 골랐습니다. 탑승, 하차, 돌입, 층 선택만 따로 내릴 수 있습니다.')} <button data-pl="${u.g}">${TR('소대 고르기')}</button></p>` : ''; },
+  note(u) { if (this.loose().length) return `<p class="why">${TR('분대마다 따로 명령받는 소대입니다. 묶으면 함께 움직이고 중대 공격을 할 수 있습니다.')} ${this.swap(0)}</p>`; if (Game.phase === 'setup' || Game.phase === 'play' || Game.sel.length > 1) return ''; const a = this.apart().has(u.id); return a || this.solo([u]) ? `<p class="why">${a ? TR('건물에 돌입해 소대와 따로 명령받습니다. 밖으로 나오라고 명령하면 소대로 돌아옵니다.') : TR('소대에서 이 분대만 골랐습니다. 탑승, 하차, 돌입, 층 선택만 따로 내릴 수 있습니다.')} <button data-pl="${u.g}">${TR('소대 고르기')}</button>${!a && this.book() ? ' ' + this.swap(1) : ''}</p>` : ''; },
   tap(e) {
-    const t = e.target.closest('[data-one],[data-pl],[data-e]'), G = Game; if (!t || G.phase === 'calc') return; const d = t.dataset; if (d.one) return this.one(+d.one); if (d.pl) { const w = G.mode === 'who' && this.then; G.select(this.whole(+d.pl), 1); if (w) this.who(w.k, w.g, w.hit); return; }
+    const t = e.target.closest('[data-one],[data-pl],[data-e],[data-free]'), G = Game; if (!t || G.phase === 'calc') return; const d = t.dataset; if (d.free) return this.free(+d.free); if (d.one) return this.one(+d.one); if (d.pl) { const w = G.mode === 'who' && this.then; G.select(this.whole(+d.pl), 1); if (w) this.who(w.k, w.g, w.hit); return; }
     if (!G.canOrder()) return; const g = this.groups().find(g => this.live(g)), l = g !== undefined && this.live(g); if (!l) return; if (d.e === 'edit') return this.start(l.P, l); G.sim.coyCancel(l.P); G.A.ui(480); G.refresh();
   },
   panel() {
