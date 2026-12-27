@@ -89,7 +89,8 @@ class Commander {
   // 명령을 부대 하나씩 나눠 세운다. 실시간 전투는 여러 화면에 나눠 돌려 끊기지 않게 한다
   // 작전 전투의 수비대: 크게 잃었고, 아는 적이 남은 아군(뒤 물결까지)보다 훨씬 많으면 버틸 가망이 없다
   lost() {
-    const sim = this.sim, s = this.s, w = (a, u) => a + sim.worth(u) * (u.men.length ? sim.nOK(u) / u.men.length : 1), A = sim.units.filter(u => u.s === s && u.men.length), n = A.reduce((a, u) => a + u.men.length, 0) || 1, k = A.reduce((a, u) => a + (u.st === ST.SURR ? 0 : sim.nOK(u)), 0); if (Math.max(sim.loss(s), 1 - k / n) < ORD.wd[0]) return false;
+    const sim = this.sim, s = this.s, w = (a, u) => a + sim.worth(u) * (u.men.length ? sim.nOK(u) / u.men.length : 1), A = sim.units.filter(u => u.s === s && u.men.length), n = A.reduce((a, u) => a + u.men.length, 0) || 1; if (n < ORD.wd[3]) return false;
+    const k = A.reduce((a, u) => a + (u.st === ST.SURR ? 0 : sim.nOK(u)), 0); if (Math.max(sim.loss(s), 1 - k / n) < ORD.wd[0]) return false;
     const own = sim.units.filter(u => u.s === s && (sim.active(u) && u.st < ST.PANIC || u.st === ST.OFF || u.st === ST.RIDE)).reduce(w, 0), foe = Object.keys(sim.known[s]).map(i => sim.units[i]).filter(u => sim.alive(u)).reduce(w, 0);
     if (foe < own * ORD.wd[1]) return false; sim.wd = { s, t: sim.t, e: sim.exit(s) }; return true;
   }
