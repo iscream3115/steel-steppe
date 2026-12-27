@@ -61,7 +61,7 @@ class Sim {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
       for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 }); for (const k of cfg.p ? cfg.p[s] : []) { const w = this.wing.find(q => q.s === s && q.k === k); w ? w.left++ : this.wing.push({ s, k, left: 1, busy: 0 }); } // 항공지원 (js/air.js)
     }
-    this.value = [0, 1].map(s => this.units.filter(u => u.s === s).reduce((a, u) => a + this.worth(u), 0));
+    this.value = [0, 1].map(s => this.units.filter(u => u.s === s && !this.fixed(u)).reduce((a, u) => a + this.worth(u), 0));
   }
   worth(u) { return UNITS[u.k].c * (u.f0 || 1); } // f0: 정원에 못 미친 채 시작한 부대의 몫
   addForm(s, key, arr, ay) {
@@ -117,7 +117,7 @@ class Sim {
   lastPt(u) { const o = u.orders[u.orders.length - 1]; return o ? [o.x, o.y] : [u.x, u.y]; }
   mvKind(u) { return u.cls !== 'veh' ? (u.cls === 'gun' ? 'trk' : 'inf') : this.D(u).kind === 'car' ? 'whl' : 'trk'; }
   order(u, k, x, y, o = {}) {
-    if (!this.alive(u)) return false; if (k === 'storm') { const r = this.orderStorm(u, x, y, o); if (r && this.pltOn()) u.sb = 1; return r; } // sb: 돌입한 분대는 소대에서 떨어진다 (js/platoon.js)
+    if (!this.alive(u) || u.st < ST.PANIC && this.fixed(u)) return false; if (k === 'storm') { const r = this.orderStorm(u, x, y, o); if (r && this.pltOn()) u.sb = 1; return r; } // sb: 돌입한 분대는 소대에서 떨어진다 (js/platoon.js)
     const d = this.D(u);
     if (d.mv === 0 && !u.wk || (u.cls === 'veh' && u.immob)) return false;
     x = clamp(x, 3, this.map.W - 3); y = clamp(y, 3, this.map.H - 3);
@@ -166,10 +166,10 @@ class Sim {
     const g = this.groups[u.g], i = g.u.indexOf(u.id); let y = this.map.H / 2 + (i - g.u.length / 2) * 14;
     const x = u.s === GE ? 6 + (i % 2) * 8 : this.map.W - 6 - (i % 2) * 8;
     const r = this.map.roads[0].pts, p = u.s === GE ? r[1] : r[r.length - 2]; y = clamp(p[1] + (i - g.u.length / 2) * 13, 8, this.map.H - 8);
-    const B = this.outs(u.s); if (B && !B.length) { // 포위된 수비대의 뒤 물결은 목표 곁에서 나온다
+    const B = this.outs(u.s); if (B && !B.length && !g.rsv) { // 포위된 수비대의 뒤 물결은 목표 곁에서 나온다
       const o = this.objs[0], M = this.map, k = this.mvKind(u); for (let q = 0; q < 160; q++) { const a = (q + u.id) * 2.4, d = 12 + q * .6, X = clamp(o.x + Math.cos(a) * d, 8, M.W - 8), Y = clamp(o.y + Math.sin(a) * d, 8, M.H - 8); if (q < 159 && (!M.mv(M.ci(X, Y), k) || this.units.some(f => f !== u && this.alive(f) && dist2d(f.x, f.y, X, Y) < 9))) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); return; }
     }
-    if (g.pos) { const [ax, e] = B ? B[0] : this.side(g), M = this.map, k = this.mvKind(u), c = g.pos[1 - ax]; for (let q = 0; q < 40; q++) { const a = clamp(c + (i - g.u.length / 2) * 14 + (q & 1 ? -1 : 1) * q * 8, 8, (ax ? M.W : M.H) - 8), b = (ax ? M.H : M.W) * e + (e ? -1 : 1) * (6 + (i % 2) * 8), X = ax ? a : b, Y = ax ? b : a; if (q < 39 && !M.mv(M.ci(X, Y), k)) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); break; } return; }
+    if (g.pos) { const [ax, e] = B && !g.rsv ? B[0] : this.side(g), M = this.map, k = this.mvKind(u), c = g.pos[1 - ax]; for (let q = 0; q < 40; q++) { const a = clamp(c + (i - g.u.length / 2) * 14 + (q & 1 ? -1 : 1) * q * 8, 8, (ax ? M.W : M.H) - 8), b = (ax ? M.H : M.W) * e + (e ? -1 : 1) * (6 + (i % 2) * 8), X = ax ? a : b, Y = ax ? b : a; if (q < 39 && !M.mv(M.ci(X, Y), k)) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); break; } return; }
     if (g.ay) { let q = 0, X = x; y = clamp(this.map.H * g.ay + (i - g.u.length / 2) * 14, 8, this.map.H - 8); while (q++ < 12 && !this.map.mv(this.map.ci(X, y), this.mvKind(u))) y = clamp(y + 8, 8, this.map.H - 8); }
     u.st = ST.OK; this.place(u, x, y); if (i === 0) this.ev('msg', { s: u.s, m: TR`증원 도착: ${g.n}` });
   }
@@ -1139,7 +1139,7 @@ class Sim {
     for (const s of [0, 1]) if (eff[s] < .16 && !(this.wd && this.wd.s === s)) { this.over = { why: TR`${SIDE[s].name}의 전투력이 붕괴했다`, lose: s }; if (true) for (const o of this.objs) o.own = 1 - s; }
     if (this.t >= this.cfg.turns * TURN - .01) this.over = this.over || { why: TR('제한 시간 종료') };
   }
-  loss(s) { let v = 0; for (const u of this.units) if (u.s === s) { const c = this.worth(u); v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }
+  loss(s) { let v = 0; for (const u of this.units) if (u.s === s && !this.fixed(u)) { const c = this.worth(u); v += u.st === ST.OFF ? 0 : u.st >= ST.SURR && u.st !== ST.RIDE ? c : u.st === ST.BROKEN ? c * .8 : u.wk ? c * (.65 + .35 * (1 - this.nOK(u) / u.men.length)) : u.men.length ? c * (1 - this.nOK(u) / u.men.length) : u.gunOut ? c * .4 : 0; } return v / this.value[s]; }
   score() {
     const tp = this.objs.reduce((a, o) => a + o.pts, 0) || 1, sc = [0, 1].map(s => Math.round(600 * this.objs.reduce((a, o) => a + (o.own === s ? o.pts : 0), 0) / tp + 400 * this.loss(1 - s)));
     const d = sc[0] - sc[1], w = Math.abs(d) < 90 ? -1 : d > 0 ? 0 : 1, lv = Math.abs(d) < 90 ? TR('무승부') : Math.abs(d) < 250 ? TR('전술적 승리') : Math.abs(d) < 480 ? TR('승리') : TR('완전한 승리');
@@ -1162,7 +1162,7 @@ class Sim {
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp']) if (this[k] !== undefined) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp', 'halt']) if (this[k] !== undefined) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }
