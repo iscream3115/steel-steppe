@@ -89,7 +89,8 @@ class Commander {
   // 명령을 부대 하나씩 나눠 세운다. 실시간 전투는 여러 화면에 나눠 돌려 끊기지 않게 한다
   // 작전 전투의 수비대: 크게 잃었고, 아는 적이 남은 아군(뒤 물결까지)보다 훨씬 많으면 버틸 가망이 없다
   lost() {
-    const sim = this.sim, s = this.s, w = (a, u) => a + sim.worth(u) * (u.men.length ? sim.nOK(u) / u.men.length : 1), A = sim.units.filter(u => u.s === s && u.men.length), n = A.reduce((a, u) => a + u.men.length, 0) || 1, k = A.reduce((a, u) => a + (u.st === ST.SURR ? 0 : sim.nOK(u)), 0); if (Math.max(sim.loss(s), 1 - k / n) < ORD.wd[0]) return false;
+    const sim = this.sim, s = this.s, w = (a, u) => a + sim.worth(u) * (u.men.length ? sim.nOK(u) / u.men.length : 1), A = sim.units.filter(u => u.s === s && u.men.length), n = A.reduce((a, u) => a + u.men.length, 0) || 1; if (n < ORD.wd[3]) return false;
+    const k = A.reduce((a, u) => a + (u.st === ST.SURR ? 0 : sim.nOK(u)), 0); if (Math.max(sim.loss(s), 1 - k / n) < ORD.wd[0]) return false;
     const own = sim.units.filter(u => u.s === s && (sim.active(u) && u.st < ST.PANIC || u.st === ST.OFF || u.st === ST.RIDE)).reduce(w, 0), foe = Object.keys(sim.known[s]).map(i => sim.units[i]).filter(u => sim.alive(u)).reduce(w, 0);
     if (foe < own * ORD.wd[1]) return false; sim.wd = { s, t: sim.t, e: sim.exit(s) }; return true;
   }
@@ -121,7 +122,7 @@ class Commander {
     const DG = sim.cfg.big ? yield* this.danger() : null, BW = Math.ceil(m.nx / 4), dg = DG ? (x, y) => DG[(Math.floor(clamp(y, 0, m.H - 1) / 32)) * BW + Math.floor(clamp(x, 0, m.W - 1) / 32)] : null; this.dg = dg;
     const risk = DG ? k => .9 * (1 - TT[m.t[k]].con) + 1.1 * Math.min(4, DG[(((k / m.nx) | 0) >> 2) * BW + ((k % m.nx) >> 2)]) : k => .9 * (1 - TT[m.t[k]].con);
     if (sim.cfg.order && defend && (sim.wd || this.lost())) { yield* this.pullOut(risk); return; }
-    this.lift(); this.want = [];
+    this.lift(); this.want = []; this.led = new Set(); // led: 이번에 명령을 정한 소대
     for (const gk in this.mem.goal) {
       const g = sim.groups[gk], us = g.u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (!us.length) continue;
       let o = sim.objs[this.mem.goal[gk]];
@@ -167,7 +168,9 @@ class Commander {
     if (u.as || u.orders[0] && u.orders[0].k === 'storm') return;
     if (u.cls === 'inf' && this.assault(u, us, E)) return;
     if (u.cls === 'gun' && u.orders.length && seen.some(e => e.cls === 'veh' || dist2d(e.x, e.y, u.x, u.y) < 700)) { sim.clear(u); return; } // 밀고 가다 적을 보면 그 자리에 편다
-    if (u.orders.length && r.chance(.75)) return;
+    const B = u.cls === 'inf' && !d.sup ? sim.bound(u) : null; if (B && this.led.has(u.g)) return; // 묶인 소대는 한 부대가 대표로 정해 함께 움직인다
+    if ((B ? B.some(q => sim.units[q].orders.length) : u.orders.length) && r.chance(.75)) { if (B) this.led.add(u.g); return; }
+    if (B) this.led.add(u.g);
     if (u.cls === 'gun') { if (!d.mv || hold || seen.length || D < 260) return; }
     if (d.sup || d.fo === 2) { // 지원화기: 목표가 보이는 사격 진지로
       if (hold && dist2d(u.x, u.y, o.x, o.y) < 260) return;
@@ -193,12 +196,12 @@ class Commander {
       if (p) { sim.clear(u); sim.order(u, D > 380 && !E.length ? 'quick' : 'hunt', p[0], p[1], this.dg ? { risk } : undefined); } return;
     }
     // 보병: 교대 전진
-    if (hold) { if (D > 80 && !seen.length) { const p = this.bestPos(o.x + dir * 15, o.y, 45, (x, y) => m.cover(x, y) + m.conceal(x, y) * .4, 'inf', 0, 25); if (p) { sim.clear(u); sim.order(u, 'quick', p[0], p[1], { risk }); } } return; }
+    if (hold) { if (D > 80 && !seen.length) { const p = this.bestPos(o.x + dir * 15, o.y, 45, (x, y) => m.cover(x, y) + m.conceal(x, y) * .4, 'inf', 0, 25); if (p && B) sim.boundOrder(u, 'quick', p[0], p[1], { risk, calm: 1 }); else if (p) { sim.clear(u); sim.order(u, 'quick', p[0], p[1], { risk }); } } return; }
     const phase = Math.floor(sim.t / 60), near = E.length ? Math.min(...E.map(e => dist2d(e.x, e.y, u.x, u.y))) : 999;
     if (!counter && D > 70) this.eyeing(u, E); // 앞길을 내다보는 적을 적어 두고 연막을 부를 때 쓴다
-    if (near < 220 && (phase + i) % 2 && !counter && r.chance(.8)) return; // 엄호조
+    if (near < 220 && (phase + (B ? u.g : i)) % 2 && !counter && r.chance(.8)) return; // 엄호조
     if (!counter && this.halt(u, i, us, near, D) || !counter && this.prep(u, E, D)) return;
-    if (d.hq && i === 0 && us.length > 1 && D < 90) return;
+    if (!B && d.hq && i === 0 && us.length > 1 && D < 90) return;
     if (u.fat > 65) return;
     const step = near > 600 && sim.cfg.big ? 300 : near > 350 ? 170 : near > 140 ? 85 : 48;
     let tx, ty;
@@ -208,7 +211,8 @@ class Commander {
       for (const w of full) { const l = dist2d(px, py, w[0], w[1]); if (l >= q) { tx = lerp(px, w[0], q / l); ty = lerp(py, w[1], q / l); break; } q -= l; [px, py] = w; }
       const p = this.bestPos(tx, ty, 24, (x, y) => m.cover(x, y) * 1.4 + m.conceal(x, y) - (this.dg ? this.dg(x, y) * .3 : 0) - dist2d(x, y, tx, ty) * .01, 'inf', 0, 22); if (p) [tx, ty] = p;
     }
-    sim.clear(u); sim.order(u, near < 70 || near > 260 ? 'quick' : r.chance(.3) ? 'fast' : 'quick', tx, ty, { risk });
+    const k = near < 70 || near > 260 ? 'quick' : r.chance(.3) ? 'fast' : 'quick'; if (B) { sim.boundOrder(u, k, tx, ty, { risk, calm: 1 }); return; }
+    sim.clear(u); sim.order(u, k, tx, ty, { risk });
   }
   // 공격 중지: 소대가 병력의 45%를 잃으면 멈춰 받쳐 쏜다. 4분 뒤 앞이 잠잠하면 다시 나아간다. 보병 전체가 40% 아래로 줄면 공격을 거둔다
   halt(u, i, us, near, D) {
