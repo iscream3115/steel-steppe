@@ -121,6 +121,28 @@ const WALL_N = 8, WALL_GLSL = `uniform highp sampler2DArray uBm,uBn;
 // 재질 하나를 읽는다. q: 표면 위 자리(m), s: 무늬 한 장의 크기(m). 색은 평균 대비로 곱하고, 기울기는 T 에 쌓는다
 void wl(float l,vec2 q,float s,float kn,float k,inout vec3 c,inout vec2 T,inout float ro,inout float ao){vec3 p=vec3(q/s,l);vec4 a=texture(uBm,p),n=texture(uBn,p);c=mix(c,c*a.rgb/textureLod(uBm,vec3(.5,.5,l),12.).rgb,k);T=mix(T,(n.xy*2.-1.)*kn,k);ro=mix(ro,n.b,k);ao*=mix(1.,n.a,k*.5);}
 `;
+// 멀리서 쓰는 단순한 모형: v(정점 10 float 씩)를 이어진 덩어리로 나누고, 덩어리마다 축 ax 를 따라 몇 군데를 잘라 그 테두리를 잇는다. 색은 잘린 자리의 바깥쪽 평균이다.
+// 원래 모형에서 만들어 내므로 모형이 바뀌면 저절로 따라간다. all: 덩어리로 나누지 않고 한 통으로 본다 (총). cap: 양 끝을 막는다 (2 머리쓰개)
+function lowMesh(v, ax, all, cap) {
+  const o = [], n = v.length / 30, P = [], id = new Map(), up = i => { while (P[i] !== i) i = P[i] = P[P[i]]; return i; }, A = (ax + 1) % 3, B = (ax + 2) % 3, area = t => { const a = t * 30, e = [0, 1, 2].map(k => v[a + 10 + k] - v[a + k]), f = [0, 1, 2].map(k => v[a + 20 + k] - v[a + k]); return Math.hypot(...V3.cross(e, f)) / 2; };
+  const vid = i => { const k = [0, 1, 2].map(q => Math.round(v[i * 10 + q] * 2e3)).join(); let q = id.get(k); if (q === undefined) { id.set(k, q = P.length); P.push(q); } return q; }; const T = []; for (let t = 0; t < n; t++) { const a = vid(t * 3), b = vid(t * 3 + 1), c = vid(t * 3 + 2); P[up(a)] = up(b); P[up(b)] = up(c); T.push(a); }
+  const G = new Map(); let sum = 0; for (let t = 0; t < n; t++) { const k = all ? 0 : up(T[t]), s = area(t), g = G.get(k) || { t: [], s: 0 }; g.t.push(t); g.s += s; sum += s; G.set(k, g); }
+  for (const g of G.values()) {
+    if (g.s < sum * .05) continue; if (g.t.length <= 12) { for (const t of g.t) for (let i = 0; i < 30; i++) o.push(v[t * 30 + i]); continue; }
+    let lo = 1e9, hi = -1e9; for (const t of g.t) for (let i = 0; i < 3; i++) { const q = v[t * 30 + i * 10 + ax]; lo = Math.min(lo, q); hi = Math.max(hi, q); } const L = hi - lo, F = all ? [.03, .2, .4, .6, .8, .97] : cap === 2 ? [.25, .5, .8, .985] : L > .2 ? [.08, .4, .7, .93] : [.12, .5, .88], K = all ? 4 : 5, R = [];
+    for (const f of F) { // 자른 자리의 테두리와 색
+      const h = lo + L * f, r = { h, a0: 1e9, a1: -1e9, b0: 1e9, b1: -1e9, c: [0, 0, 0], w: 0, m: {} }, Q = [];
+      for (const t of g.t) { const p = []; for (let i = 0; i < 3; i++) { const a = t * 30 + i * 10, b = t * 30 + (i + 1) % 3 * 10, x = v[a + ax], y = v[b + ax]; if (x < h !== y < h) { const k = (h - x) / (y - x); p.push([v[a + A] + (v[b + A] - v[a + A]) * k, v[a + B] + (v[b + B] - v[a + B]) * k]); } } if (p.length < 2) continue; Q.push([p, t * 30]); for (const q of p) { r.a0 = Math.min(r.a0, q[0]); r.a1 = Math.max(r.a1, q[0]); r.b0 = Math.min(r.b0, q[1]); r.b1 = Math.max(r.b1, q[1]); } }
+      for (const [p, c] of Q) { const u = Math.hypot((p[0][0] + p[1][0] - r.a0 - r.a1) / (r.a1 - r.a0 + 1e-4), (p[0][1] + p[1][1] - r.b0 - r.b1) / (r.b1 - r.b0 + 1e-4)), w = (Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) + 1e-6) * (all ? 1 : u ** 12 + 1e-6); for (let k = 0; k < 3; k++) r.c[k] += (v[c + 6 + k] + v[c + 16 + k] + v[c + 26 + k]) / 3 * w; r.w += w; r.m[v[c + 9]] = (r.m[v[c + 9]] || 0) + w; }
+      if (r.w) { r.c = r.c.map(q => q / r.w); r.m = +Object.entries(r.m).sort((p, q) => q[1] - p[1])[0][0]; R.push(r); }
+    }
+    if (R.length < 2) continue; R[0].h = lo; R[R.length - 1].h = hi; const rad = r => (r.a1 - r.a0 + r.b1 - r.b0) / 4; R.forEach((r, i) => { const p = R[Math.max(0, i - 1)], q = R[Math.min(R.length - 1, i + 1)]; r.s = all ? 0 : clamp((rad(p) - rad(q)) / (q.h - p.h), -2, 2); }); // s: 갈수록 좁아지는 기울기
+    const at = (r, j) => { const a = (j + .5) / K * TAU, c = Math.cos(a), s = Math.sin(a), k = K === 4 ? Math.SQRT2 : 1.1, ea = (r.a1 - r.a0) / 2, eb = (r.b1 - r.b0) / 2, p = [0, 0, 0], q = [0, 0, 0]; p[ax] = r.h; p[A] = (r.a0 + r.a1) / 2 + c * ea * k; p[B] = (r.b0 + r.b1) / 2 + s * eb * k; q[A] = c / (ea + .004); q[B] = s / (eb + .004); const l = Math.hypot(q[A], q[B]); q[ax] = r.s * l; return [p, V3.norm(q)]; }, vt = (q, r, m, N) => o.push(...q[0], ...(N || q[1]), ...r.c, m);
+    for (let i = 1; i < R.length; i++) for (let j = 0; j < K; j++) { const p = R[i - 1], q = R[i], a = at(p, j), b = at(p, j + 1), c = at(q, j + 1), d = at(q, j), m = p.m; vt(a, p, m); vt(b, p, m); vt(c, q, m); vt(a, p, m); vt(c, q, m); vt(d, q, m); }
+    if (cap) for (const [r, s] of [[R[0], -1], [R[R.length - 1], 1]]) { const N = [0, 0, 0]; N[ax] = s; for (let j = 1; j < K - 1; j++) for (const k of [0, j, j + 1]) vt(at(r, k), r, r.m, N); }
+  }
+  return o;
+}
 // 집: 가까운 집만 자세한 모형을 그때그때 만들고, 먼 집은 단순한 모형을 한 묶음으로 그린다. 그림자(가장 가까운 단 빼고)와 물에 비친 모습은 늘 단순한 모형이다
 const half = (() => { const f = new Float32Array(1), u = new Uint32Array(f.buffer); return v => { f[0] = v; const x = u[0], e = (x >> 23 & 255) - 112; return e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; }; })();
 class Houses {
