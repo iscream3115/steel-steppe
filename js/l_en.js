@@ -1384,5 +1384,4 @@ LANGS.en = {
  "적이 공격을 그쳤다": "The enemy called off the attack",
  "옆 거점의 사격: {0}": "Fire from the next strongpoint: {0}",
  "도착한 예비: {0}": "Reserve that arrived: {0}",
- "{0}이 들어온 보병의 절반을 잃고 공격을 그쳤다": "{0}: attack called off after losing half the infantry committed",
 };
