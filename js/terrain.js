@@ -168,7 +168,7 @@ class Turf {
       const A = a * N + i, B = b * N + j, x = (A + hash2(A, B, 2)) * st, y = (B + hash2(A, B, 3)) * st; if (x < 0 || y < 0 || x > map.W || y > map.H) continue;
       const t = map.type(x, y), k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.FELL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 120 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
       const q0 = hash2(A, B, 1), pt = fbm(x / 14, y / 14, 91, 3); if (snow ? pt < .52 || q0 > .22 : q0 > (t === T.FOREST ? .4 : .55 + pt * .8)) continue; let bn = 1; for (const c of cr) { const d = Math.hypot(c.x - x, c.y - y) / c.r; if (d < 3.2) bn = Math.min(bn, d < 1.45 ? 0 : c.t === undefined ? 1 : (d - 1.45) / 1.75 + .5 * (fbm((x - c.x) / c.r / d * 2.2 + c.x, (y - c.y) / c.r / d * 2.2 + c.y, 17, 2) - .5)); } if (bn < .3 || bn < .7 && q0 > bn * .5) continue; // 폭발 자리는 풀이 벗겨지고 둘레는 그을린다
-      const q = (.82 + .34 * hash2(A, B, 4)) * clamp(.25 + bn * .85, .3, 1); R.putYaw(!snow && q0 < .03 && pt > .54 ? fl : g, x, R.hf(x, y), y, A * 7 + B, (snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45), [q, q, q, 5]);
+      const q = (.82 + .34 * hash2(A, B, 4)) * clamp(.25 + bn * .85, .3, 1); const mw = W.obst && W.obst.mown(x, y); R.putYaw(!snow && q0 < .03 && pt > .54 && !mw ? fl : g, x, R.hf(x, y), y, A * 7 + B, ((snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45)) * (mw && !snow ? .42 : 1), [q, q, q, 5]);
     }
     return { g: g.d.slice(0, g.n * 16), f: fl.d.slice(0, fl.n * 16) };
   }

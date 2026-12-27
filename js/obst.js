@@ -9,21 +9,21 @@ function wireStrip(b, P, m = 34, w = .017) {
 // 글자 푯말. 멀리서는 흰 판으로만 보인다
 const MINE_TXT = { D: ['M', 'I', 'N', 'E', 'N'], R: ['M', 'И', 'H', 'Ы'] }, GLYPH = { M: '10001110111010110001100011000110001', I: '01110001000010000100001000010001110', N: '10001110011010110011100011000110001', E: '11111100001000011110100001000011111', 'И': '10001100011001110101110011000110001', H: '10001100011000111111100011000110001', 'Ы': '10001100011000111001101011010111001' };
 function buildObst(winter) {
-  const o = {}, h = (i, k, s = 41) => hash2(i, k, s), mk = f => { const b = new MB(); f(b); return b.v; }, WD = [.34, .28, .21], H = 1.25, Z = 1.25, py = .3;
+  const o = {}, h = (i, k, s = 41) => hash2(i, k, s), mk = f => { const b = new MB(); f(b); return b.v; }, WD = [.34, .28, .21], H = .46, Z = 1.25, py = .4, S0 = .76, S1 = .58; // 낮은 줄 그물. 병사는 발을 50cm까지 들어 넘고 가위는 24~42cm 를 자르므로(js/soldier.js 의 cross, cut) 줄은 모두 46cm 아래에 둔다. S0, S1: 가운데와 옆 말뚝의 높이
   const post = (b, x, z, y, r, seg, s, lean = .05) => { const T = [x + (h(s, 1) - .5) * lean * 2, y, z + (h(s, 2) - .5) * lean * 2], c = V3.mul(WD, .85 + .3 * h(s, 3)); b.tube([[x, -.45, z], V3.mul(V3.add([x, 0, z], T), .5), T], [r, r * .95, r * .85], seg, c, MT.POST); if (winter && seg > 4) b.ell(V3.add(T, [0, .012, 0]), [r * 1.15, .035, r * 1.15], 7, [.86, .89, .93], 0); };
   const sag = (A, B, d, n, s) => { const P = []; for (let i = 0; i <= n; i++) { const t = i / n; P.push(V3.add(V3.add(V3.mul(A, 1 - t), V3.mul(B, t)), [0, -d * 4 * t * (1 - t), i && i < n ? (h(s, i) - .5) * .05 : 0])); } return P; };
   // 말뚝 한 벌: 가운데 말뚝과 양옆의 낮은 말뚝. 경사 울타리(두 겹 앞치마)
-  o.post = mk(b => { post(b, 0, 0, H + .06, .052, 8, 1); for (const s of [-1, 1]) post(b, .1 * s, s * Z, py + .07, .032, 6, 3 + s); });
-  o.postM = mk(b => { post(b, 0, 0, H + .06, .052, 4, 1); for (const s of [-1, 1]) wireStrip(b, [[0, -.1, s * Z], [0, py + .07, s * Z]], 35, .032); });
+  o.post = mk(b => { post(b, 0, 0, S0, .045, 8, 1); for (const s of [-1, 1]) post(b, .1 * s, s * Z, S1, .034, 6, 3 + s); });
+  o.postM = mk(b => { post(b, 0, 0, S0, .045, 4, 1); for (const s of [-1, 1]) wireStrip(b, [[0, -.1, s * Z], [0, S1, s * Z]], 35, .034); });
   // 한 칸의 줄. x 0..1 을 말뚝 사이의 길이로 늘린다
   const bay = (n, v) => mk(b => { let k = v * 50; const L = (A, B, d) => wireStrip(b, sag(A, B, d * (.6 + .8 * h(k, 5)), n, k++));
-    for (const y of [.28, .6, .92, H]) L([0, y, 0], [1, y, 0], .05); L([0, .1, 0], [1, H, 0], .03); L([0, H, 0], [1, .1, 0], .03);
-    for (const s of [-1, 1]) { L([0, py, s * Z], [1, py, s * Z], .04); for (const t of [.36, .7]) L([0, lerp(H, py, t), s * Z * t], [1, lerp(H, py, t), s * Z * t], .06); L([0, H, 0], [1, py, s * Z], .05); L([0, py, s * Z], [1, H, 0], .05); L([0, H, 0], [0, py, s * Z], .02); }
+    for (const y of [.25, H]) L([0, y, 0], [1, y, 0], .04); L([0, .12, 0], [1, H, 0], .03); L([0, H, 0], [1, .12, 0], .03);
+    for (const s of [-1, 1]) { L([0, py, s * Z], [1, py, s * Z], .04); L([0, .2, s * Z], [1, .24, s * Z], .03); for (const t of [.36, .7]) L([0, lerp(H, py, t), s * Z * t], [1, lerp(H, py, t), s * Z * t], .07); L([0, H, 0], [1, py, s * Z], .05); L([0, py, s * Z], [1, H, 0], .05); L([0, H, 0], [0, py, s * Z], .02); }
   });
   o.bay0 = bay(4, 1); o.bay1 = bay(4, 2); o.bayM = bay(1, 1);
-  o.far = mk(b => { wireStrip(b, [[0, -.1, 0], [0, H + .06, 0]], 35, .052); wireStrip(b, [[0, H, 0], [1, H, 0]]); wireStrip(b, [[0, .55, 0], [1, .55, 0]]); for (const s of [-1, 1]) { wireStrip(b, [[0, .62, s * Z * .6], [1, .62, s * Z * .6]]); wireStrip(b, [[0, H, 0], [1, py, s * Z]]); } });
+  o.far = mk(b => { wireStrip(b, [[0, -.1, 0], [0, S0, 0]], 35, .045); wireStrip(b, [[0, H, 0], [1, H, 0]]); wireStrip(b, [[0, .22, 0], [1, .22, 0]]); for (const s of [-1, 1]) { wireStrip(b, [[0, .42, s * Z * .6], [1, .42, s * Z * .6]]); wireStrip(b, [[0, H, 0], [1, py, s * Z]]); } });
   // 끊긴 끝: 말뚝(x 0)에서 늘어져 땅에 닿고 끝이 말린다
-  o.end = mk(b => { let k = 0; for (const [y, z] of [[.28, 0], [.6, 0], [.92, 0], [H, 0], [py, Z], [py, -Z], [.7, .7], [.7, -.7]]) { const P = [[0, y, z]], q = .55 + .4 * h(k, 1), dz = (h(k, 2) - .5) * .7, r = .05 + .07 * h(k, 3); for (let i = 1; i < 5; i++) { const t = i / 4; P.push([q * t, Math.max(.03, y * (1 - Math.pow(t, .7))), z + dz * t]); } for (let i = 1; i < 6; i++) { const a = i * 1.25; P.push([q + Math.sin(a) * r * .5, .03 + r * (1 - Math.cos(a)), z + dz + (h(k, 4) - .5) * .06 * i]); } wireStrip(b, P); k++; } });
+  o.end = mk(b => { let k = 0; for (const [y, z] of [[.25, 0], [.36, .05], [H, 0], [.42, -.05], [py, Z], [py, -Z], [.43, .7], [.43, -.7]]) { const P = [[0, y, z]], q = .55 + .4 * h(k, 1), dz = (h(k, 2) - .5) * .7, r = .05 + .07 * h(k, 3); for (let i = 1; i < 5; i++) { const t = i / 4; P.push([q * t, Math.max(.03, y * (1 - Math.pow(t, .7))), z + dz * t]); } for (let i = 1; i < 6; i++) { const a = i * 1.25; P.push([q + Math.sin(a) * r * .5, .03 + r * (1 - Math.cos(a)), z + dz + (h(k, 4) - .5) * .06 * i]); } wireStrip(b, P); k++; } });
   // 전차가 밟고 지나간 자리: 줄이 땅에 눌려 엉키고 말뚝은 부러져 눕는다. x 0..1 이 눌린 폭
   o.flat = mk(b => { for (let k = 0; k < 11; k++) { const z = (k / 10 - .5) * 2.7, P = []; for (let i = 0; i <= 6; i++) P.push([i / 6 * 1.1 - .05, .025 + .05 * h(k, i + 9) * h(k, i + 3), z + (h(k, i) - .5) * .7]); wireStrip(b, P); }
     b.tube([[.3, .05, -.5], [.5, .055, .5]], [.05, .046], 7, WD, MT.POST); b.tube([[.55, .045, .7], [.62, .05, 1.35]], [.045, .04], 7, V3.mul(WD, 1.15), MT.POST); b.tube([[.12, .03, 1], [.2, .035, 1.3]], [.03, .028], 6, WD, MT.POST); });
@@ -34,7 +34,8 @@ function buildObst(winter) {
   return o;
 }
 class Obst {
-  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; }
+  // wc: 줄의 색, wg: 풀밭의 줄(밝은 풀 위에서 보이게 어둡다), mw: 철조망을 친 2m 칸
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
   // 꺾은선 위의 비율 q 와 옆으로 벌어진 거리 d 를 자리로 바꾼다. 꺾이는 곳에서 줄이 끊기지 않게 모서리의 방향을 섞는다
   line(p) {
     const n = p.length, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const len = S[n - 1] || 1, sg = i => V3.norm([p[i + 1][0] - p[i][0], 0, p[i + 1][1] - p[i][1]]);
@@ -46,7 +47,7 @@ class Obst {
     const R = this.R, g = this.line(o.p), e = { o, g, k: o.k, mask: -1, B: [], S: [], seed: Math.round(o.p[0][0] * 7 + o.p[0][1] * 3) }, rows = Math.max(1, o.n || 1); e.dep = o.w || (o.k === 'wire' ? rows * 3 : o.k === 'ditch' ? 8 : 20);
     const ball = (q0, q1, far = 0) => { const a = g.at(q0), b = g.at(q1), m = g.at((q0 + q1) / 2), r = Math.max(Math.hypot(a[0] - m[0], a[1] - m[1]), Math.hypot(b[0] - m[0], b[1] - m[1])) + e.dep * .6 + 3; return [m[0], R.hf(m[0], m[1]) + 1, m[1], r, far]; };
     if (o.k === 'wire') {
-      const nb = Math.max(1, Math.round(g.len / 3)), K = 16; e.nb = nb; e.rows = rows; e.st = e.dep / rows;
+      const nb = Math.max(1, Math.round(g.len / 3)), K = 16; e.nb = nb; e.rows = rows; e.st = e.dep / rows; for (let s = 0; s <= g.len; s += 1.5) for (let d = -e.dep / 2 - .5; d <= e.dep / 2 + .5; d += 1.5) { const [x, y] = g.at(s / g.len, d); this.mw.set((x >> 1) * 8192 + (y >> 1), e); } this.W.tf?.clear();
       for (let i = 0; i < nb; i += K) { const j = Math.min(nb, i + K), c = ball(i / nb, j / nb), q = { i, j, m: -1, b: {} }; for (const [k, lod, cast] of [['post', [0, 40, 0], 1], ['bay0', [0, 40, 0]], ['bay1', [0, 40, 0]], ['postM', [40, 130, 0], 1], ['bayM', [40, 130, 0]], ['far', [130, 1e9, 130]]]) e.B.push(q.b[k] = this.batch(k, c, lod, cast)); q.c = c; e.S.push(q); }
     } else if (o.k === 'at' || o.k === 'ap') { // 놓은 편은 글자 푯말, 알아낸 편은 붉은 깃발
       const own = vs === -1 || vs === o.s, n = Math.max(1, Math.round(g.len / (own ? 22 : 12))), K = own ? 3 : 8;
@@ -55,6 +56,8 @@ class Obst {
     }
     return e;
   }
+  // 철조망을 친 띠의 풀은 밟혀 짧다. 낮은 줄이 풀에 묻히지 않게 한다 (js/terrain.js 의 Turf)
+  mown(x, y) { const e = this.mw.get((x >> 1) * 8192 + (y >> 1)); return e && !e.off; }
   wet(x, y) { const t = this.map.type(x, y); return t === T.WATER || t === T.BLDG || t === T.BRIDGE || t === T.ICE; }
   // 전차에 눌린 길인가. 낸 방법(by)이 없으면 전투 중에 난 폭 3m 의 길을 눌린 것으로 본다
   static flat(g) { return g.by ? g.by === 'tank' : g.t > 0 && Math.abs(g.w - 3) < .01; }
@@ -62,7 +65,7 @@ class Obst {
   lay(e, q, A) {
     const R = this.R, g = e.g, W1 = [1, 1, 1, 0], hf = R.hf, wc = this.wc; for (const k in q.b) q.b[k].n = 0; for (const k of ['end', 'flat']) if (q.b[k]) q.b[k].n = 0;
     const need = k => q.b[k] || (e.B.push(q.b[k] = this.batch(k, q.c, [0, 130, 0], 0)), q.b[k]), P = (r, i) => { const w = i > 0 && i < e.nb, d = (r - (e.rows - 1) / 2) * e.st + (hash2(i, r * 5 + 1, e.seed) - .5) * .5, [x, y] = g.at((i + (w ? (hash2(i, r * 5 + 2, e.seed) - .5) * .22 : 0)) / e.nb, d); return [x, hf(x, y), y]; };
-    const put = (k, a, b, s = 1) => { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1; R.put(q.b[k] || need(k), a[0], a[1], a[2], d, [0, s, 0], [-d[2] / l, 0, d[0] / l], 1, wc); };
+    const put = (k, a, b, s = 1) => { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1, t = this.map.type((a[0] + b[0]) / 2, (a[2] + b[2]) / 2); R.put(q.b[k] || need(k), a[0], a[1], a[2], d, [0, s, 0], [-d[2] / l, 0, d[0] / l], 1, t === T.PLOW || t === T.ROAD || t === T.PAVED || t === T.RUBBLE || t === T.DITCH ? wc : this.wg); };
     for (let r = 0; r < e.rows; r++) for (let i = q.i; i < q.j; i++) {
       const a = P(r, i), b = P(r, i + 1), L = [(i / e.nb) * g.len, ((i + 1) / e.nb) * g.len], wa = this.wet(a[0], a[2]), wb = this.wet(b[0], b[2]), yaw = Math.atan2(b[2] - a[2], b[0] - a[0]), G = A.filter(v => v.q * g.len + v.w / 2 > L[0] && v.q * g.len - v.w / 2 < L[1]), sz = .94 + .12 * hash2(i, r * 5 + 3, e.seed);
       const inA = G.some(v => Math.abs(v.q * g.len - L[0]) < v.w / 2), stake = (p, i2) => { const s = .94 + .12 * hash2(i2, r * 5 + 3, e.seed); for (const k of ['post', 'postM']) R.putYaw(q.b[k], ...p, yaw, s, W1); };
@@ -95,12 +98,12 @@ class Obst {
   update(sim, tm, vs) {
     const L = vs === -1 ? sim.obs : sim.obsFor ? sim.obsFor(vs) : null, seen = new Set(); this.pops.length = 0; if (this.vs !== vs) { this.reset(); this.vs = vs; }
     for (const o of L || []) {
-      if (!o.p || o.p.length < 2 || vs !== -1 && o.s !== vs && o.kt > tm) continue; seen.add(o.id); let e = this.L.get(o.id); if (!e) this.L.set(o.id, e = this.build(o, vs)); e.o = o; if (e.off) { e.off = 0; for (const B of e.B) B.hide = 0; }
+      if (!o.p || o.p.length < 2 || vs !== -1 && o.s !== vs && o.kt > tm) continue; seen.add(o.id); let e = this.L.get(o.id); if (!e) this.L.set(o.id, e = this.build(o, vs)); e.o = o; if (e.off) { e.off = 0; for (const B of e.B) B.hide = 0; if (e.k === 'wire') this.W.tf?.clear(); }
       if (o.pop) for (const p of o.pop) if (!(p[2] > tm)) this.pops.push([p[0], p[1], o.k === 'ap' ? .5 : 1.15]);
       const G = o.gap || []; let m = 1; for (let i = 0; i < G.length; i++) if (!(G[i].t > tm)) m = Math.imul(m, 31) + i + 7 | 0; if (m === e.mask) continue; e.mask = m; const A = G.filter(v => !(v.t > tm));
       for (const q of e.S) { const a = q.i / e.nb * e.g.len, b = q.j / e.nb * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A); if (e.k === 'ditch') this.ditch(e, A);
     }
-    for (const [id, e] of this.L) if (!seen.has(id) && !e.off) { e.off = 1; for (const B of e.B) B.hide = 1; }
+    for (const [id, e] of this.L) if (!seen.has(id) && !e.off) { e.off = 1; for (const B of e.B) B.hide = 1; if (e.k === 'wire') this.W.tf?.clear(); }
   }
-  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); this.ramps = []; this.R.fill = null; }
+  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); if (this.mw.size) this.W.tf?.clear(); this.mw.clear(); this.ramps = []; this.R.fill = null; }
 }
