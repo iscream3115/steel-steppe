@@ -1377,4 +1377,11 @@ LANGS.en = {
  "옆 거점": "Next post",
  "옆 거점, 사격으로만 도움": "next strongpoint, fire support only",
  "{0}분에 도착": "arrives at minute {0}",
+ "옆 칸의 예비 {0}개 ({1}분)": "{0} from the neighbouring reserve (minute {1})",
+ "예비 {0}분": "Reserve, min {0}",
+ "{0}분": "{0} min",
+ "아군이 공격을 그쳤다": "We called off the attack",
+ "적이 공격을 그쳤다": "The enemy called off the attack",
+ "옆 거점의 사격: {0}": "Fire from the next strongpoint: {0}",
+ "도착한 예비: {0}": "Reserve that arrived: {0}",
 };
