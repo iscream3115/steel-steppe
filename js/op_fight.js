@@ -2,17 +2,18 @@
 // 작전과 전투 잇기: 맞붙은 전투를 고르고, 부대 명단을 넘기고, 싸운 결과를 돌려받는다. 자료의 모양은 OPERATIONS.md '주고받는 자료'
 // 전투 엔진을 부르지 않는다. brief()가 만든 자료를 엔진에 넘기고, 엔진이 돌려준 자료를 fightDone()에 넣는 것은 화면의 일이다
 {
-  const { Op, EQ } = OP, rep = (w, n) => Array(n).fill(w), CAP = 100, HOLD = 35, SIDE_CELLS = 3, CELL = 512;
+  const { Op, EQ } = OP, rep = (w, n) => Array(n).fill(w), CAP = 100, HOLD = 35, NEAR = 30, LATE = 15, STOP = .5, SIDE_CELLS = 3, CELL = 512;
   // 전투 부대의 정원과 무기. js/data.js 의 UNITS 와 같아야 한다 (tests/op.js 가 견준다). c: 승무원
   const KIT = {
     g_hq: { m: ['mp40', ...rep('k98', 3)] }, g_cohq: { m: ['mp40', 'mp40', ...rep('k98', 3)] }, g_fo: { m: ['mp40', 'k98', 'k98'] },
     g_sq41: { m: ['mp40', 'mg34', ...rep('k98', 8)], sq: 1 }, g_pio: { m: ['mp40', 'mp40', 'mg34', ...rep('k98', 6)], sq: 1 }, g_mg: { m: ['hmg34', ...rep('k98', 4)] },
     g_m50: { m: rep('k98', 3) }, g_m81: { m: ['p38', ...rep('k98', 5)] }, g_pak36: { m: ['p38', ...rep('k98', 4)] }, g_pak38: { m: ['p38', ...rep('k98', 4)] }, g_88: { m: ['p38', ...rep('k98', 7)] }, stug3b: { c: 4 },
     s_hq: { m: ['ppsh', 'mosin', 'mosin'] }, s_cohq: { m: ['ppsh', 'ppsh', 'mosin', 'mosin'] }, s_fo: { m: ['ppsh', 'mosin', 'mosin'] },
-    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, t34a: { c: 4 }, t70: { c: 2 }
+    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, kv1: { c: 5 }, t34a: { c: 4 }, t70: { c: 2 }
   };
+  // NEAR: 사격으로 돕는 옆 거점의 전투 부대 수 한도. LATE: 옆 칸의 예비가 들어오는 시각(분). STOP: 공격 쪽의 뒤 물결이 모두 들어온 뒤에 병사의 이만큼을 잃었으면 공격을 그친다. 셋 다 사료가 아니라 재서 정한 추정이다 (research/battle-flow.md)
   // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 7.5cm 보병포와 76mm 연대포는 아직 전투에 나오지 않는다. 120mm 박격포는 4문마다 지도 밖 포병 한 포대로 보낸다
-  const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', t34: 't34a', t70: 't70' }];
+  const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', kv1: 'kv1', t34: 't34a', t70: 't70' }];
   const HQ = [['g_hq', 'g_cohq', 'g_fo'], ['s_hq', 's_cohq', 's_fo']], ARM = ['k98', 'mosin'], GUNW = { mg34: ['mg34', 'hmg34'], dp: ['dp28'] }, GUNS = [['a_105', 'a_150', 'a_81'], ['b_122', 'b_76', 'b_kat']];
   const live = e => e.m ? e.m.length : e.c, sum = (L, f) => L.reduce((a, e) => a + f(e), 0), front = r => sum(r.L, live), bad = m => ({ err: m });
   Object.assign(OP, { KIT, TEAM, CAP });
@@ -77,22 +78,30 @@
     pending() { const B = this.S.hold; return !B ? null : B.cur ? { hold: 'fight', order: this.brief() } : { hold: 'pick', fights: this.fights() }; },
     // 직접 싸울 전투의 번호들. 고른 것부터 벌어지고, 나머지는 자동으로 판정한다
     fightPick(ids) { const B = this.S.hold; if (!B || B.cur) return bad('고를 때가 아니다'); const ok = new Set(this.fights().map(f => f.id)); B.pick = [...new Set(ids)].filter(i => ok.has(i)); const n = q => B.pick.includes(q[0]) ? B.pick.indexOf(q[0]) : 99; B.list = B.list.map((q, i) => [q, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map(q => q[0]); return this.run(B); },
-    begin(B, c) { this.S.fno = (this.S.fno || 0) + 1; for (const u of [...c.A, ...c.D]) this.enlist(u); B.cur = { no: this.S.fno, id: c.id, s: c.s, A: c.A.map(u => u.id), D: c.D.map(u => u.id), came: c.came, da: c.da }; },
-    again(B) { const q = B.cur, [x, y] = this.xy(q.id), U = L => L.map(i => this.unit(i)); return { id: q.id, x, y, s: q.s, A: U(q.A), D: U(q.D), came: q.came, da: q.da, busy: new Set(B.busy) }; },
+    // 전투단이 지키는 칸이 공격받을 때 옆에서 돕는 부대: N 은 자기 칸에서 쏘기만 하고, R 은 맞닿은 칸에서 LATE 분에 들어온다
+    // 이번 턴에 공격받는 칸의 부대와 이미 싸운 부대는 뺀다. 요새나 역 같은 거점(anchor)의 마지막 부대는 자리를 비우지 않는다
+    beside(B, c) {
+      const S = this.S, { x, y, s } = c; if (this.cmd(s) !== 'kg') return { N: [], R: null }; const busy = new Set(B.busy), x0 = Math.max(0, Math.min(this.w - SIDE_CELLS, x - 1)), y0 = Math.max(0, Math.min(this.h - SIDE_CELLS, y - 1)), d = u => Math.abs(u.x - x) + Math.abs(u.y - y);
+      const L = S.units.filter(u => u.s === s && d(u) > 0 && u.x >= x0 && u.x < x0 + SIDE_CELLS && u.y >= y0 && u.y < y0 + SIDE_CELLS && this.fit(u) && u.bat !== S.turn && !busy.has(this.i(u.x, u.y))).sort((a, b) => d(a) - d(b) || a.men - b.men);
+      const R = L.find(u => d(u) === 1 && u.men <= 420 && u.org > 40 && !u.moved && !(this.d.anchor.some(a => a[0] === u.x && a[1] === u.y) && this.at(u.x, u.y, s).length === 1)) || null;
+      return { N: L.filter(u => u !== R), R };
+    },
+    begin(B, c) { const { N, R } = this.beside(B, c); this.S.fno = (this.S.fno || 0) + 1; for (const u of [...c.A, ...c.D, ...N, ...(R ? [R] : [])]) this.enlist(u); B.cur = { stop: STOP, N: N.map(u => u.id), R: R ? R.id : null, no: this.S.fno, id: c.id, s: c.s, A: c.A.map(u => u.id), D: c.D.map(u => u.id), came: c.came, da: c.da }; },
+    again(B) { const q = B.cur, [x, y] = this.xy(q.id), U = L => L.map(i => this.unit(i)); return { id: q.id, x, y, s: q.s, A: U(q.A), D: U(q.D), N: U(q.N || []), R: q.R ? this.unit(q.R) : null, came: q.came, da: q.da, busy: new Set(B.busy) }; },
     // 시작한 전투를 그만두고 자동 판정에 맡긴다
     fightAuto() { const B = this.S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const c = this.again(B); B.cur = null; this.settle(B, c); B.k++; return this.run(B); },
 
     // ---- 넘기는 자료. 상태를 바꾸지 않으므로 몇 번을 불러도 같다 ----
     brief() {
       const B = this.S.hold; if (!B || !B.cur) return null; const S = this.S, c = this.again(B), { x, y, s } = c, att = 1 - s, d = this.date(), sup = this.sup(B, att, c.id), f = this.field(x, y, this.turned(c)), now = this.phase;
-      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: GUNS[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))];
+      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: (this.d.guns || GUNS)[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))], T = c.N.map(u => ({ ...form(u, s), near: 1 }));
       const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120' }] : []; };
-      this.waves(U); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
+      this.waves(U, this.trim(T)); if (c.R) { const u = { ...form(c.R, s), late: LATE }; for (const g of u.groups) g.w = 1; U.push(u); } U.push(...T.filter(u => u.groups.length)); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
       return {
-        v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP,
-        date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : now === 0 ? 'dawn' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: (this.site(x, y) || {}).n || '', pos: f.at(x, y), r: 120 }, dig: digs, units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
-        seen: this.known(S.me).filter(e => U.some(u => u.id === e.id)).map(e => ({ id: e.id, lv: e.lv }))
+        v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
+        date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
+        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
+        seen: this.known(S.me).filter(e => U.some(u => u.id === e.id && !u.late)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
     // 소대로 묶는다. 묶음의 첫 부대가 지휘반이다. 한 부대: { id, k, xp, ammo, men: [[번호, 무기]] } 또는 { id, k, xp, ammo, crew }
@@ -106,8 +115,10 @@
     },
     // 한꺼번에 싸우는 부대가 CAP 을 넘으면 양쪽을 같은 비율로 나눠 여러 물결(w)로 만든다. 앞 물결에도 병과가 고루 섞인다
     // 병력 비율로 나누되, 적은 쪽도 HOLD 개까지는 처음부터 선다. 작은 수비대가 본부만 남고 분대는 뒤로 밀리지 않게
-    waves(U) {
-      const n = g => g.u.length, T = [0, 1].map(s => sum(U.filter(u => u.s === s), u => sum(u.groups, n))), all = T[0] + T[1], low = s => Math.min(T[s], HOLD);
+    // 옆 거점은 가까운 칸부터 NEAR 개까지만 보낸다. 묶음째로 넣는다. 돌려주는 값은 보내는 부대의 수
+    trim(T) { let k = 0; for (const u of T) { const G = []; for (const g of u.groups) if (k + g.u.length <= NEAR) { g.w = 0; G.push(g); k += g.u.length; } u.groups = G; } return k; },
+    waves(U, used = 0) {
+      const CAP = OP.CAP - used, n = g => g.u.length, T = [0, 1].map(s => sum(U.filter(u => u.s === s), u => sum(u.groups, n))), all = T[0] + T[1], low = s => Math.min(T[s], HOLD);
       for (const s of [0, 1]) {
         const lim = all <= CAP ? 1e9 : Math.max(low(s), Math.min(CAP - low(1 - s), Math.floor(CAP * T[s] / all))), G = []; for (const u of U) if (u.s === s) for (const g of u.groups) { const same = u.groups.filter(q => q.k === g.k); G.push([g.k === 'hq' ? (g.no - 1) / same.length : (g.no - .5) / same.length, g]); }
         let w = 0, k = 0; G.sort((a, b) => a[0] - b[0]); for (const [, g] of G) { if (k && k + n(g) > lim) { w++; k = 0; } g.w = w; k += n(g); }
@@ -121,19 +132,21 @@
       const spin = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [-b, a], [-a, -b], [b, -a]][rot]; return [p + h, q + h]; }, back = (a, b) => { a -= h; b -= h; const [p, q] = [[a, b], [b, -a], [-a, -b], [-b, a]][rot]; return [p + h, q + h]; };
       const at = (cx, cy) => spin((cx - x0 + .5) * CELL, (cy - y0 + .5) * CELL).map(Math.round), pad = 200, P = {}, G = { vil: { r: 120, kind: 'wood' }, road: 'dirt', river: [1e9, 6], brook: 3, wade: 1, theme: 'steppe', ...this.d.land };
       for (const k of ['road', 'rail', 'water', 'wood']) {
-        P[k] = []; for (const L of m.lines[k] || []) {
+        P[k] = []; for (const [no, L] of (m.lines[k] || []).entries()) {
           // 길은 { k 종류, p }, 물길은 { w 폭, wade 걸어서 건넘, p }
-          let km = 0; if (k === 'water') for (let i = 2; i < L.length; i += 2) km += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]); const dress = p => k === 'road' ? { k: G.road, p } : k === 'water' ? { w: km > G.river[0] ? G.river[1] : G.brook, wade: G.wade, p } : p;
+          let km = 0; if (k === 'water') for (let i = 2; i < L.length; i += 2) km += Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1]); const dress = p => k === 'road' ? { k: m.paved && m.paved[no] ? 'paved' : G.road, p } : k === 'water' ? m.deep && no < m.deep ? { w: G.river[1], wade: 0, p } : { w: km > G.river[0] ? G.river[1] : G.brook, wade: G.wade, p } : p;
           const q = []; for (let i = 0; i < L.length; i += 2) q.push([L[i] * 1000 - x0 * CELL, L[i + 1] * 1000 - y0 * CELL]);
           if (k === 'wood') { let a = q; for (const [i, v, sg] of [[0, -pad, 1], [0, W + pad, -1], [1, -pad, 1], [1, W + pad, -1]]) a = cutPoly(a, i, v, sg); if (a.length > 2) P[k].push(a.map(p => spin(p[0], p[1]).map(Math.round))); continue; }
           let run = []; const end = () => { if (run.length > 1) P[k].push(dress(run.map(p => spin(p[0], p[1]).map(Math.round)))); run = []; };
           for (let i = 0; i + 1 < q.length; i++) { const c = cutLine(q[i], q[i + 1], -pad, W + pad); if (!c) { end(); continue; } if (!run.length || run[run.length - 1] + '' !== c[0] + '') { end(); run.push(c[0]); } run.push(c[1]); } end();
         }
       }
-      const raw = this.raw = this.raw || (typeof atob === 'function' ? atob(m.e) : Buffer.from(m.e, 'base64').toString('latin1')), kx = m.ew / this.w, ky = m.eh / this.h, E = (i, j) => raw.charCodeAt(Math.max(0, Math.min(m.eh - 1, j)) * m.ew + Math.max(0, Math.min(m.ew - 1, i))) / 3 + 150;
+      const raw = this.raw = this.raw || (typeof atob === 'function' ? atob(m.e) : Buffer.from(m.e, 'base64').toString('latin1')), kx = m.ew / this.w, ky = m.eh / this.h, E = (i, j) => raw.charCodeAt(Math.max(0, Math.min(m.eh - 1, j)) * m.ew + Math.max(0, Math.min(m.ew - 1, i))) / 3 + (m.base === undefined ? 150 : m.base);
       const n = 25, z = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [a, b] = back(i * W / (n - 1), j * W / (n - 1)), u = (x0 + a / CELL) * kx - .5, v = (y0 + b / CELL) * ky - .5, p = Math.floor(u), q = Math.floor(v), s = u - p, t = v - q; z.push(+((E(p, q) * (1 - s) + E(p + 1, q) * s) * (1 - t) + (E(p, q + 1) * (1 - s) + E(p + 1, q + 1) * s) * t).toFixed(1)); }
       const vil = this.d.sites.filter(s => s.x >= x0 && s.x < x0 + N && s.y >= y0 && s.y < y0 + N).map(s => ({ n: s.n, pos: at(s.x, s.y), r: s.r || G.vil.r, kind: s.kind || G.vil.kind }));
-      return { at, data: { w: W, h: W, x0, y0, rot, theme: G.theme, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
+      // 건물: 작전 지도에 자리가 있으면 그대로 보낸다. 가운데 좌표와 x축, y축 길이(m)
+      const bld = []; if (m.bld) for (let i = 0; i < m.bld.length; i += 6) { const [bx, by, bw, bh, fl, br] = m.bld.slice(i, i + 6), a = bx - x0 * CELL, b = by - y0 * CELL; if (a < 0 || b < 0 || a > W || b > W) continue; const [p, q] = spin(a, b).map(Math.round); bld.push({ x: p, y: q, w: rot & 1 ? bh : bw, h: rot & 1 ? bw : bh, fl, kind: br ? 'brick' : 'wood' }); }
+      return { at, data: { ...(m.bld ? { bld } : {}), w: W, h: W, x0, y0, rot, theme: G.theme, seed: 1000 + this.i(x0, y0), z: { n, m: z }, ...P, vil } };
     },
 
     // ---- 돌려받는 자료를 확인하고 반영한다. 틀리면 { err } 를 돌려주고 아무것도 바꾸지 않는다 ----
@@ -150,9 +163,9 @@
     },
     fightDone(R) {
       const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R); if (e) return bad(e);
-      const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), U = [], a0 = B.rep.loss.slice(), lost = [0, 0];
+      const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), U = [], a0 = B.rep.loss.slice(), lost = [0, 0], late = [];
       for (const q of o.units) {
-        const u = this.unit(q.id), r = u.ro, eq0 = { ...u.eq }, held = own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
+        const u = this.unit(q.id), r = u.ro, eq0 = { ...u.eq }, held = q.near || own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
         for (const p of sent) {
           const x = M.get(p.id), e = r.L.find(e => e.id === p.id); if (x.st === 'never') continue; in_++; const was = live(e), gone = x.st === 'surr', key = e.q;
           if (e.m) {
@@ -167,12 +180,14 @@
           const A = Object.values(x.ammo || {}); if (A.length) used += p.ammo - sum(A, v => v) / A.length;
         }
         const men0 = u.men, org0 = u.org, ammo0 = u.ammo, eq = {}; u.men -= dead; r.men = u.men; B.rep.loss[u.s] += dead;
-        if (in_) { u.ammo = Math.max(0, u.ammo - used / sent.length); u.org = Math.max(3, Math.min(100, u.org - ((u.s === att ? 9 : 4) + 90 * dead / Math.max(1, men0) + 20 * out / Math.max(1, men0)))); }
+        if (in_) { u.ammo = Math.max(0, u.ammo - used / sent.length); u.org = Math.max(3, Math.min(100, u.org - ((u.s === att ? 9 : q.near ? 1 : 4) + 90 * dead / Math.max(1, men0) + 20 * out / Math.max(1, men0)))); }
         u.bat = S.turn; for (const k in eq0) if (eq0[k] > u.eq[k]) eq[k] = eq0[k] - u.eq[k];
-        if (u.s === S.me) U.push({ id: u.id, n: u.n, men0, men: u.men, org0: Math.round(org0), org: Math.round(u.org), ammo0: +ammo0.toFixed(2), ammo: +u.ammo.toFixed(2), lost: eq });
+        if (q.late && in_) late.push(u.n);
+        if (q.late && in_ && (own !== u.s || this.room(c.x, c.y, u.s, u.sz))) { if (B.rep.moves[u.id]) B.rep.moves[u.id].push([c.x, c.y]); this.halt(u); u.x = c.x; u.y = c.y; u.moved = 1; u.res = 0; c.D.push(u); } // 온 예비는 떠난 칸을 비우고 싸운 칸에 남는다
+        if (u.s === S.me) U.push({ ...(q.near ? { near: 1 } : q.late ? { late: 1 } : {}), id: u.id, n: u.n, men0, men: u.men, org0: Math.round(org0), org: Math.round(u.org), ammo0: +ammo0.toFixed(2), ammo: +u.ammo.toFixed(2), lost: eq });
       }
       B.cur = null; this.prune(); c.A = c.A.filter(u => S.units.includes(u)); c.D = c.D.filter(u => S.units.includes(u)); const L = B.rep.loss;
-      B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att).map(u => u.n), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], hand: 1, us: U });
+      B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att && !u.near && !(u.late && !late.includes(u.n))).map(u => u.n), ...(o.units.some(u => u.near) ? { nb: o.units.filter(u => u.near).map(u => u.n) } : {}), ...(late.length ? { late } : {}), ...(R.stop ? { stop: 1 } : {}), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], hand: 1, us: U });
       this.after(B, c, own === att ? 'win' : 'fail', 1); B.k++; return this.run(B);
     }
   });

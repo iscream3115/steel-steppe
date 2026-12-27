@@ -15,13 +15,14 @@
     for (const { a, u: U } of Object.values(G)) {
       // 적이 지키는 첫 목표로 간다. 앞이 비어 있으면 축의 주 목표(main)까지 곧장 나아간다
       const live = foe.filter(e => !e.weak), open = a.to.filter(([x, y]) => S.own[this.i(x, y)] !== 1), goal = open.find(([x, y]) => live.some(e => Math.abs(e.x - x) + Math.abs(e.y - y) <= 1)) || open.find(q => a.to.indexOf(q) >= a.main) || a.to[a.to.length - 1], gp = { x: goal[0], y: goal[1] };
-      const able = U.filter(u => u.org > 40 && u.ammo > .25 && u.men > u.men0 * .25), E = live.filter(e => U.some(u => near(u, e) <= 5)).sort((p, q) => near(p, gp) - near(q, gp) || p.y - q.y);
+      // 구역을 받은 축(only)은 무너진 적이 남은 칸도 친다. 시가지에서는 돌아갈 길이 없어 잔병 하나가 길을 막는다
+      const able = U.filter(u => u.org > 40 && u.ammo > .25 && u.men > u.men0 * .25), E = (a.only ? foe : live).filter(e => U.some(u => near(u, e) <= 5) && !(a.only && !a.to.some(([x, y]) => e.x === x && e.y === y))).sort((p, q) => near(p, gp) - near(q, gp) || this.deep(p.x, p.y) - this.deep(q.x, q.y));
       const lead = U.filter(u => u.ech === 1), tired = lead.reduce((q, u) => q + u.org, 0) / Math.max(1, lead.length) < 55; let done = false;
       // AI도 플레이어처럼 한 턴 먼저 정한 목표만 공격한다
       const was = S.aim[a.g] || [], next = []; let hit = 0;
       for (const e of E) {
-        const A = able.filter(u => near(u, e) === 1), id = this.i(e.x, e.y); if (!A.length || next.includes(id)) continue; const sup = full && shots > 0 ? Math.min(3, shots) : 0, w = this.guess(A, e.x, e.y, sup); if (!w || w.r < .4) continue;
-        if (next.length < 3) next.push(id); if (this.night || S.turn > 0 && !was.includes(id) || hit && S.turn > 1) continue;
+        const A = able.filter(u => near(u, e) === 1), id = this.i(e.x, e.y); if (!A.length || next.includes(id)) continue; const sup = full && shots > 0 ? Math.min(3, shots) : 0, w = this.guess(A, e.x, e.y, sup); if (!w || a.hold || w.r < (a.min || .4)) continue; // hold: 마주 보고 지키기만 하는 축. min: 이만큼 유리하지 않으면 지켜보기만 하는 축
+        if (next.length < 3) next.push(id); if (this.night || S.turn < (this.d.h0 || 0) || S.turn > 0 && !was.includes(id) || hit && S.turn > 1) continue;
         for (const u of A) this.order(u, e.x, e.y, 1); for (let i = 0; i < sup; i++) { fire.push(id); shots--; } done = true; hit++;
       }
       S.aim[a.g] = next;

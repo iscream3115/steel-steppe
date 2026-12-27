@@ -77,7 +77,7 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
 {
   const K = new Function(['util', 'data'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n') + '\nreturn {UNITS,ARTY,WEATHER};')();
   for (const k in OP.KIT) { const a = OP.KIT[k], b = K.UNITS[k]; if (!b || (a.c ? a.c !== b.crew : a.m.join() !== b.men.join())) bad('정원이 js/data.js 와 다름 ' + k); }
-  const live = e => e.m ? e.m.length : e.c, lives = u => u.ro.L.reduce((a, e) => a + live(e), 0), n = { fight: 0, sent: 0, max: 0, wave: 0, wrong: 0, empty: 0, auto: 0, dead: [0, 0], win: 0, ka: 0, m120: 0 }, ids = new Set();
+  const live = e => e.m ? e.m.length : e.c, lives = u => u.ro.L.reduce((a, e) => a + live(e), 0), n = { fight: 0, sent: 0, max: 0, wave: 0, wrong: 0, empty: 0, auto: 0, dead: [0, 0], win: 0, ka: 0, m120: 0, near: 0, late: 0, came: 0 }, ids = new Set();
   // 명단이 부대의 병력, 화기와 맞는가
   const roll = (op, u) => {
     const r = u.ro; if (lives(u) + r.rear !== u.men || r.men !== u.men || r.rear < 0) bad(`명단 ${u.n} ${lives(u)}+${r.rear}≠${u.men}`);
@@ -85,8 +85,8 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
     for (const e of r.L) if (e.m && new Set(e.m.map(m => m[0])).size !== e.m.length) bad('병사 번호가 겹침 ' + e.id); if (new Set(r.L.map(e => e.id)).size !== r.L.length) bad('부대 번호가 겹침');
   };
   const fake = (o, R) => { // 0~1 의 피해로 아무렇게나 싸운다
-    const hurt = [R(), R()], units = []; for (const u of o.units) for (const g of u.groups) for (const e of g.u) {
-      if (g.w) { units.push({ id: e.id, st: 'never', ...(e.men ? { men: e.men } : { crew: e.crew, veh: 'ok' }) }); continue; }
+    const hurt = [R(), R()], units = [], come = R() < .5; for (const u of o.units) for (const g of u.groups) for (const e of g.u) {
+      if (g.w && !(u.late && come)) { units.push({ id: e.id, st: 'never', ...(e.men ? { men: e.men } : { crew: e.crew, veh: 'ok' }) }); continue; }
       const st = R() < .1 ? 'surr' : R() < .1 ? 'out' : 'ok', h = hurt[u.s], ammo = { sa: +(e.ammo * R()).toFixed(3), gun: +(e.ammo * R()).toFixed(3) };
       if (e.men) { const men = e.men.filter(() => R() > h).map(m => m.slice()); if (men.length && R() < .2) men[0][1] = (e.men.find(m => /mg34|dp28/.test(m[1])) || men[0])[1]; units.push({ id: e.id, st, men, gun: R() < h / 2 ? 0 : 1, ammo }); }
       else { const veh = R() > h ? 'ok' : ['immob', 'gun', 'left', 'dead', 'burn'][Math.floor(R() * 5)]; units.push({ id: e.id, st, crew: veh === 'ok' ? e.crew : Math.floor(R() * (e.crew + 1)), veh, ammo }); }
@@ -108,14 +108,20 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
         const E = o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e => ({ ...e, s: u.s, w: g.w })))), first = E.filter(e => !e.w); n.fight++; n.sent += E.length; n.max = Math.max(n.max, first.length); n.wave += first.length < E.length ? 1 : 0; if (first.length > OP.CAP || !E.length) bad('부대 수 ' + first.length); for (const s of [0, 1]) { const all = E.filter(e => e.s === s).length, now = first.filter(e => e.s === s).length; if (now < Math.min(all, 28)) bad(`작은 쪽이 뒤 물결로 밀림 ${now}/${all}`); } if (new Set(E.map(e => e.id)).size !== E.length) bad('같은 부대를 두 번 넘김');
         for (const s of [0, 1]) if (!first.some(e => e.s === s)) n.empty++; for (const e of E) if (!K.UNITS[e.k] || K.UNITS[e.k].s !== e.s || (e.men ? !e.men.length : e.crew < 1)) bad('넘긴 부대 ' + JSON.stringify(e));
         for (const u of o.units) { roll(op, op.unit(u.id)); if (!(u.pos[0] >= 0 && u.pos[0] <= o.field.w && u.pos[1] >= 0 && u.pos[1] <= o.field.h)) bad('전장 밖'); } if (o.arty.some(a => !K.ARTY[a.k] || K.ARTY[a.k].s !== a.s) || !K.WEATHER[o.weather]) bad('포병이나 날씨'); n.m120 += o.arty.some(a => a.k === 'b_120') ? 1 : 0;
-        const mx = s => { const L = o.units.filter(u => u.s === s); return L.reduce((a, u) => a + u.pos[0], 0) / L.length; }; if (mx(1) < mx(0)) bad('소련군이 동쪽에 있지 않음'); if (o.field.z.m.length !== 625 || o.field.z.m.some(v => !(v > 100 && v < 300)) || !['road', 'water', 'rail', 'wood'].every(k => o.field[k].every(L => (L.p || L).every(p => p.every(v => v >= -201 && v <= o.field.w + 201))))) bad('전장 자료'); if (!['steppe', 'village', 'forest', 'marsh', 'town', 'city'].includes(o.field.theme) || o.field.road.some(q => !['dirt', 'paved'].includes(q.k)) || o.field.water.some(q => !(q.w > 0)) || o.field.vil.some(v => !(v.r > 0) || !['wood', 'brick'].includes(v.kind))) bad('전장 자료의 종류');
+        const mx = s => { const L = o.units.filter(u => u.s === s && !u.near && !u.late); return L.reduce((a, u) => a + u.pos[0], 0) / L.length; }; if (mx(1) < mx(0)) bad('소련군이 동쪽에 있지 않음'); if (o.field.z.m.length !== 625 || o.field.z.m.some(v => !(v > 100 && v < 300)) || !['road', 'water', 'rail', 'wood'].every(k => o.field[k].every(L => (L.p || L).every(p => p.every(v => v >= -201 && v <= o.field.w + 201))))) bad('전장 자료'); if (!['steppe', 'village', 'forest', 'marsh', 'town', 'city'].includes(o.field.theme) || o.field.road.some(q => !['dirt', 'paved'].includes(q.k)) || o.field.water.some(q => !(q.w > 0)) || o.field.vil.some(v => !(v.r > 0) || !['wood', 'brick'].includes(v.kind))) bad('전장 자료의 종류');
         if (R() < .1) { n.auto++; p = op.fightAuto(); continue; }
         const res = fake(o, R), s2 = op.save(), i = Math.floor(R() * res.units.length), copy = () => JSON.parse(JSON.stringify(res));
         const wrong = [x => { x.no = 'x'; }, x => { x.units.splice(i, 1); }, x => { x.units.push({ ...x.units[i] }); }, x => { x.own = 2; }, x => { const e = x.units.find(e => e.men); e.men = [...e.men, [999, 'k98']]; }, x => { const e = x.units.find(e => e.men && e.men.length); if (e) e.men.push(e.men[0]); else x.no = 0; }, x => { x.units[i].st = '?'; }, x => { x.units.find(e => e.ammo).ammo.sa = 9; }];
         for (const f of wrong) { const x = copy(); f(x); if (!op.fightDone(x).err || op.save() !== s2) bad('틀린 결과를 받아들임 ' + f); n.wrong++; }
+        // 옆 거점과 늦게 오는 예비: 전투단이 지킬 때만, 전장 안의 다른 칸에서, 공격받지 않고 아직 싸우지 않은 부대만
+        { const b = new OP.Op(D, { load: op.save() }), h = b.S.hold.cur; delete h.stop; delete h.N; delete h.R; const w = b.brief(); if (w.stop || w.units.some(u => u.near || u.late) || w.units.length !== o.units.filter(u => !u.near && !u.late).length) bad('이 규칙 전에 멈춘 전투가 달라짐'); if (b.fightDone(fake(w, () => .4)).err) bad('이 규칙 전에 멈춘 전투를 끝내지 못함'); }
+        const NB = o.units.filter(u => u.near || u.late), hold = op.S.hold, ce = op.again(hold), at0 = {}; if (o.stop !== .5) bad('공격 그치기의 문턱'); if (NB.length && o.att === 0) bad('소련군이 지키는데 옆 부대가 옴'); if (NB.filter(u => u.late).length > 1) bad('예비가 둘'); if (o.seen.some(e => NB.some(u => u.late && u.id === e.id))) bad('오기 전의 예비를 미리 알림');
+        for (const q of NB) { const u = op.unit(q.id), dx = Math.abs(u.x - ce.x), dy = Math.abs(u.y - ce.y); at0[q.id] = [u.x, u.y]; if (u.s !== ce.s || !(dx + dy) || dx > 2 || dy > 2 || hold.busy.includes(op.i(u.x, u.y)) || u.bat === op.S.turn) bad('옆 부대 ' + u.n); if (q.near ? q.groups.some(g => g.w) : dx + dy !== 1 || q.late !== 15 || q.groups.some(g => g.w !== 1)) bad('옆 부대의 물결 ' + u.n); }
+        if (NB.filter(u => u.near).flatMap(u => u.groups).reduce((a, g) => a + g.u.length, 0) > 30) bad('옆 부대가 너무 많음'); n.near += NB.some(u => u.near) ? 1 : 0; n.late += NB.some(u => u.late) ? 1 : 0;
         const M = new Map(res.units.map(e => [e.id, e])), before = {}, L0 = op.S.hold.rep.loss.slice(); for (const u of o.units) before[u.id] = { men: op.unit(u.id).men, dead: u.groups.flatMap(g => g.u).reduce((a, e) => { const x = M.get(e.id), was = e.men ? e.men.length : e.crew; return a + (x.st === 'never' ? 0 : was - (x.st === 'surr' ? 0 : e.men ? x.men.length : x.crew)); }, 0) };
-        const S = op.S, rep = S.hold.rep, k = rep.fights.length; p = op.fightDone(res); if (p.err) bad('바른 결과를 물리침: ' + p.err); if (op.fightDone(res).err === undefined) bad('같은 결과를 두 번 받음'); const f = rep.fights[k], dead = [0, 0]; for (const u of o.units) dead[u.s] += before[u.id].dead; n.dead[0] += dead[0]; n.dead[1] += dead[1]; if (!f.hand || f.us.length !== o.units.filter(u => u.s === me).length || f.us.some(x => x.men0 !== before[x.id].men || x.men !== x.men0 - before[x.id].dead || Object.values(x.lost).some(v => !(v > 0)))) bad('부대별 결과'); n.ka += f.ka + f.kd;
+        const S = op.S, rep = S.hold.rep, k = rep.fights.length; p = op.fightDone(res); if (p.err) bad('바른 결과를 물리침: ' + p.err); if (op.fightDone(res).err === undefined) bad('같은 결과를 두 번 받음'); const f = rep.fights[k], dead = [0, 0]; for (const u of o.units) dead[u.s] += before[u.id].dead; n.dead[0] += dead[0]; n.dead[1] += dead[1]; if (!f.hand || f.us.length !== o.units.filter(u => u.s === me).length || f.us.some(x => !!x.near !== !!o.units.find(u => u.id === x.id).near) || f.us.some(x => x.men0 !== before[x.id].men || x.men !== x.men0 - before[x.id].dead || Object.values(x.lost).some(v => !(v > 0)))) bad('부대별 결과'); n.ka += f.ka + f.kd;
         if ([f.s === 0 ? f.la : f.ld, f.s === 1 ? f.la : f.ld].some((v, s) => s === f.s ? v !== dead[s] : v < dead[s])) bad(`손실 ${f.la}:${f.ld} ≠ ${dead}`); if (f.res === 'win') n.win++;
+        if (p.hold) for (const q of NB) { const u = op.unit(q.id); if (!u) continue; const in_ = q.groups.some(g => g.u.some(e => M.get(e.id).st !== 'never')), home = u.x === at0[q.id][0] && u.y === at0[q.id][1]; if (q.near && !home) bad('옆 거점이 자리를 옮김'); if (q.late && !in_ && !home) bad('오지 않은 예비가 옮겨짐'); if (q.late && in_ && res.own !== 1 - ce.s && u.x === ce.x && u.y === ce.y) n.came++; }
         for (const u of o.units) { const v = op.unit(u.id); if (v && before[u.id].men - before[u.id].dead < v.men) bad('되살아난 병사 ' + u.n); for (const e of (v && v.ro ? v.ro.L : [])) ids.add(e.id); }
       }
       if (p.hold) bad('끝나지 않은 전투'); if (p.t !== t || op.S.turn !== t + 1 || op.S.hold) bad('턴이 제대로 끝나지 않음'); check(op);
@@ -128,6 +134,14 @@ for (const me of [0, 1]) for (const wild of [0, 1]) {
     op.fall(u, [], false, rep, 1); const P = rep.moves[u.id];
     if (ring ? u.men : u.men !== men || u.x === X && u.y === Y || !op.room(u.x, u.y, 0, 0) || op.at(u.x, u.y, 1).length || P.length < 3 || P.some((p, i) => i && Math.abs(p[0] - P[i - 1][0]) + Math.abs(p[1] - P[i - 1][1]) !== 1)) bad('물러나기 ' + (ring ? '포위' : '꽉 찬 우군 칸') + ' ' + JSON.stringify([men, u.men, P]));
   }
-  if (!n.win || !n.auto || !n.wave || !n.m120) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
+  if (!n.win || !n.auto || !n.wave || !n.m120 || !n.near) bad('시험하지 못한 경우가 있음 ' + JSON.stringify(n)); if (n.empty) bad('한쪽이 빈 전투 ' + n.empty);
+  console.log(`옆 거점이 도운 전투 ${n.near}번, 예비가 오는 전투 ${n.late}번 (와서 칸에 남음 ${n.came}번)`);
   console.log(`전투와 잇기: 전투 ${n.fight}번, 넘긴 부대 평균 ${(n.sent / n.fight).toFixed(0)}개, 첫 물결 최대 ${n.max}개, 나눠 들어간 전투 ${n.wave}번, 도중에 자동 판정 ${n.auto}번, 물리친 틀린 결과 ${n.wrong}개, 병사 수 오차 0`);
 }
+// 도착표를 고치기 전에 시작한 저장(rev 가 없다)은 옛 도착표를, 새 작전은 새 도착표를 따른다. 어느 쪽이든 화기는 꼭 한 번 온다
+for (const old of [0, 1]) for (const stop of [0, 2, 3, 10, 16, 21]) for (let q = 1; q <= 3; q++) {
+  let op = new OP.Op(D, { seed: q, me: q % 2 }); const got = {}, note = r => { for (const a of r.arrive) got[a.n] = (got[a.n] || []).concat(r.t + 1); }; if (old) delete op.S.rev;
+  while (!op.S.over) { if (op.S.turn === stop) op = new OP.Op(D, { load: op.save() }); note(op.advance({ auto: 1 })); }
+  for (const a of D.assets) { const t = old && a.was ? a.was.t : a.t; if (String(got[a.n]) !== String(t)) bad(`${old ? '옛' : '새'} 저장(턴 ${stop})의 ${a.n}: 턴 ${got[a.n]}에 옴, 맞는 턴 ${t}`); }
+}
+console.log('옛 저장과 새 작전의 화기 도착: 맞음');
