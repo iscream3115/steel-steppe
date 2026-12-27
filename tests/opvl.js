@@ -31,3 +31,23 @@ for (const me of [0, 1]) for (const how of ['가만히', '마구 공격']) {
   }
   console.log(`${me ? '소련군' : '독일군'} ${how}: ${JSON.stringify(L)}, 빼앗은 칸 ${avg(c).toFixed(1)}`);
 }
+// 물러날 칸: 보낸 칸이 있으면 직접 싸운 수비대가 살아남을 자리가 있고, 비어 있으면 없다
+{
+  const cnt = {}; let bad = 0;
+  for (let q = 1; q <= 12; q++) {
+    const op = new OP.Op(D, { seed: q, me: q % 2 });
+    while (!op.S.over) {
+      let p = op.advance({ hand: 1 }); if (p.hold === 'pick') p = op.fightPick(p.fights.map(f => f.id));
+      while (p.hold === 'fight') {
+        const o = p.order, c = op.again(op.S.hold); cnt[o.back.length] = (cnt[o.back.length] || 0) + 1;
+        for (const b of o.back) if (Math.abs(Math.hypot(b[0] - o.goal.pos[0], b[1] - o.goal.pos[1]) - 512) > 1) bad++;
+        for (const u of c.A) if (o.back.some(b => { const a = o.units.find(e => e.id === u.id).pos; return a[0] === b[0] && a[1] === b[1]; })) bad++;
+        // 실제로 물러나게 해 본다
+        let live = 0; for (const u of c.D) { const t = new OP.Op(D, { load: op.save() }), v = t.unit(u.id), B = t.S.hold; t.fall(v, t.again(B).A, false, B.rep, true); if (v.men > 0) live++; }
+        if (!!live !== !!o.back.length) bad++;
+        p = op.fightAuto();
+      }
+    }
+  }
+  console.log(`물러날 칸의 수마다 전투: ${JSON.stringify(cnt)}, 틀림 ${bad}`); if (bad) process.exitCode = 1;
+}

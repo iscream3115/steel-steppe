@@ -244,6 +244,14 @@ const OP = (() => {
       }
       if (!ok) this.cas(u, u.men, rep);
     }
+    // (x, y)의 수비대가 직접 싸우다 물러날 수 있는 이웃 칸. fall()과 through()의 조건과 같다: 적이 없고, 한 부대라도 들어갈 자리가 있거나 우군을 지나 네 칸 안에 빈자리가 있다.
+    // 보급 칸에 가까운 곳부터 적는다. 빈 배열이면 포위된 것이다
+    back(D) {
+      const u0 = D[0], { x, y, s } = u0, home = this.home(u0), far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], s) ? 2 : 0);
+      const open = p => this.inn(...p) && !this.at(...p, 1 - s).length, fits = p => D.some(u => this.room(...p, s, u.sz));
+      const way = c => { const seen = new Set([this.i(x, y), this.i(...c)]); let E = [c]; for (let n = 0; n < 4 && E.length; n++) { if (E.some(fits)) return true; const N = []; for (const p of E) for (const [a, b] of D4) { const q = [p[0] + a, p[1] + b]; if (!open(q) || seen.has(this.i(...q))) continue; seen.add(this.i(...q)); N.push(q); } E = N; } return false; };
+      return D4.map(([a, b]) => [x + a, y + b]).filter(c => open(c) && way(c)).sort((p, q) => far(p) - far(q));
+    }
     // 물러날 때 향하는 보급 칸. 여럿이면 가장 가까운 곳
     home(u) { const h = this.d.src[u.s]; return Array.isArray(h[0]) ? h.slice().sort((a, b) => Math.abs(a[0] - u.x) + Math.abs(a[1] - u.y) - Math.abs(b[0] - u.x) - Math.abs(b[1] - u.y))[0] : h; }
     // 직접 싸운 전투의 생존자는 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다.
