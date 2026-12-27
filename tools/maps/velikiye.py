@@ -90,6 +90,14 @@ def outside(l):   # 손으로 적은 구역 안에서는 오늘날의 길을 쓰
             run = []
         else: run.append(q)
     return out + ([run] if len(run) > 1 else [])
+def cross(a, b, c, d):
+    q = lambda p, r, t: (r[0] - p[0]) * (t[1] - p[1]) - (r[1] - p[1]) * (t[0] - p[0]); return q(a, b, c) * q(a, b, d) < 0 and q(c, d, a) * q(c, d, b) < 0
+def snap(l):   # 손으로 적은 구역의 가장자리에서 잘린 길을 가까운 손 길의 끝에 잇는다
+    l = l[:]; ends = [q for h in hand + [bridge] for q in (h[0], h[-1])]
+    for i in (0, -1):
+        q = min(ends, key=lambda e: math.dist(e, l[i])); rim = (min(max(l[i][0], box[0]), box[1]), min(max(l[i][1], box[2]), box[3]))
+        if .01 < math.dist(q, l[i]) < .35 and math.dist(l[i], rim) < .15 and not any(cross(q, l[i], c, d) for r in lovat for c, d in zip(r, r[1:])): l.insert(0, q) if i == 0 else l.append(q)
+    return l
 bridge = [o((1085, 1112)), o((1250, 1200)), o((1420, 1330))]
 CITY = [(5.3, 3.75), (6.0, 3.2), (7.15, 3.9), (7.1, 4.65), (6.3, 4.75), (5.2, 5.1), (4.75, 4.75)]   # 강 동쪽 도심의 테두리. 그 밖의 오늘날 주택가는 대부분 전쟁 뒤에 생겼다
 def inside(P, x, y):
@@ -99,7 +107,7 @@ def inside(P, x, y):
         if (a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]: c = not c
     return c
 east = [c for l in join(way('highway', ['residential', 'unclassified'])) for c in outside(l) if size(c) > .25 and inside(CITY, *c[len(c) // 2])]
-road = [thin(l) for l in hand + [bridge] + [c for l in main for c in outside(l) if size(c) > .3] + east]
+road = [thin(l) for l in hand + [bridge] + [snap(c) for l in main for c in outside(l) if size(c) > .3] + east]
 paved = pave + [1] + [0] * (len(road) - len(hand) - 1)
 
 # ---- 건물: 거리 양옆에 세운다. 단위는 왼쪽 위에서 잰 m ----
@@ -140,8 +148,6 @@ rc, tc, wc = cells(road), cells(rail), cells(brook + lovat)
 G = [''.join('c' if cnt.get((x, y), 0) >= 12 else '.' for x in range(W)) for y in range(H)]
 F = [''.join(str(((x, y) in rc) + 2 * ((x, y) in tc) + 4 * ((x, y) in wc)) for x in range(W)) for y in range(H)]
 # 강을 사이에 둔 칸: 두 칸의 가운데를 이은 선이 로바티강을 건너는가. 길이 강을 건너면 다리(2)
-def cross(a, b, c, d):
-    q = lambda p, r, t: (r[0] - p[0]) * (t[1] - p[1]) - (r[1] - p[1]) * (t[0] - p[0]); return q(a, b, c) * q(a, b, d) < 0 and q(c, d, a) * q(c, d, b) < 0
 hit = lambda a, b: sum(cross(a, b, c, d) for l in lovat for c, d in zip(l, l[1:])) % 2
 span = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for l in road for a, b in zip(l, l[1:]) if any(cross(a, b, c, d) for r in lovat for c, d in zip(r, r[1:]))]
 mid = lambda x, y: ((x + .5) * C, (y + .5) * C); riv = []

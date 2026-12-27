@@ -22,3 +22,12 @@ for (let q = 1; q <= N; q++) {
 console.log(`${N}번, 평가 ${JSON.stringify(lv)}, 빼앗은 칸 ${avg(sc).toFixed(1)}/${C.length} (실제 ${C.filter(c => c[2]).length}), 손실: 257사단 ${avg(div).toFixed(0)}/${D.units.reduce((a, u) => a + (u.g.startsWith('257') ? u.men : 0), 0)}, 소련 전체 ${avg(loss[1]).toFixed(0)}/${men0[1]}, 독일 ${avg(loss[0]).toFixed(0)}/${men0[0]}`);
 C.forEach((c, i) => { const F = first[i].filter(v => v < 99); console.log(`(${c[0]},${c[1]}) ${((D.sites.find(s => s.x === c[0] && s.y === c[1]) || {}).n || '').padEnd(10)} 실제 ${c[2] ? '소련' : '독일'}  끝에 소련 ${(own[i] / N * 100).toFixed(0)}%  처음 ${F.length ? '턴 ' + avg(F).toFixed(1) : '-'}`); });
 console.log('요구별 이룸/못 이룸:', Object.entries(asks).map(([k, o]) => `${k} ${o.done}/${o.fail}`).join(', '));
+// 플레이어가 가만히 있을 때와, 닿은 적을 모두 칠 때
+for (const me of [0, 1]) for (const how of ['가만히', '마구 공격']) {
+  const L = {}, c = []; for (let q = 1; q <= 20; q++) {
+    const op = new OP.Op(D, { seed: q, me });
+    while (!op.S.over) { if (how !== '가만히') for (const u of op.S.units.filter(u => op.mine(u) && op.fit(u) && !op.planOf(u))) { const e = op.known(me).find(e => Math.abs(e.x - u.x) + Math.abs(e.y - u.y) === 1); if (e) op.command([u], e.x, e.y); else if (me) op.command([u], 9, 6); } op.advance(); }
+    L[op.S.over.lv] = (L[op.S.over.lv] || 0) + 1; c.push(op.S.over.rows[0].v);
+  }
+  console.log(`${me ? '소련군' : '독일군'} ${how}: ${JSON.stringify(L)}, 빼앗은 칸 ${avg(c).toFixed(1)}`);
+}
