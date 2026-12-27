@@ -95,6 +95,7 @@ Object.assign(MB.prototype, {
   // 카드: o 기준점, X 폭벡터, Y 높이벡터 (u 0..1, v 0..1), n: 법선 함수 또는 벡터
   card(o, X, Y, m, sh, n) { const P = (u, v) => V3.add(o, V3.add(V3.mul(X, u), V3.mul(Y, v))), q = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]; for (const [u, v] of q) { const p = P(u, v); this.vtx(p, typeof n === 'function' ? n(p) : n, [u, v, sh], m); } return this; },
 });
+const TWIG = 1.7; // 멀리서 보는 맨가지의 띠를 둥근 가지보다 넓히는 배수 (비스듬히 보일 때 줄어드는 몫)
 function buildProps(season) {
   const o = {}, W = season === 'winter', mk = f => { const b = new MB(); f(b); return b.v; }, h = (i, k, s = 5) => hash2(i, k, s), BK = MT.WOOD;
   const nr = c => p => V3.norm(V3.add(V3.sub(p, c), [0, .7, 0]));
@@ -112,6 +113,9 @@ function buildProps(season) {
   };
   o.fir = mk(b => fir(b, 112, 2, 3)); o.firL = mk(b => fir(b, 30, 1, 3, 1.5)); o.fir2 = mk(b => fir(b, 98, 2, 17, 1.05)); o.fir2L = mk(b => fir(b, 27, 1, 17, 1.6));
   const limbs = (b, r0, H, n, R, y0, col, deep) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + h(i, 1), y = lerp(y0, H * .92, i / n), l = R * (1 - .45 * i / n) * (.75 + .4 * h(i, 2)), m = [Math.cos(a) * l * .5, y + l * .35, Math.sin(a) * l * .5], e = [Math.cos(a + .2) * l, y + l * .85, Math.sin(a + .2) * l]; b.tube([[0, y, 0], m, e], [r0 * .42, r0 * .26, .012], 5, col, MT.BARK); if (deep) for (let k = 0; k < 3; k++) { const s = V3.add(V3.mul(m, 1 - k * .3), V3.mul(e, k * .3)), q = a + (k - 1) * .9, L = l * .5; b.tube([s, V3.add(s, [Math.cos(q) * L, L * .6, Math.sin(q) * L])], [r0 * .13, .008], 4, col, MT.BARK); } } };
+  // 멀리서 보는 맨가지: limbs 와 같은 자리에 같은 굵기의 띠를 비스듬히 세운다. 띠의 위쪽 가장자리는 위를, 아래쪽은 옆을 보게 해 눈과 그늘이 둥근 가지처럼 나뉜다
+  const twigs = (b, r0, H, n, R, y0, col) => { const rib = (p, q, a, c) => { const d = V3.norm(V3.sub(q, p)), s = V3.norm(V3.cross(d, [0, 1, 0])), u = V3.cross(s, d), w = V3.norm(V3.add(s, u)), A = V3.norm(V3.add(u, V3.mul(s, .3))), B = V3.norm(V3.add(s, V3.mul(u, -.5))), P = [[V3.add(p, V3.mul(w, a)), A], [V3.sub(p, V3.mul(w, a)), B], [V3.sub(q, V3.mul(w, c)), B], [V3.add(q, V3.mul(w, c)), A]]; for (const k of c > .01 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) b.vtx(P[k][0], P[k][1], col, MT.BARK); };
+    for (let i = 0; i < n; i++) { const a = i * 2.4 + h(i, 1), y = lerp(y0, H * .92, i / n), l = R * (1 - .45 * i / n) * (.75 + .4 * h(i, 2)), m = [Math.cos(a) * l * .5, y + l * .35, Math.sin(a) * l * .5], e = [Math.cos(a + .2) * l, y + l * .85, Math.sin(a + .2) * l], K = TWIG; rib([0, y, 0], m, r0 * .42 * K, r0 * .26 * K); rib(m, e, r0 * .26 * K, .01); for (let k = 0; k < 3; k++) { const s = V3.add(V3.mul(m, 1 - k * .3), V3.mul(e, k * .3)), q = a + (k - 1) * .9, L = l * .5; rib(s, V3.add(s, [Math.cos(q) * L, L * .6, Math.sin(q) * L]), r0 * .13 * K, .008); } } };
   const crown = (b, C, n, sz, m, sd) => { for (let i = 0; i < n; i++) { const q = C[i % C.length], a = h(i, 1, sd) * TAU, z = h(i, 2, sd) * 1.8 - .8, r = Math.sqrt(Math.max(0, 1 - z * z)) * (.62 + .38 * h(i, 3, sd)), c = [q[0] + Math.cos(a) * r * q[3], q[1] + z * q[4] * .85, q[2] + Math.sin(a) * r * q[3]], f = h(i, 4, sd) * TAU, t = h(i, 5, sd) * 1.6 - .8, s = sz * (.75 + .5 * h(i, 6, sd)), X = [Math.cos(f) * s, 0, Math.sin(f) * s], Y = [-Math.sin(f) * Math.sin(t) * s, Math.cos(t) * s, Math.cos(f) * Math.sin(t) * s]; b.card(V3.sub(c, V3.mul(V3.add(X, Y), .5)), X, Y, m, .55 + .5 * clamp((c[1] - q[1]) / q[4] * .5 + .5, 0, 1), nr([q[0], q[1] - q[4] * .4, q[2]])); } };
   // 활엽수: 줄기에서 굵은 가지가 나와 휘고, 곁가지로 갈라진 끝마다 잎 달린 잔가지가 붙는다
   // q: { H 높이, y0 첫 가지 높이, n 굵은 가지 수, R 퍼짐, up 끝이 들리는 정도, sub 곁가지 수, k 곁가지마다의 잎 카드 수, sz 카드 크기, s 씨앗, tr 줄기 단면, col 껍질색, bm 껍질 재질, m 잎, lo 간단한 모형, pf 높이별 퍼짐 }
@@ -136,7 +140,7 @@ function buildProps(season) {
   const O2 = Object.assign({}, OK, { s: 9, H: 10.2, y0: 2.5, n: 12, R: 2.7, bend: 1.5, up: t => .1 + t * .95 }), O1 = Object.assign({}, OK, { s: 4 });
   o.oak = mk(b => tree(b, O1)); o.oakL = mk(b => tree(b, LOW(O1, 1.75))); o.oak2 = mk(b => tree(b, O2)); o.oak2L = mk(b => tree(b, LOW(O2, 1.75)));
   // 먼 나무는 js/scene.js 의 Grove 가 그림으로 그린다
-  if (!W) { o.bushL = mk(b => crown(b, [[0, .7, 0, .8, .5], [.7, .5, .4, .5, .35]], 8, 1.65, MT.BUSH, 21)); }
+  o.bushL = mk(b => W ? twigs(b, .07, 1.0, 7, .9, .1, [.32, .26, .2]) : crown(b, [[0, .7, 0, .8, .5], [.7, .5, .4, .5, .35]], 8, 1.65, MT.BUSH, 21));
   const BI = { m: MT.BIRCH, bm: 10, lm: MT.BARK, col: [.80, .79, .75], bend: .7, dr: .2, H: 9.6, y0: 2.9, n: 13, R: 1.95, sub: 3, k: 3, sz: 1.3, up: t => .75 + t * .5, pf: t => Math.pow(Math.sin(Math.PI * (.3 + .6 * t)), .8), lc: [.40, .34, .30], tr: [[-.3, .23], [.15, .17], [2, .135], [5, .09], [7.4, .045], [9, .012]] };
   const B1 = Object.assign({}, BI, { s: 6 }), B2 = Object.assign({}, BI, { s: 15, H: 8.8, y0: 2.3, n: 12, R: 2.1, bend: 1.6 });
   o.birch = mk(b => tree(b, B1)); o.birchL = mk(b => tree(b, LOW(B1, 1.8))); o.birch2 = mk(b => tree(b, B2)); o.birch2L = mk(b => tree(b, LOW(B2, 1.8)));
