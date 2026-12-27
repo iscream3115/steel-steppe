@@ -24,6 +24,7 @@ const TT = [
   { n: TR('쓰러진 나무'), inf: .55, trk: .3, whl: 0, con: .45, cov: .48, op: .02, ht: 1.6, bog: .6 },
 ];
 
+const SHIFT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]; // 정한 자리에 못 놓는 건물이 비켜 보는 순서
 const WARC = Math.cos(52 * DEG); // 창 하나가 맡는 사격 범위: 벽에 수직인 방향에서 좌우 52도
 class GameMap {
   constructor(p) {
@@ -237,8 +238,16 @@ class GameMap {
     for (const L of f.rail) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (near(L, (i + .5) * CELL, (j + .5) * CELL) < 4.2) t[j * nx + i] = T.RAIL;
     const dense = L => { const O = [L[0]]; for (let i = 0; i + 1 < L.length; i++) { const [a, b] = L[i], [c, d] = L[i + 1], m = Math.max(1, Math.ceil(dist2d(a, b, c, d) / 8)); for (let q = 1; q <= m; q++) O.push([lerp(a, c, q / m), lerp(b, d, q / m)]); } return O; };
     for (const L of f.road) this.addRoad(dense(L.p), L.k === 'paved' ? T.PAVED : T.ROAD, L.k === 'paved' ? 6.5 : 5); if (!this.roads.length) this.roads.push({ pts: dense([[-8, H / 2], [W + 8, H / 2]]), ty: T.GRASS, w: 0 }); // 길이 없는 전장: 증원이 들어오는 줄로만 쓴다
+    // 자리가 정해진 건물 (field.bld): 8m 칸에 맞추고, 길이나 물이나 다른 집에 걸리면 두 칸까지 비켜 보고, 그래도 안 되면 한 칸 줄인다. 있으면 마을을 난수로 채우지 않는다
+    for (const q of f.bld || []) {
+      const w0 = Math.max(1, Math.round(q.w / CELL)), h0 = Math.max(1, Math.round(q.h / CELL)), fl = clamp(q.fl || 1, 1, q.kind === 'brick' ? 4 : 1);
+      find: for (const [w, h] of [[w0, h0], [w0 - 1, h0], [w0, h0 - 1]]) if (w && h) for (const [a, b] of SHIFT) {
+        const i = Math.round(q.x / CELL - w / 2) + a, j = Math.round(q.y / CELL - h / 2) + b; if (!this.free(i, j, w, h)) continue;
+        if (q.st) for (let d = j; d < j + h; d++) for (let c = i; c < i + w; c++) t[d * nx + c] = T.RUBBLE; else this.put(i, j, w, h, fl, q.kind === 'brick' ? 'brick' : 'wood'); break find;
+      }
+    }
     for (const [cx, cy, R, v] of V) {
-      const P = this.roads.filter(q => q.w).flatMap(q => q.pts).filter(q => dist2d(q[0], q[1], cx, cy) < R), cap = Math.round(R / 3); let made = 0;
+      const P = this.roads.filter(q => q.w).flatMap(q => q.pts).filter(q => dist2d(q[0], q[1], cx, cy) < R), cap = f.bld ? 0 : Math.round(R / 3); let made = 0;
       for (let q = 0; q < 2500 && made < cap; q++) {
         const pt = P.length > 6 && q < 1800 ? r.pick(P) : [cx + r.range(-R, R) * .7, cy + r.range(-R, R) * .7], i = Math.floor((pt[0] + r.range(-24, 24)) / CELL), j = Math.floor((pt[1] + r.range(-24, 24)) / CELL), brick = r.chance(v.kind === 'brick' ? .8 : .06), barn = !brick && r.chance(.25), w = brick ? r.int(1, 3) : barn ? 2 : 1, h = brick ? r.int(1, 2) : 1;
         if (!this.free(i, j, w, h, 1)) continue; if (r.chance(.12)) { for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) t[b * nx + a] = T.RUBBLE; } else this.put(i, j, w, h, brick ? r.int(2, 3) : 1, brick ? 'brick' : 'wood'); made++;
@@ -294,7 +303,10 @@ class GameMap {
   // Z: 비율 0..1 에서의 높이. 없으면 직선
   wall(x0, y0, z0, x1, y1, z1, e1 = 0, skip = null, Z = q => lerp(z0, z1, q)) {
     const dx = x1 - x0, dy = y1 - y0; let best = 1, hit = null;
-    for (const b of this.bld) {
+    let B = this.box; if (!B || B.length !== this.bld.length * 4) { B = this.box = new Float64Array(this.bld.length * 4); this.bld.forEach((b, i) => B.set([b.x - b.w * CELL / 2, b.x + b.w * CELL / 2, b.y - b.h * CELL / 2, b.y + b.h * CELL / 2], i * 4)); } // 선분과 겹치지 않는 건물은 여기서 거른다
+    const xa = Math.min(x0, x1), xb = Math.max(x0, x1), ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+    for (let i = 0, k = 0; k < B.length; i++, k += 4) {
+      if (B[k] > xb || B[k + 1] < xa || B[k + 2] > yb || B[k + 3] < ya) continue; const b = this.bld[i];
       if (b.dead || b === skip) continue; const X = b.w * CELL / 2 - .7, Y = b.h * CELL / 2 - .7, ax = x0 - b.x, ay = y0 - b.y; if (ax > X && ax + dx > X || ax < -X && ax + dx < -X || ay > Y && ay + dy > Y || ay < -Y && ay + dy < -Y) continue;
       if (Math.abs(ax) < X && Math.abs(ay) < Y || Math.abs(ax + dx) < X + e1 && Math.abs(ay + dy) < Y + e1) continue;
       let a = 0, c = 1; if (Math.abs(dx) > 1e-9) { const p = (-X - ax) / dx, q = (X - ax) / dx; a = Math.max(a, Math.min(p, q)); c = Math.min(c, Math.max(p, q)); } if (Math.abs(dy) > 1e-9) { const p = (-Y - ay) / dy, q = (Y - ay) / dy; a = Math.max(a, Math.min(p, q)); c = Math.min(c, Math.max(p, q)); }
