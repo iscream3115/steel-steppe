@@ -1,5 +1,5 @@
 'use strict';
-// 소대를 통째로 명령하는 화면과 중대 공격. 누가 묶이는지, 어디로 가는지는 모두 엔진이 정한다 (sim.bound, sim.coyPlan …). 그 함수가 없거나 bound 가 null 이면 아무것도 바뀌지 않는다
+// 소대를 통째로 명령하는 화면과 중대 공격. 누가 묶이는지, 어디로 가는지는 모두 엔진(js/platoon.js)이 정한다 (sim.bound, sim.coyPlan …). 그 함수가 없거나 bound 가 null 이면 아무것도 바뀌지 않는다
 const Plt = {
   q: null, then: null, gs: [], T: [60, 120, 180, 300], // q: 짜고 있는 중대 공격 { P, x, y, d, form, swap }, then: 분대를 고르면 내릴 명령 { k, g, hit }, gs: 통째로 고른 소대들
   WHY: { state: TR('명령을 받을 수 있는 분대가 없습니다'), path: TR('갈 수 없는 곳이거나 움직일 수 없는 유닛입니다'), late: TR('출발 시각이 너무 이릅니다. 더 늦게 고르세요'), n: TR('함께 공격할 소대가 둘은 있어야 합니다'), kind: TR('소대 전체에는 내릴 수 없는 명령입니다') },
@@ -14,8 +14,8 @@ const Plt = {
   // 소대에서 한 분대만 고른 상태. 그 분대에는 탑승, 하차, 돌입, 층 선택만 따로 내린다
   solo(S = Game.selU()) { const L = Game.phase !== 'setup' && S.length === 1 && this.b(S[0]); return !!L && L.length > 1; },
   ONE: ['storm', 'mount', 'unmount', 'floor', 'los'],
-  // 건물 안에 있어 소대와 따로 명령받는 분대들
-  apart() { const G = Game, s = G.sim, n = performance.now(); if (!s.bound) return new Set(); if (this.ap && this.apS === s && n - this.apT < 250) return this.ap; const A = this.ap = new Set(); this.apS = s; this.apT = n; for (const u of s.units) if (u.s === G.side && u.cls === 'inf' && s.active(u) && u.st !== ST.RIDE && (u.as || s.map.bldAt(u.x, u.y)) && s.canStorm(u) && !this.b(u) && s.groups[u.g].u.some(i => i !== u.id && s.active(s.units[i]) && this.b(s.units[i]))) A.add(u.id); return A; },
+  // 건물에 돌입해 소대와 따로 명령받는 분대들
+  apart() { const G = Game, s = G.sim, n = performance.now(); if (!s.bound) return new Set(); if (this.ap && this.apS === s && n - this.apT < 250) return this.ap; const A = this.ap = new Set(); this.apS = s; this.apT = n; for (const u of s.units) if (u.s === G.side && u.sb && s.alive(u) && s.apart(u)) A.add(u.id); return A; },
   // 통째로 고른 소대는 분대가 빠지거나 돌아와도 그대로 소대를 고른 것이다
   tidy() { const G = Game; if (!this.gs.length || G.phase === 'play') return; const L = this.gs.flatMap(g => this.whole(g)); if (L.join() !== G.sel.join()) { G.sel = L; if (!L.length) this.gs = []; } },
   picked() { this.gs = this.groups(); },
@@ -38,7 +38,13 @@ const Plt = {
   },
   stopCoy(us) { const s = Game.sim, P = [...new Set(us.map(u => u.g))].filter(g => this.live(g)); if (P.length) s.coyCancel(P); return P.length; },
   // ---- 중대 공격
-  live(g) { const s = Game.sim, c = s.groups[g].coy; return c && s.t < c.t ? c : null; }, // 출발을 기다리는 명령
+  // 출발을 기다리는 명령. 엔진은 소대마다 { id, t, from, to, h }만 갖고 있어, 그릴 것과 고칠 것을 거기서 되짚는다
+  live(g) {
+    const s = Game.sim, c = s.groups[g].co; if (!c || c.go || s.t >= c.t) return null; const P = s.groups.map((q, i) => i).filter(i => { const q = s.groups[i].co; return q && q.id === c.id && !q.go; }), k = [c.id, c.t, P].join(); if (this.lk === k && this.lo.c === c) return this.lo;
+    const f = [Math.cos(c.h), Math.sin(c.h)], ps = P.map(i => ({ g: i, from: s.groups[i].co.from, to: s.groups[i].co.to })), al = p => p[0] * f[0] + p[1] * f[1], la = p => p[1] * f[0] - p[0] * f[1], m = Math.max(...ps.map(p => al(p.to))), F = ps.filter(p => al(p.to) > m - 40), S = ps.map(p => la(p.from)), a0 = Math.max(...ps.map(p => al(p.from))), at = l => [f[0] * a0 - f[1] * l, f[1] * a0 + f[0] * l], a = Math.min(...S) - 45, b = Math.max(...S) + 45;
+    const o = { c, P, t: c.t, x: F.reduce((q, p) => q + p.to[0], 0) / F.length, y: F.reduce((q, p) => q + p.to[1], 0) / F.length, form: F.length < ps.length ? 1 : 0, swap: 0, plan: { w: b - a, line: [at(a), at(b)], ps } };
+    const n = P.length > 1 && s.coyPlan(P, o); if (n && !n.ps.every(p => dist2d(...p.to, ...s.groups[p.g].co.to) < 30)) o.swap = 1; this.lk = k; return this.lo = o;
+  },
   coy() { const s = Game.sim, L = Game.canOrder() && s.coyPlan ? this.groups() : [], c = L.length && s.coy(s.units[this.whole(L[0])[0]]); return c && c.length > 1 ? c : null; },
   plan(x, y) { const q = this.q, k = [Game.sim.t, q.P, Math.round(x / 3), Math.round(y / 3), q.form, q.swap].join(); if (this.pk !== k) { this.pk = k; this.pv = Game.sim.coyPlan(q.P, { x, y, form: q.form, swap: q.swap }); } return this.pv && this.pv.ps ? this.pv : null; },
   start(P = this.coy(), c) {
@@ -73,7 +79,7 @@ const Plt = {
     const e = T.P(A[0], A[1]), h = T.P((A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2); if (e) Overlay.say(c, TR('출발선'), e[0] - 26, e[1], INK, 12); if (h) Overlay.tag(c, TR`중대 공격 · ${Math.round(D)}m · ${this.mmss(t)} 뒤 출발`, h[0], h[1] - 24, INK, 13);
   },
   // ---- 판
-  row(i, k) { const s = Game.sim, u = s.units[i], v = Game.v[i], ap = this.apart().has(i), ok = Game.phase !== 'play' && (!k || this.can(u, k)); return `<tr class="${ok ? 'pk' : ''}" ${ok ? `data-one="${i}" tabindex="0"` : ''}><td title="${UNITS[u.k].n}">${UNITS[u.k].hq ? UNITS[u.k].n : TR`${s.groups[u.g].u.filter(q => !UNITS[s.units[q].k].hq).indexOf(i) + 1}분대`}</td><td>${v.n}/${UNITS[u.k].men.length}</td><td class="${v.st || !u.c2 && !ap ? 'bad' : ''}">${ap && !v.st ? TR('건물 안') : u.c2 || UNITS[u.k].hq || v.st ? ST_N[v.st] : TR('지휘 두절')}</td><td><u title="${Math.round(v.supp)}%"><s style="width:${clamp(v.supp, 0, 100)}%"></s></u></td></tr>`; },
+  row(i, k) { const s = Game.sim, u = s.units[i], v = Game.v[i], ap = this.apart().has(i), ok = Game.phase !== 'play' && (!k || this.can(u, k)); return `<tr class="${ok ? 'pk' : ''}" ${ok ? `data-one="${i}" tabindex="0"` : ''}><td title="${UNITS[u.k].n}">${UNITS[u.k].hq ? UNITS[u.k].n : TR`${s.groups[u.g].u.filter(q => !UNITS[s.units[q].k].hq).indexOf(i) + 1}분대`}</td><td>${v.n}/${UNITS[u.k].men.length}</td><td class="${v.st || !u.c2 && !ap ? 'bad' : ''}">${ap && !v.st ? TR('따로 명령') : u.c2 || UNITS[u.k].hq || v.st ? ST_N[v.st] : TR('지휘 두절')}</td><td><u title="${Math.round(v.supp)}%"><s style="width:${clamp(v.supp, 0, 100)}%"></s></u></td></tr>`; },
   // 소대를 고른 카드의 글. 소대가 아니면 빈 글
   card() {
     const G = Game, s = G.sim, L = this.groups(); if (!L.length || G.phase === 'setup' && G.sel.length === 1) return ''; const who = G.mode === 'who' && this.then, l = G.phase !== 'play' && L.map(g => this.live(g)).find(Boolean);
@@ -82,10 +88,10 @@ const Plt = {
     return (L.length === 1 ? `<h2>${esc(s.groups[L[0]].n)}<small>${esc(this.no(L[0]))}</small></h2>` : TR`<h2>소총중대<small>소대 ${L.length}개</small></h2>`) + (l ? TR`<p class="lv"><b>중대 공격 ${this.mmss(l.t - s.t)} 뒤 출발</b><button data-e="edit">고치기</button><button data-e="drop">거두기</button></p>` : '') + `<table class="pt">${body}</table><p class="why">${who ? who.k === 'storm' ? TR('돌입할 분대를 고르세요.') : TR('탑승할 분대를 고르세요.') : TR('분대장에게는 무전기도 지도도 없습니다. 소대장이 소리와 몸짓으로 모두를 이끌어, 명령은 소대 전체에 내려갑니다.')}</p>`;
   },
   // 분대 하나를 고른 카드에 덧붙이는 글
-  note(u) { if (Game.phase === 'setup' || Game.phase === 'play' || Game.sel.length > 1) return ''; const a = this.apart().has(u.id); return a || this.solo([u]) ? `<p class="why">${a ? TR('건물 안에 있어 소대와 따로 명령받습니다. 나오면 다시 소대와 함께 움직입니다.') : TR('소대에서 이 분대만 골랐습니다. 탑승, 하차, 돌입, 층 선택만 따로 내릴 수 있습니다.')} <button data-pl="${u.g}">${TR('소대 고르기')}</button></p>` : ''; },
+  note(u) { if (Game.phase === 'setup' || Game.phase === 'play' || Game.sel.length > 1) return ''; const a = this.apart().has(u.id); return a || this.solo([u]) ? `<p class="why">${a ? TR('건물에 돌입해 소대와 따로 명령받습니다. 밖으로 나오라고 명령하면 소대로 돌아옵니다.') : TR('소대에서 이 분대만 골랐습니다. 탑승, 하차, 돌입, 층 선택만 따로 내릴 수 있습니다.')} <button data-pl="${u.g}">${TR('소대 고르기')}</button></p>` : ''; },
   tap(e) {
     const t = e.target.closest('[data-one],[data-pl],[data-e]'), G = Game; if (!t || G.phase === 'calc') return; const d = t.dataset; if (d.one) return this.one(+d.one); if (d.pl) { const w = G.mode === 'who' && this.then; G.select(this.whole(+d.pl), 1); if (w) this.who(w.k, w.g, w.hit); return; }
-    if (!G.canOrder()) return; const g = this.groups().find(g => this.live(g)), l = g !== undefined && this.live(g); if (!l) return; if (d.e === 'edit') return this.start(l.P.filter(i => this.live(i)), l); G.sim.coyCancel(l.P); G.A.ui(480); G.refresh();
+    if (!G.canOrder()) return; const g = this.groups().find(g => this.live(g)), l = g !== undefined && this.live(g); if (!l) return; if (d.e === 'edit') return this.start(l.P, l); G.sim.coyCancel(l.P); G.A.ui(480); G.refresh();
   },
   panel() {
     const q = this.q, el = $('#cmds'), p = q.x !== null && this.plan(q.x, q.y), n = q.P.length, bt = (k, v, t, on, no) => `<button data-${k}="${v}" class="${on ? 'on' : ''}" aria-pressed="${!!on}" ${no ? 'disabled' : ''}>${t}</button>`, ro = (a, b) => `<div class="ro"><b>${a}</b><p>${b}</p></div>`; el.hidden = false; $('#sup').hidden = true;

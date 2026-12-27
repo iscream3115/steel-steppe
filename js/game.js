@@ -113,7 +113,7 @@ const Game = {
   // ---- 선택/명령
   unitAt(mx, my) { let b = null, bd = 26; for (const u of this.sim.units) { const p = Overlay.pos[u.id]; if (!p) continue; const d = Math.min(Math.hypot(p[0] - mx, p[1] - my), Math.hypot(p[2] - mx, p[3] - my) * .9); if (d < bd) { bd = d; b = u; } } return b; },
   selU() { return this.sel.map(i => this.sim.units[i]).filter(u => this.sim.active(u)); },
-  // one: 준 그대로 고른다. 아니면 묶인 소대는 통째로 고른다 (js/platoon.js)
+  // one: 준 그대로 고른다. 아니면 묶인 소대는 통째로 고른다 (js/pltview.js)
   select(ids, one) { if (this.mode === 'coy' || this.mode === 'who') { this.mode = null; UI.hint(); } this.sel = one ? ids : [...new Set(ids.flatMap(i => Plt.ids(i)))]; Plt.picked(); UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
   setMode(m) { this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
   spotter() { return this.selU().find(u => this.sim.D(u).fo || this.sim.D(u).hq); },
