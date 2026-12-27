@@ -21,7 +21,7 @@ const OP = (() => {
     constructor(def, o = {}) {
       this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map]; this.rv = new Map((this.m.riv || []).map(([a, b, c, d, k]) => [[this.i(a, b), this.i(c, d)].sort((p, q) => p - q).join(), k]));
       if (o.load) { this.S = JSON.parse(o.load); for (const u of this.S.units) if (u.src) u.n = this.name(u); return; } // 언어를 바꾸고 이어해도 이름이 맞게
-      const n = this.w * this.h, S = this.S = { v: 2, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
+      const n = this.w * this.h, S = this.S = { v: 2, rev: def.rev || 0, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
       for (const u of def.units) if (!u.t) this.put(u);
       this.look(); this.askNew();
@@ -154,7 +154,8 @@ const OP = (() => {
       S.art.forEach(a => { a.fire = []; });
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
-      for (const q of this.d.assets || []) if (q.t === S.turn) this.attach(q, rep);
+      // 도착표를 고친 화기(rev, was): 그 전에 시작한 저장은 옛 도착표를 끝까지 따른다. 그러지 않으면 새 도착 턴을 이미 지난 저장에서 화기가 영영 오지 않는다
+      for (const a of this.d.assets || []) { const q = a.was && (S.rev || 0) < a.rev ? { ...a, ...a.was } : a; if (q.t === S.turn) this.attach(q, rep); }
       rep.took = S.plans.length ? this.endPlans() : []; this.look(); S.loss[0] += rep.loss[0]; S.loss[1] += rep.loss[1]; S.log.push({ t: rep.t, f: rep.fights, a: rep.arrive, l: rep.loss }); rep.asks = this.askTurn(rep); if (S.turn >= this.d.turns) S.over = this.judge(); return rep;
     }
     entry(q) { for (let r = 0; r < 6; r++) for (let x = Math.max(0, q.x - r); x <= Math.min(this.w - 1, q.x + r); x++) if (!this.at(x, q.y, 1 - q.s).length && this.room(x, q.y, q.s, q.sz || 2)) return [x, q.y]; return [q.x, q.y]; }
