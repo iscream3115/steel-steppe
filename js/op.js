@@ -10,7 +10,7 @@ const OP = (() => {
     rifle: { s: .01, h: 0 }, mg34: { s: .11, h: 0, n: 'MG 34' }, dp: { s: .08, h: 0, n: TR('DP 기관총') }, maxim: { s: .14, h: 0, n: TR('맥심 기관총') },
     mor5: { s: .1, h: 0, n: TR('5cm 박격포') }, mor8: { s: .32, h: 0, n: TR('8cm 박격포') }, mor12: { s: .5, h: 0, n: TR('120mm 박격포') },
     ig75: { s: .5, h: .1, n: TR('7.5cm 보병포') }, rg76: { s: .5, h: .15, n: TR('76mm 연대포') }, p45: { s: .15, h: .25, n: TR('45mm 대전차포') },
-    p37: { s: .1, h: .14, n: TR('3.7cm 대전차포') }, p50: { s: .2, h: .5, n: TR('5cm 대전차포') }, f88: { s: 1, h: 1.4, n: TR('8.8cm 고사포') },
+    kv1: { s: 1.2, h: .5, n: 'KV-1', v: 1 }, p37: { s: .1, h: .14, n: TR('3.7cm 대전차포') }, p50: { s: .2, h: .5, n: TR('5cm 대전차포') }, f88: { s: 1, h: 1.4, n: TR('8.8cm 고사포') },
     stug: { s: 1.1, h: .5, n: TR('3호 돌격포'), v: 1 }, t34: { s: 1.2, h: .5, n: 'T-34', v: 1 }, t70: { s: .45, h: .15, n: 'T-70', v: 1 }
   };
   const TYPE = { inf: { mp: 18, off: 1 }, mot: { mp: 18, off: 1 }, eng: { mp: 18, off: 1 }, rec: { mp: 20, off: 1.1 }, tank: { mp: 20, off: 1.9 }, at: { mp: 12, off: 1.7 } };
@@ -19,7 +19,7 @@ const OP = (() => {
 
   class Op {
     constructor(def, o = {}) {
-      this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map];
+      this.d = def; this.w = def.w; this.h = def.h; this.m = OPMAP[def.map]; this.rv = new Map((this.m.riv || []).map(([a, b, c, d, k]) => [[this.i(a, b), this.i(c, d)].sort((p, q) => p - q).join(), k]));
       if (o.load) { this.S = JSON.parse(o.load); for (const u of this.S.units) if (u.src) u.n = this.name(u); return; } // 언어를 바꾸고 이어해도 이름이 맞게
       const n = this.w * this.h, S = this.S = { v: 2, asks: [], trust: 50, plans: [], aim: {}, nid: 0, id: def.id, turn: 0, seed: (o.seed || 1) >>> 0, me: o.me === undefined ? 1 : o.me, units: [], own: [], fort: [Array(n).fill(0), Array(n).fill(0)], intel: [{}, {}], art: def.art.map(a => ({ sh: a.start })), pri: {}, log: [], day: [], loss: [0, 0], over: null };
       for (let i = 0; i < n; i++) S.own.push(def.line(i % this.w, Math.floor(i / this.w)));
@@ -31,6 +31,12 @@ const OP = (() => {
     i(x, y) { return y * this.w + x; }
     inn(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
     wood(x, y) { return this.m.g[y][x] === 'w'; }
+    town(x, y) { return this.m.g[y][x] === 'c'; } // 시가지
+    // 두 옆 칸 사이의 큰 강: 0 없음, 1 다리 없음 (보병만 건넌다), 2 다리
+    river(ax, ay, x, y) { if (!this.rv.size) return 0; const a = this.i(ax, ay), b = this.i(x, y); return this.rv.get(a < b ? a + ',' + b : b + ',' + a) || 0; }
+    // 공격하는 쪽이 얼마나 깊이 들어왔나. 작전마다 정할 수 있고, 정하지 않으면 남쪽으로 갈수록 깊다
+    deep(x, y) { return this.d.deep ? this.d.deep(x, y) : y; }
+    see() { return this.d.see ? this.d.see(this.S.turn) : 1; } // 1 보통, 안개가 짙으면 1보다 작다
     has(x, y, b) { return (+this.m.f[y][x] & b) > 0; } // 1 도로, 2 철도, 4 개울
     site(x, y) { return this.d.sites.find(s => s.x === x && s.y === y); }
     get phase() { return this.S.turn % 4; }
@@ -38,8 +44,9 @@ const OP = (() => {
     get night() { return this.phase === 3; }
     date(t = this.S.turn) { const d = new Date(Date.UTC(...this.d.start) + Math.floor(t / 4) * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), p: PHASE[t % 4] }; }
     cost(u, ax, ay, x, y) {
-      const T = TYPE[u.type], road = this.has(ax, ay, 1) && this.has(x, y, 1);
+      const T = TYPE[u.type], rv = this.river(ax, ay, x, y), road = rv !== 1 && this.has(ax, ay, 1) && this.has(x, y, 1); if (rv === 1 && this.veh(u)) return Infinity; // 얼음은 전차를 받치지 못한다
       let c = road ? .7 + .3 * this.mud : (1 + .45 * this.mud) * T.off * (this.wood(x, y) ? 1.7 : 1);
+      if (rv === 1) c += 4;
       if (T.off > 1.5 && !road) c *= 1 + .5 * this.mud;
       return c * (this.night ? 1.5 : 1);
     }
@@ -62,7 +69,7 @@ const OP = (() => {
     veh(u) { let n = 0; for (const k in u.eq) if (EQ[k].v) n += u.eq[k]; return n; }
     // 조직력과 탄약이 줄면 화력도 준다
     eff(u) { return (.25 + .75 * u.org / 100) * cl(.25 + u.ammo * 1.1, .25, 1); }
-    cover(x, y, s) { return 1 + 1.5 * this.S.fort[s][this.i(x, y)] + (this.site(x, y) ? .9 : 0) + (this.wood(x, y) ? .3 : 0); }
+    cover(x, y, s) { return 1 + 1.5 * this.S.fort[s][this.i(x, y)] + (this.site(x, y) || this.town(x, y) ? .9 : 0) + ((this.site(x, y) || {}).fort || 0) + (this.wood(x, y) ? .3 : 0); }
     // ---- 길 찾기: 아는 적이 있는 칸은 목적지일 때만 들어간다 ----
     route(u, tx, ty, att) {
       const n = this.w * this.h, d = new Float64Array(n).fill(1e9), p = new Int32Array(n).fill(-1), q = [], s0 = this.i(u.x, u.y), goal = this.i(tx, ty), foe = this.known(u.s), bad = new Set(foe.map(e => this.i(e.x, e.y)));
@@ -91,7 +98,7 @@ const OP = (() => {
         const I = S.intel[s], own = S.units.filter(u => u.s === s);
         for (const e of S.units) {
           if (e.s === s) continue; let r = 99; for (const u of own) r = Math.min(r, near(u, e) - (u.type === 'rec' ? 1 : 0));
-          const o = I[e.id]; if (r <= (this.night ? 1 : 2)) I[e.id] = { x: e.x, y: e.y, lv: Math.max(e.bat === now && r <= 1 ? 3 : 0, Math.min(3, (o ? o.lv : 0) + (r <= 1 || !o ? 1 : 0))), t: now, sz: e.sz, type: e.type, weak: 0 };
+          const o = I[e.id]; if (r <= (this.night || this.see() < .6 ? 1 : 2)) I[e.id] = { x: e.x, y: e.y, lv: Math.max(e.bat === now && r <= 1 ? 3 : 0, Math.min(3, (o ? o.lv : 0) + (r <= 1 || !o ? 1 : 0))), t: now, sz: e.sz, type: e.type, weak: 0 };
           const q = I[e.id]; if (q && q.t === now) q.weak = q.lv > 2 ? (e.men > 90 && e.org > 30 ? 0 : 1) : o ? o.weak : 0; // 무너진 부대인지 안다
         }
         for (const id in I) { const o = I[id]; if (!this.unit(id)) delete I[id]; else if (o.t < now) { if ((now - o.t) % 2 === 0) o.lv--; if (o.lv < 1 || own.some(u => u.x === o.x && u.y === o.y)) delete I[id]; } }
@@ -104,8 +111,9 @@ const OP = (() => {
       const s = 1 - A[0].s, dirs = new Set(A.map(u => u.x + ',' + u.y)).size, cov = this.cover(x, y, s), dim = this.night ? .75 : 1;
       let as = 0, ah = 0, av = 0, ds = 0, dh = 0; for (const u of A) { const f = this.fire(u), e = this.eff(u); as += f.s * e; ah += f.h * e; av += this.veh(u); }
       for (const [u, k] of D) { const f = this.fire(u), e = this.eff(u) * k; ds += f.s * e; dh += f.h * e; }
-      const quiet = 1 - Math.min(.5, .18 * Math.sqrt(sup)), stop = av ? cl(dh * .5 / (av * .12 + .5), 0, 1) : 0; // 수비 화력을 누르는 포격, 전차를 막는 정도
-      const shock = av * .2 * (1 - stop) * (1 - .35 * this.mud);
+      const quiet = 1 - Math.min(.5, .18 * Math.sqrt(sup)) * this.see(), stop = av ? cl(dh * .5 / (av * .12 + .5), 0, 1) : 0; // 수비 화력을 누르는 포격, 전차를 막는 정도
+      const shock = av * .2 * (1 - stop) * (1 - .35 * this.mud) * (this.town(x, y) ? .7 : 1);
+      if (this.rv.size) for (const u of A) if (this.river(u.x, u.y, x, y) === 1) as -= this.fire(u).s * this.eff(u) * .4; // 언 강을 건너 공격한다
       // 공격하는 보병은 움직이느라 화기를 다 쓰지 못한다 (.8)
       const wide = as < 22 ? as : 22 + (as - 22) * .45; // 512m 정면에 한꺼번에 나설 수 있는 병력은 한정된다
       const pa = (wide * .8 + shock) * (1 + .15 * (dirs - 1)) * dim * (1 + .06 * Math.max(...A.map(u => u.prep || 0))), pd = ds * quiet * cov + defArt * 2;
@@ -136,7 +144,7 @@ const OP = (() => {
       const S = this.S, rep = B.rep;
       // 전차가 모두 고장 난 전차대대처럼 싸울 부대가 없으면 자동으로 판정한다
       while (B.k < B.list.length) { const c = this.meet(B, B.list[B.k]); if (c && B.pick.includes(c.id)) { this.begin(B, c); const o = this.brief(); if ([0, 1].every(s => o.units.some(u => u.s === s && u.groups.length))) return { hold: 'fight', order: o }; B.cur = null; } if (c) this.settle(B, c); B.k++; }
-      S.hold = null; this.prune(); this.rest(); this.supply();
+      S.hold = null; this.prune(); if (this.d.mop) this.mop(); this.rest(); this.supply();
       S.art.forEach(a => { a.fire = []; });
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
@@ -222,7 +230,7 @@ const OP = (() => {
     // 물러난다. 갈 곳이 없으면 무너져 사라진다
     fall(u, A, rout, rep, hand) {
       const S = this.S; this.halt(u); S.fort[u.s][this.i(u.x, u.y)] *= .5; if (rout) { this.cas(u, u.men * .2, rep); u.org = Math.min(u.org, 12); }
-      const home = this.d.src[u.s]; let ok = false;
+      const home = this.home(u); let ok = false;
       for (let k = 0; k < (rout ? 2 : 1); k++) {
         const L = D4.map(([a, b]) => [u.x + a, u.y + b]).filter(([x, y]) => this.inn(x, y) && !this.at(x, y, 1 - u.s).length && this.room(x, y, u.s, u.sz) && !A.some(q => q.x === x && q.y === y));
         if (!L.length) { if (!k && hand) ok = this.through(u, rep); break; } L.sort((p, q) => (Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]) + (this.zoc(p[0], p[1], u.s) ? 2 : 0)) - (Math.abs(q[0] - home[0]) + Math.abs(q[1] - home[1]) + (this.zoc(q[0], q[1], u.s) ? 2 : 0)));
@@ -230,10 +238,12 @@ const OP = (() => {
       }
       if (!ok) this.cas(u, u.men, rep);
     }
+    // 물러날 때 향하는 보급 칸. 여럿이면 가장 가까운 곳
+    home(u) { const h = this.d.src[u.s]; return Array.isArray(h[0]) ? h.slice().sort((a, b) => Math.abs(a[0] - u.x) + Math.abs(a[1] - u.y) - Math.abs(b[0] - u.x) - Math.abs(b[1] - u.y))[0] : h; }
     // 직접 싸운 전투의 생존자는 옆 칸이 우군으로 꽉 찼을 뿐이면 그 칸을 지나 가장 가까운 빈자리로 빠진다. 적의 칸은 지나지 못한다.
     // 자동 판정에는 쓰지 않는다: 쉰 명 남짓한 패잔병이 살아나 폴루니노 뒤를 막으면 소련군의 공격이 줄어 실제와 멀어진다
     through(u, rep) {
-      const home = this.d.src[u.s], far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]), seen = new Set([this.i(u.x, u.y)]); let E = [[[u.x, u.y]]];
+      const home = this.home(u), far = p => Math.abs(p[0] - home[0]) + Math.abs(p[1] - home[1]), seen = new Set([this.i(u.x, u.y)]); let E = [[[u.x, u.y]]];
       for (let n = 0; n < 4 && E.length; n++) {
         const N = []; for (const P of E) for (const [a, b] of D4) { const [x, y] = P[P.length - 1], p = [x + a, y + b]; if (!this.inn(p[0], p[1]) || seen.has(this.i(p[0], p[1])) || this.at(p[0], p[1], 1 - u.s).length) continue; seen.add(this.i(p[0], p[1])); N.push([...P, p]); }
         const end = P => P[P.length - 1], G = N.filter(P => this.room(...end(P), u.s, u.sz)).sort((P, Q) => far(end(P)) - far(end(Q)))[0];
@@ -241,6 +251,10 @@ const OP = (() => {
         E = N;
       }
       return false;
+    }
+    // 포위전: 보급이 끊기고 지키는 부대도 없는 땅은 가까이 있는 적의 것이 된다
+    mop() {
+      const S = this.S; for (const s of [0, 1]) { const d = this.reach(s), at = { x: 0, y: 0 }; for (let i = 0; i < d.length; i++) { if (S.own[i] !== s || d[i] < 1e8) continue; at.x = i % this.w; at.y = (i - at.x) / this.w; if (!S.units.some(u => u.s === s && near(u, at) <= 1) && S.units.some(u => u.s !== s && this.fit(u) && near(u, at) <= 5)) S.own[i] = 1 - s; } }
     }
     rest() {
       const S = this.S; for (const u of S.units) {
@@ -252,11 +266,11 @@ const OP = (() => {
     }
     // ---- 보급: 보급로의 길이가 도착하는 양을, 연대의 우선순위가 순서를 정한다 ----
     reach(s) {
-      const n = this.w * this.h, d = new Float64Array(n).fill(1e9), [sx, sy] = this.d.src[s], q = [this.i(sx, sy)]; d[q[0]] = 0;
+      const n = this.w * this.h, d = new Float64Array(n).fill(1e9), src = this.d.src[s], q = (Array.isArray(src[0]) ? src : [src]).map(p => this.i(...p)).filter((i, k, L) => L.length < 2 || this.S.own[i] === s); for (const i of q) d[i] = 0; // 보급이 들어오는 칸은 여럿일 수 있다
       // 적의 땅과, 적이 노려보는데 아군이 지키지 않는 칸은 막힌다
       const S = this.S, no = S.own.map(o => o !== s ? 1 : 0); for (const u of S.units) if (u.s !== s && u.org > 30 && u.men > 90) for (const [a, b] of D4) if (this.inn(u.x + a, u.y + b)) { const j = this.i(u.x + a, u.y + b); if (!no[j]) no[j] = 2; }
       for (const u of S.units) if (u.s === s && no[this.i(u.x, u.y)] === 2) no[this.i(u.x, u.y)] = 0; const shut = (x, y) => no[this.i(x, y)] > 0;
-      while (q.length) { let b = 0; for (let i = 1; i < q.length; i++) if (d[q[i]] < d[q[b]]) b = i; const c = q.splice(b, 1)[0], x = c % this.w, y = (c - x) / this.w; for (const [a, e] of D4) { const X = x + a, Y = y + e; if (!this.inn(X, Y) || shut(X, Y)) continue; const j = this.i(X, Y), k = this.has(x, y, 1) && this.has(X, Y, 1) ? 1 + .5 * this.mud : (2 + 2 * this.mud) * (this.wood(X, Y) ? 1.4 : 1); if (d[c] + k < d[j] - 1e-9) { d[j] = d[c] + k; q.push(j); } } }
+      while (q.length) { let b = 0; for (let i = 1; i < q.length; i++) if (d[q[i]] < d[q[b]]) b = i; const c = q.splice(b, 1)[0], x = c % this.w, y = (c - x) / this.w; for (const [a, e] of D4) { const X = x + a, Y = y + e; if (!this.inn(X, Y) || shut(X, Y)) continue; const j = this.i(X, Y), rv = this.river(x, y, X, Y), k = rv === 1 ? 14 : this.has(x, y, 1) && this.has(X, Y, 1) ? 1 + .5 * this.mud : (2 + 2 * this.mud) * (this.wood(X, Y) ? 1.4 : 1); if (d[c] + k < d[j] - 1e-9) { d[j] = d[c] + k; q.push(j); } } }
       return d;
     }
     supply() {
@@ -270,11 +284,18 @@ const OP = (() => {
     }
     // ---- 실제 결과와 견주기 ----
     judge() {
-      const S = this.S, H = this.d.hist, own = S.own[this.i(...H.key)], L = S.units, lost = g => { let a = 0, b = 0; for (const q of this.d.units) if (q.g && q.g.startsWith(g)) { if (q.t > S.turn) continue; a += q.men; const u = this.unit(q.id); b += u ? u.men : 0; } return a - b; };
+      if (this.d.hist.cells) return this.tally(); const S = this.S, H = this.d.hist, own = S.own[this.i(...H.key)], L = S.units, lost = g => { let a = 0, b = 0; for (const q of this.d.units) if (q.g && q.g.startsWith(g)) { if (q.t > S.turn) continue; a += q.men; const u = this.unit(q.id); b += u ? u.men : 0; } return a - b; };
       let deep = 0; for (const u of L) if (u.g.startsWith(H.grp)) deep = Math.max(deep, u.y); const div = lost(H.grp);
       const rows = [{ k: 'land', v: own, h: H.own }, { k: 'loss', v: div, h: H.loss }, { k: 'deep', v: deep, h: H.deep }];
       // 소련군 쪽에서 본 점수. 땅 3점, 손실 2점. 나아가지 않고 병력만 아끼면 깊이에서 크게 잃는다
       let p = (own === 1 ? 3 : 0) + cl((H.loss - div) / H.loss * 3, -2, own === 1 ? 2 : .6) + cl((deep - H.deep) / 3, -4, .5); if (S.me === 0) p = -p;
+      return { rows, p, lv: p > 1.2 ? 'better' : p < -1.2 ? 'worse' : 'same' };
+    }
+    // 빼앗은 칸으로 견준다. hist.cells: [x, y, 실제로 끝에 누가 차지했나]. 실제 손실을 모르면 loss 를 비워 두고 점수에 넣지 않는다
+    tally() {
+      const S = this.S, H = this.d.hist, C = H.cells, got = C.filter(c => S.own[this.i(c[0], c[1])] === 1).length, was = C.filter(c => c[2] === 1).length; let lost = 0;
+      for (const q of this.d.units) if (q.g && q.g.startsWith(H.grp) && !(q.t > S.turn)) { const u = this.unit(q.id); lost += q.men - (u ? u.men : 0); }
+      const rows = [{ k: 'cells', v: got, h: was, of: C.length }, { k: 'loss', v: lost, h: H.loss === undefined ? null : H.loss }]; let p = (got - was) * (H.step || 1); if (S.me === 0) p = -p;
       return { rows, p, lv: p > 1.2 ? 'better' : p < -1.2 ? 'worse' : 'same' };
     }
     save() { return JSON.stringify(this.S); }
