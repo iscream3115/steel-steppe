@@ -101,7 +101,7 @@
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
         date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
         field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
-        seen: this.known(S.me).filter(e => U.some(u => u.id === e.id)).map(e => ({ id: e.id, lv: e.lv }))
+        seen: this.known(S.me).filter(e => U.some(u => u.id === e.id && !u.late)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
     // 소대로 묶는다. 묶음의 첫 부대가 지휘반이다. 한 부대: { id, k, xp, ammo, men: [[번호, 무기]] } 또는 { id, k, xp, ammo, crew }
