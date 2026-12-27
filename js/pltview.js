@@ -38,13 +38,7 @@ const Plt = {
   },
   stopCoy(us) { const s = Game.sim, P = [...new Set(us.map(u => u.g))].filter(g => this.live(g)); if (P.length) s.coyCancel(P); return P.length; },
   // ---- 중대 공격
-  // 출발을 기다리는 명령. 엔진은 소대마다 { id, t, from, to, h }만 갖고 있어, 그릴 것과 고칠 것을 거기서 되짚는다
-  live(g) {
-    const s = Game.sim, c = s.groups[g].co; if (!c || c.go || s.t >= c.t) return null; const P = s.groups.map((q, i) => i).filter(i => { const q = s.groups[i].co; return q && q.id === c.id && !q.go; }), k = [c.id, c.t, P].join(); if (this.lk === k && this.lo.c === c) return this.lo;
-    const f = [Math.cos(c.h), Math.sin(c.h)], ps = P.map(i => ({ g: i, from: s.groups[i].co.from, to: s.groups[i].co.to })), al = p => p[0] * f[0] + p[1] * f[1], la = p => p[1] * f[0] - p[0] * f[1], m = Math.max(...ps.map(p => al(p.to))), F = ps.filter(p => al(p.to) > m - 40), S = ps.map(p => la(p.from)), a0 = Math.max(...ps.map(p => al(p.from))), at = l => [f[0] * a0 - f[1] * l, f[1] * a0 + f[0] * l], a = Math.min(...S) - 45, b = Math.max(...S) + 45;
-    const o = { c, P, t: c.t, x: F.reduce((q, p) => q + p.to[0], 0) / F.length, y: F.reduce((q, p) => q + p.to[1], 0) / F.length, form: F.length < ps.length ? 1 : 0, swap: 0, plan: { w: b - a, line: [at(a), at(b)], ps } };
-    const n = P.length > 1 && s.coyPlan(P, o); if (n && !n.ps.every(p => dist2d(...p.to, ...s.groups[p.g].co.to) < 30)) o.swap = 1; this.lk = k; return this.lo = o;
-  },
+  live(g) { const s = Game.sim, c = s.groups[g].coy; return c && s.t < c.t ? c : null; }, // 출발을 기다리는 명령 { P, x, y, t, form, swap, plan }
   coy() { const s = Game.sim, L = Game.canOrder() && s.coyPlan ? this.groups() : [], c = L.length && s.coy(s.units[this.whole(L[0])[0]]); return c && c.length > 1 ? c : null; },
   plan(x, y) { const q = this.q, k = [Game.sim.t, q.P, Math.round(x / 3), Math.round(y / 3), q.form, q.swap].join(); if (this.pk !== k) { this.pk = k; this.pv = Game.sim.coyPlan(q.P, { x, y, form: q.form, swap: q.swap }); } return this.pv && this.pv.ps ? this.pv : null; },
   start(P = this.coy(), c) {
