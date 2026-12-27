@@ -22,7 +22,9 @@ Object.assign(Commander.prototype, {
     for (const f of F) f.L = []; for (const g of line) F.reduce((b, f) => f.w * (line.length + 1) - f.L.length > b.w * (line.length + 1) - b.L.length + 1e-9 ? f : b).L.push(g);
     const span = Math.min(2.4, TAU / F.length * .9); // 한 쪽이 맡는 활의 각도
     for (const f of F) { f.n = Math.min(DEF.row, Math.ceil(f.L.length * .7), Math.max(1, Math.floor(span * 185 / DEF.gap[sm]))); f.r = Math.max(DEF.line[sm], f.n * DEF.gap[sm] / span); f.h = Math.min(span, Math.max(1, f.n) * DEF.gap[sm] / f.r) / 2; f.pts = []; for (const q of [70, 130, 200, 280]) for (const t of [-.8, -.3, .3, .8]) f.pts.push(kin2(o, f.a + t * f.h, f.r + q, m)); f.way = this.route(f, o); }
-    const rear = Math.atan2(-F.reduce((a, f) => a + Math.sin(f.a) * f.w, 0), -F.reduce((a, f) => a + Math.cos(f.a) * f.w, 0)), T = (x, y) => m.type(x, y), road = (x, y) => T(x, y) === T_.ROAD || T(x, y) === T_.PAVED ? 1.5 : 0, inZ = x => x >= z0 + 3 && x <= z1 - 3;
+    const sx = F.reduce((a, f) => a + Math.cos(f.a) * f.w, 0), sy = F.reduce((a, f) => a + Math.sin(f.a) * f.w, 0), gapTo = a => Math.min(...F.map(f => Math.abs(angDiff(a, f.a)))); let rear = Math.atan2(-sy, -sx); // 뒤쪽. 양쪽에서 오면 어느 쪽에서도 먼 옆이다
+    if (Math.hypot(sx, sy) < .3) for (let i = 0; i < 8; i++) if (gapTo(i * Math.PI / 4) > gapTo(rear) + .01) rear = i * Math.PI / 4;
+    const T = (x, y) => m.type(x, y), road = (x, y) => T(x, y) === T_.ROAD || T(x, y) === T_.PAVED ? 1.5 : 0, inZ = x => x >= z0 + 3 && x <= z1 - 3;
     // c 바라는 자리, R 찾는 반지름, P 내다봐야 할 곳, k [시야, 엄폐, 은폐]의 무게, h 바라보는 방향
     const put = (u, c, R, P, k, h) => {
       const d = D(u), kd = sim.mvKind(u), v = u.cls === 'veh', gun = u.cls === 'gun', far = (x, y) => dist2d(x, y, c[0], c[1]) * .012;
@@ -91,7 +93,7 @@ Object.assign(Commander.prototype, {
   },
   // 뚫린 곳을 막는다: 구멍의 안쪽에서 가려진 자리를 잡아 쏘고, 눌린 적이나 보이지 않는 적에게는 다가간다
   plug(u, b, E, us, risk) {
-    const sim = this.sim, m = sim.map, o = sim.objs[0]; if (u.supp > 45 || u.as || u.orders[0] && u.orders[0].k === 'storm' || this.assault(u, us, E)) return; if (!sim.D(u).at && this.foes().some(e => e.veh && e.u.st < ST.KO && dist2d(e.x, e.y, u.x, u.y) < 350 && sim.losP(u, e.x, e.y, 1.5) > .05)) { this.duck(u, E); return; } const B = sim.bound(u); // 전차가 내다보는 땅은 건너지 않는다 if (B && this.led.has(u.g)) return;
+    const sim = this.sim, m = sim.map, o = sim.objs[0]; if (u.supp > 45 || u.as || u.orders[0] && u.orders[0].k === 'storm' || this.assault(u, us, E)) return; if (!sim.D(u).at && this.foes().some(e => e.veh && e.u.st < ST.KO && dist2d(e.x, e.y, u.x, u.y) < 350 && sim.losP(u, e.x, e.y, 1.5) > .05)) { this.duck(u, E); return; } const B = sim.bound(u); if (B && this.led.has(u.g)) return; // 전차가 내다보는 땅은 건너지 않는다
     u.hide = 0; const near = E.filter(e => e.age < 20 && dist2d(e.x, e.y, u.x, u.y) < 110), D = dist2d(u.x, u.y, b.x, b.y); if (near.some(e => e.u.supp < 45) || u.orders.length && dist2d(...sim.lastPt(u), b.x, b.y) < 90) { if (B) this.led.add(u.g); return; }
     const a = dist2d(b.x, b.y, o.x, o.y) > 25 ? Math.atan2(o.y - b.y, o.x - b.x) : Math.atan2(u.y - b.y, u.x - b.x), q = D > 75 ? 48 : 12, p = this.bestPos(b.x + Math.cos(a) * q, b.y + Math.sin(a) * q, 30, (x, y) => this.view(x, y, 1.3, [[b.x, b.y]]) * .8 + m.cover(x, y) * 1.3 + m.conceal(x, y) * .4, 'inf', 0, 30); if (!p) return;
     if (B) { this.led.add(u.g); sim.boundOrder(u, D > 75 ? 'quick' : 'hunt', p[0], p[1], { risk, calm: 1 }); } else { sim.clear(u); sim.order(u, D > 75 ? 'quick' : 'hunt', p[0], p[1], { risk }); }

@@ -166,7 +166,10 @@ class Sim {
     const g = this.groups[u.g], i = g.u.indexOf(u.id); let y = this.map.H / 2 + (i - g.u.length / 2) * 14;
     const x = u.s === GE ? 6 + (i % 2) * 8 : this.map.W - 6 - (i % 2) * 8;
     const r = this.map.roads[0].pts, p = u.s === GE ? r[1] : r[r.length - 2]; y = clamp(p[1] + (i - g.u.length / 2) * 13, 8, this.map.H - 8);
-    if (g.pos) { const [ax, e] = this.side(g), M = this.map, k = this.mvKind(u), c = g.pos[1 - ax]; for (let q = 0; q < 40; q++) { const a = clamp(c + (i - g.u.length / 2) * 14 + (q & 1 ? -1 : 1) * q * 8, 8, (ax ? M.W : M.H) - 8), b = (ax ? M.H : M.W) * e + (e ? -1 : 1) * (6 + (i % 2) * 8), X = ax ? a : b, Y = ax ? b : a; if (q < 39 && !M.mv(M.ci(X, Y), k)) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); break; } return; }
+    const B = this.outs(u.s); if (B && !B.length) { // 포위된 수비대의 뒤 물결은 목표 곁에서 나온다
+      const o = this.objs[0], M = this.map, k = this.mvKind(u); for (let q = 0; q < 160; q++) { const a = (q + u.id) * 2.4, d = 12 + q * .6, X = clamp(o.x + Math.cos(a) * d, 8, M.W - 8), Y = clamp(o.y + Math.sin(a) * d, 8, M.H - 8); if (q < 159 && (!M.mv(M.ci(X, Y), k) || this.units.some(f => f !== u && this.alive(f) && dist2d(f.x, f.y, X, Y) < 9))) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); return; }
+    }
+    if (g.pos) { const [ax, e] = B ? B[0] : this.side(g), M = this.map, k = this.mvKind(u), c = g.pos[1 - ax]; for (let q = 0; q < 40; q++) { const a = clamp(c + (i - g.u.length / 2) * 14 + (q & 1 ? -1 : 1) * q * 8, 8, (ax ? M.W : M.H) - 8), b = (ax ? M.H : M.W) * e + (e ? -1 : 1) * (6 + (i % 2) * 8), X = ax ? a : b, Y = ax ? b : a; if (q < 39 && !M.mv(M.ci(X, Y), k)) continue; u.st = ST.OK; this.place(u, X, Y, u.s === GE ? 0 : Math.PI); break; } return; }
     if (g.ay) { let q = 0, X = x; y = clamp(this.map.H * g.ay + (i - g.u.length / 2) * 14, 8, this.map.H - 8); while (q++ < 12 && !this.map.mv(this.map.ci(X, y), this.mvKind(u))) y = clamp(y + 8, 8, this.map.H - 8); }
     u.st = ST.OK; this.place(u, x, y); if (i === 0) this.ev('msg', { s: u.s, m: TR`증원 도착: ${g.n}` });
   }
@@ -196,7 +199,7 @@ class Sim {
         if (e && this.rng.chance(.22) && !this.units.some(f => f.s === u.s && f !== u && this.alive(f) && f.st < 2 && dist2d(f.x, f.y, u.x, u.y) < 45)) { u.st = ST.SURR; u.orders = []; this.txt(u, TR('항복'), 3); return; }
         if (u.st === ST.BROKEN && !u.orders.length) this.flee(u, 120);
       }
-      if (u.st === ST.BROKEN && Math.abs(u.x - this.homeX(u.s)) < 9) { u.st = ST.GONE; this.txt(u, TR('전장 이탈'), 3); }
+      if (u.st === ST.BROKEN && this.gone(u)) { u.st = ST.GONE; this.txt(u, TR('전장 이탈'), 3); }
     }
     if (u.st === ST.OK && u.supp > 35 && !u.orders.length && (this.tick + u.id) % 40 === 0 && u.cls === 'inf' && cov < .15 && !u.hide && !u.men.some(m => m.ok && m.cv === 1)) this.seekCover(u, 18);
   }
@@ -204,6 +207,7 @@ class Sim {
   nearEnemy(u, r) { let b = null, bd = r; for (const e of this.units) if (e.s !== u.s && this.alive(e) && e.st < 2) { const d = dist2d(e.x, e.y, u.x, u.y); if (d < bd) { bd = d; b = e; } } return b; }
   flee(u, D) {
     if (u.cls === 'gun' || u.s === this.rg) return;
+    const f = this.refuge(u, D); if (f) { this.order(u, 'fast', f[0], f[1]); u.delay = 0; return; }
     const hx = this.homeX(u.s) ? 1 : -1; let bx = u.x + hx * D, by = u.y, bs = -1;
     for (let i = 0; i < 10; i++) { const x = clamp(u.x + hx * D * this.rng.range(.4, 1.1), 2, this.map.W - 2), y = clamp(u.y + this.rng.range(-D, D) * .6, 4, this.map.H - 4), s = this.map.cover(x, y) + this.rng.range(0, .1); if (this.map.type(x, y) !== T.WATER && s > bs) { bs = s; bx = x; by = y; } }
     this.order(u, 'fast', bx, by); u.delay = 0;
