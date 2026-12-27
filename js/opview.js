@@ -1,28 +1,43 @@
 'use strict';
 // 작전 모드의 화면. 규칙은 js/op.js 에 있고 여기서는 보여 주고 명령만 받는다. 겉모습은 op.css, 종이와 연필은 js/paper.js
 const OpView = (() => {
-  const KEY = 'steppe.op', D = OPS.polunino, M = 20; // M: 지도 둘레의 칸 번호 자리
+  const M = 20; // M: 지도 둘레의 칸 번호 자리
   const KIND = { inf: TR('보병'), mot: TR('차량화보병'), eng: TR('공병'), rec: TR('정찰'), tank: TR('전차'), at: TR('대전차포') }, SIZE = { 1: TR('중대'), 2: TR('대대'), 5: TR('연대') }, PH = [TR('새벽'), TR('낮'), TR('저녁'), TR('밤')];
   const RES = { rout: TR('적이 무너져 흩어졌다'), win: TR('적을 밀어냈다'), draw: TR('결판이 나지 않았다'), fail: TR('공격이 막혔다') }, DEF = { rout: TR('아군이 무너졌다'), win: TR('아군이 밀려났다'), draw: TR('버티고 있다'), fail: TR('공격을 막아 냈다') };
-  let op, on = false, side = 1, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1, cv, g, loop0, own = new Set();
-  const store = { get() { try { const v = localStorage.getItem(KEY); return v && JSON.parse(v).v === 2 ? v : null; } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, v); } catch (e) { /* 저장 불가 환경 */ } } };
+  let op, on = false, side = 1, sel = new Set(), cell = null, hover = null, gun = false, sup = null, note = '', aim = 0, c = 44, bg = null, anim = null, last = null, dpr = 1, cv, g, loop0, own = new Set(), D, E, N;
+  // 저장 열쇠. 폴루니노는 작전이 하나뿐이던 때의 이름을 그대로 쓴다. fk: 그 작전에서 싸우던 전투
+  const tail = id => id === 'polunino' ? '' : '.' + id, KEY = () => 'steppe.op' + tail(D.id), fk = id => 'steppe.opb' + tail(id);
+  const store = { get() { try { const v = localStorage.getItem(KEY()); return v && JSON.parse(v).v === 2 ? v : null; } catch (e) { return null; } }, set(v) { try { v === null ? localStorage.removeItem(KEY()) : localStorage.setItem(KEY(), v); } catch (e) { /* 저장 불가 환경 */ } } };
 
   // ---- 바탕: 등고선, 숲, 물길, 길. 한 칸이 q 화소인 종이 지도
-  const E = (m => { const W = m.ew, H = m.eh, r = atob(m.e), a = Float32Array.from(r, v => v.charCodeAt(0)), b = new Float32Array(W * H), cl = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) s += a[cl(y + j, H) * W + cl(x + i, W)]; b[y * W + x] = s / 9; } return { W, H, at: (x, y) => b[cl(y, H) * W + cl(x, W)], lo: b.reduce((p, v) => Math.min(p, v)), hi: b.reduce((p, v) => Math.max(p, v)) }; })(OPMAP[D.map]);
+  const relief = m => { const W = m.ew, H = m.eh, r = atob(m.e), a = Float32Array.from(r, v => v.charCodeAt(0)), b = new Float32Array(W * H), cl = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) s += a[cl(y + j, H) * W + cl(x + i, W)]; b[y * W + x] = s / 9; } return { W, H, at: (x, y) => b[cl(y, H) * W + cl(x, W)], lo: b.reduce((p, v) => Math.min(p, v)), hi: b.reduce((p, v) => Math.max(p, v)) }; };
+  // 칸마다의 이름: 마을, 독일군 거점, 시가 구역 번호. 거점과 구역은 km 자리로 적혀 있다 (자료의 모양은 OPERATIONS.md)
+  const cells = d => { const C = new Map(), at = (x, y) => { const k = y * d.w + x; return C.get(k) || C.set(k, { post: [], blk: [] }).get(k); }, km = v => Math.floor(v / .512); for (const s of d.sites) at(s.x, s.y).site = s; for (const p of d.posts || []) at(km(p.km[0]), km(p.km[1])).post.push(p); for (const [n, x, y] of d.blocks || []) at(km(x), km(y)).blk.push(n); return C; };
+  const spot = q => q ? q.site ? q.site.n : q.post.length ? q.post.slice(0, 2).map(p => p.n).join(', ') : q.blk.length ? TR`시가 구역 ${q.blk.join('·')}` : '' : '';
+  const cellOf = (x, y) => N.get(y * D.w + x);
+  function use(id) { if (D && D.id === id || !OPS[id]) return; D = OPS[id]; E = relief(OPMAP[D.map]); N = cells(D); }
+  use('polunino');
+  const snow = () => D.season === 'winter', soil = m => snow() ? TR('눈 덮인 언 땅') : m > .9 ? TR('깊은 진흙') : m > .5 ? TR('진흙') : TR('땅이 조금 마름');
   function ground(q) {
     const m = OPMAP[D.map], W = E.W, H = E.H, t = document.createElement('canvas'), o = document.createElement('canvas'), z = q / 44, k = q / .512, P = Paper.MAPS.ge; t.width = W; t.height = H; o.width = D.w * q; o.height = D.h * q; const a = t.getContext('2d'), im = a.createImageData(W, H), b = o.getContext('2d');
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = (E.at(x + 1, y) - E.at(x - 1, y) + E.at(x, y + 1) - E.at(x, y - 1)) * .9, h = (E.at(x, y) - E.lo) / (E.hi - E.lo), i = (y * W + x) * 4; im.data[i] = 222 + h * 8 + s; im.data[i + 1] = 216 - h * 6 + s; im.data[i + 2] = 186 - h * 24 + s; im.data[i + 3] = 255; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = (E.at(x + 1, y) - E.at(x - 1, y) + E.at(x, y + 1) - E.at(x, y - 1)) * .9, h = (E.at(x, y) - E.lo) / (E.hi - E.lo), i = (y * W + x) * 4; const B = snow() ? [229, 229, 219] : [222, 216, 186], K = snow() ? [6, 0, -10] : [8, -6, -24]; for (let j = 0; j < 3; j++) im.data[i + j] = B[j] + h * K[j] + s; im.data[i + 3] = 255; }
     a.putImageData(im, 0, 0); b.imageSmoothingQuality = 'high'; b.drawImage(t, 0, 0, o.width, o.height);
     const path = p => { b.beginPath(); for (let i = 0; i < p.length; i += 2) b[i ? 'lineTo' : 'moveTo'](p[i] * k, p[i + 1] * k); };
     const tr = document.createElement('canvas'), n = Math.max(12, Math.round(22 * z)); tr.width = tr.height = n; const e = tr.getContext('2d'); e.strokeStyle = P.tree; e.lineWidth = Math.max(.8, z); for (const [x, y] of [[.28, .3], [.78, .72]]) { e.beginPath(); e.arc(x * n, y * n, n * .15, Math.PI * .9, TAU * 1.03); e.moveTo(x * n, y * n); e.lineTo(x * n, y * n + n * .2); e.stroke(); }
-    const pat = b.createPattern(tr, 'repeat'); for (const p of m.lines.wood) { path(p); b.fillStyle = '#b4c090cc'; b.fill(); b.fillStyle = pat; b.fill(); }
+    const pat = b.createPattern(tr, 'repeat'); for (const p of m.lines.wood) { path(p); b.fillStyle = snow() ? '#b5c2aacc' : '#b4c090cc'; b.fill(); b.fillStyle = pat; b.fill(); }
     // 등고선
     const dz = [6, 9, 12, 15, 18, 24, 30].find(v => (E.hi - E.lo) / v < 14) || 36, sx = o.width / W, sy = o.height / H; b.strokeStyle = P.co;
     for (let L = Math.ceil(E.lo / dz); L * dz < E.hi; L++) { const v = L * dz + .013, big = L % 4 === 0; b.lineWidth = (big ? 1.3 : .7) * Math.max(.7, z); b.globalAlpha = big ? .8 : .5; b.beginPath(); for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const Q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], h = Q.map(p => E.at(p[0], p[1])), s = []; for (let i = 0; i < 4; i++) { const A = h[i], B = h[(i + 1) % 4]; if (A < v !== B < v) { const u = (v - A) / (B - A), p = Q[i], r = Q[(i + 1) % 4]; s.push([(p[0] + (r[0] - p[0]) * u + .5) * sx, (p[1] + (r[1] - p[1]) * u + .5) * sy]); } } for (let i = 0; i + 1 < s.length; i += 2) { b.moveTo(...s[i]); b.lineTo(...s[i + 1]); } } b.stroke(); } b.globalAlpha = 1;
-    b.lineJoin = b.lineCap = 'round'; b.strokeStyle = '#6d9bab'; b.lineWidth = 2.4 * z; for (const p of m.lines.water) { path(p); b.stroke(); }
+    // 집이 들어찬 시가지. 강과 길보다 밑에 깐다
+    if (m.lines.city) { const t = document.createElement('canvas'), n = Math.max(10, Math.round(13 * z)); t.width = t.height = n; const e = t.getContext('2d'); e.fillStyle = P.bd + '66'; for (const [x, y, w, h] of [[.08, .1, .3, .2], [.55, .06, .2, .34], [.12, .55, .2, .32], [.52, .62, .36, .2]]) e.fillRect(x * n, y * n, w * n, h * n); const c = b.createPattern(t, 'repeat'); for (const p of m.lines.city) { path(p); b.fillStyle = '#b9a98455'; b.fill(); b.fillStyle = c; b.fill(); } }
+    const [far, wide] = (D.land || {}).river || [1e9, 0], len = p => { let a = 0; for (let i = 2; i < p.length; i += 2) a += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return a; };
+    b.lineJoin = b.lineCap = 'round'; b.strokeStyle = snow() ? '#7f9fae' : '#6d9bab'; for (const p of m.lines.water) { b.lineWidth = Math.max(2.4 * z, len(p) > far ? wide / 1000 * k : 0); path(p); b.stroke(); }
     for (const [s, w] of [[P.rd, 3.2], [P.rf, 1.5]]) { b.strokeStyle = s; b.lineWidth = w * z; for (const p of m.lines.road) { path(p); b.stroke(); } }
     b.lineCap = 'butt'; for (const p of m.lines.rail) { path(p); b.strokeStyle = P.bd; b.lineWidth = 1.6 * z; b.stroke(); b.setLineDash([1.6 * z, 6 * z]); b.lineWidth = 7 * z; b.stroke(); b.setLineDash([]); }
     b.strokeStyle = 'rgba(40,40,50,.2)'; b.lineWidth = Math.max(.6, .8 * z); b.beginPath(); for (let x = 1; x < D.w; x++) { b.moveTo(x * q, 0); b.lineTo(x * q, o.height); } for (let y = 1; y < D.h; y++) { b.moveTo(0, y * q); b.lineTo(o.width, y * q); } b.stroke();
+    // 시가 구역 번호와 거점의 정확한 자리. 말이 놓이면 가려지고, 그때는 칸에 마우스를 올려 읽는다
+    b.font = MONO(Math.max(9, 11 * z)); b.textAlign = 'center'; b.textBaseline = 'middle'; b.lineJoin = 'round'; for (const [n, x, y] of D.blocks || []) { b.lineWidth = 3.4 * z; b.strokeStyle = '#efe6cbee'; b.strokeText(n, x * k, y * k); b.fillStyle = INK; b.fillText(n, x * k, y * k); }
+    for (const { km: [x, y] } of D.posts || []) { const r = 4 * z; b.beginPath(); b.moveTo(x * k, y * k - r * 1.2); b.lineTo(x * k + r * 1.15, y * k + r * .8); b.lineTo(x * k - r * 1.15, y * k + r * .8); b.closePath(); b.fillStyle = SC[0]; b.strokeStyle = PAP; b.lineWidth = 1.2 * z; b.fill(); b.stroke(); }
     b.fillStyle = P.bd; for (const s of D.sites) for (const [x, y, w, h] of [[-.22, -.12, .15, .1], [.02, -.17, .11, .13], [.2, -.05, .1, .13], [-.12, .06, .12, .12], [.08, .09, .16, .09]]) b.fillRect((s.x + .5 + x) * q, (s.y + .5 + y) * q, w * q, h * q);
     return o;
   }
@@ -31,7 +46,10 @@ const OpView = (() => {
     const at = (x, y) => own[y * D.w + x]; for (let y = 0; y < D.h; y++) for (let x = 0; x < D.w; x++) { b.fillStyle = at(x, y) ? 'rgba(171,38,29,.1)' : 'rgba(36,73,125,.1)'; b.fillRect(x * q, y * q, q, q); }
     b.save(); b.lineWidth = Math.max(1.4, q * .055); b.lineCap = 'square'; const d = q * .035; for (const s of [0, 1]) { b.strokeStyle = SC[s]; b.beginPath(); for (let y = 0; y < D.h; y++) for (let x = 0; x < D.w; x++) { if (at(x, y) !== s) continue; for (const [a, e] of OP.D4) { const X = x + a, Y = y + e; if (X < 0 || Y < 0 || X >= D.w || Y >= D.h || at(X, Y) === s) continue; const u = (x + .5 + a * .5) * q - a * d, v = (y + .5 + e * .5) * q - e * d; b.moveTo(u - e * q / 2, v - a * q / 2); b.lineTo(u + e * q / 2, v + a * q / 2); } } b.stroke(); } b.restore();
   }
-  function names(b, q) { b.font = PFT(Math.max(11, q * .28), 900); b.textAlign = 'center'; b.textBaseline = 'alphabetic'; b.lineJoin = 'round'; for (const s of D.sites) { const x = (s.x + .5) * q, y = (s.y + .5) * q - q * .4, t = s.n + (s.est ? '?' : ''); b.strokeStyle = '#efe6cbee'; b.lineWidth = 3.5; b.strokeText(t, x, y); b.fillStyle = s.key ? RED : INK; b.fillText(t, x, y); if (s.key) { b.fillRect(x - b.measureText(t).width / 2, y + 2, b.measureText(t).width, 1.5); } } }
+  function names(b, q) { b.font = PFT(Math.max(11, q * .28), 900); b.textAlign = 'center'; b.textBaseline = 'alphabetic'; b.lineJoin = 'round'; for (const s of D.sites) { const x = (s.x + .5) * q, y = (s.y + .5) * q - q * .4, t = s.n + (s.est ? '?' : ''); b.strokeStyle = '#efe6cbee'; b.lineWidth = 3.5; b.strokeText(t, x, y); b.fillStyle = s.key ? RED : INK; b.fillText(t, x, y); if (s.key) { b.fillRect(x - b.measureText(t).width / 2, y + 2, b.measureText(t).width, 1.5); } }
+    // 거점의 이름은 칸마다 하나. 더 있으면 +n 으로 적는다. 옆 칸에도 이름이 있으면 칸 너비에 맞춘다
+    if (D.posts) for (const [i, v] of N) { if (v.site || !v.post.length) continue; const t = v.post[0].n + (v.post.length > 1 ? ` +${v.post.length - 1}` : ''), x = (i % D.w + .5) * q, y = (Math.floor(i / D.w) + .5) * q - q * .4; b.font = PFT(Math.max(10, q * .23), 700); b.lineWidth = 3; b.strokeStyle = '#efe6cbee'; b.fillStyle = SC[0]; const m = [i - 1, i + 1].some(j => { const o = N.get(j); return o && (o.site || o.post.length); }) ? q * .96 : q * 1.9; b.strokeText(t, x, y, m); b.fillText(t, x, y, m); }
+  }
   function size() {
     dpr = window.devicePixelRatio || 1; const f = $('#op .field'); c = clamp(Math.floor((f.clientWidth - 14 - M * 2) / D.w), 38, 62); const W = D.w * c + M * 2, H = D.h * c + M * 2; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     const G = ground(Math.round(c * dpr)); bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const b = bg.getContext('2d'); b.scale(dpr, dpr); b.fillStyle = '#e6dcc0'; b.fillRect(0, 0, W, H); b.drawImage(G, M, M, D.w * c, D.h * c); b.strokeStyle = b.fillStyle = INK; b.lineWidth = 1.4; b.strokeRect(M, M, D.w * c, D.h * c); b.textAlign = 'center'; b.textBaseline = 'middle'; b.font = MONO(11);
@@ -87,7 +105,7 @@ const OpView = (() => {
   }
 
   // ---- 옆 종이 ----
-  const dm = (d, p) => TR`${d.m}월 ${d.d}일` + ' ' + PH[p], day = t => dm(op.date(t), t % 4), place = (x, y) => { const s = op.site(x, y); return s ? s.n : TR`${x + 1}열 ${y + 1}행`; }, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v), pct = v => Math.round(v * 100) + '%', dis = v => v ? '' : 'disabled';
+  const west = TR.lang === 'en' || TR.lang === 'ru', md = (m, d) => west ? new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString(TR.lang === 'en' ? 'en-GB' : 'ru', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : TR`${m}월 ${d}일`, dm = (d, p) => md(d.m, d.d) + (west ? ', ' : ' ') + PH[p], day = t => dm(op.date(t), t % 4), place = (x, y) => spot(cellOf(x, y)) || TR`${x + 1}열 ${y + 1}행`, sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v), pct = v => Math.round(v * 100) + '%', dis = v => v ? '' : 'disabled';
   const planned = () => op.S.me === 1 ? op.S.plans.reduce((a, p) => a + (op.S.turn >= p.h ? p.art : 0), 0) : 0, bar = (n, v, t, lo) => `<div class="m"><span>${n}</span><u class="${lo ? 'lo' : ''}"><s style="width:${clamp(v, 0, 100)}%"></s></u><b>${t}</b></div>`;
   // 독일군: 고른 부대 하나를 떼고 붙인다
   function groupUI() {
@@ -121,7 +139,7 @@ const OpView = (() => {
   const lock = h => op.S.hold ? h.replace(/<(button|select)(?! class="u")/g, '<$1 disabled') : h;
   function side1() {
     const S = op.S, me = S.me, n = (S.art[me].fire || []).length, k = op.shots(me), left = Math.max(0, k - n - planned());
-    setH($('#o-top'), `<b>${D.title}</b><span>${D.names[me]}</span><span class="dim">${op.mud > .9 ? TR('큰비, 깊은 진흙') : op.mud > .5 ? TR('진흙') : TR('땅이 조금 마름')}</span><span>${TR`포격 ${Math.min(k, n + planned())}/${k}회`}</span><span>${TR`포탄 ${S.art[me].sh.toFixed(2)}정량`}</span>`);
+    setH($('#o-top'), `<b>${D.title}</b><span>${D.names[me]}</span><span class="dim">${!snow() && op.mud > .9 ? TR('큰비, 깊은 진흙') : soil(op.mud)}</span><span>${TR`포격 ${Math.min(k, n + planned())}/${k}회`}</span><span>${TR`포탄 ${S.art[me].sh.toFixed(2)}정량`}</span>`);
     const L = cell ? op.at(cell[0], cell[1], me) : []; let h = `<h2>${TR('고른 부대')}</h2>`; if (!L.length) h += `<p class="dim">${TR('지도에서 아군 말을 누르세요. 붉은 점은 아직 명령이 없는 부대입니다.')}</p>`;
     for (const u of L) {
       const eq = Object.entries(u.eq).filter(([k, v]) => v && OP.EQ[k].n).map(([k, v]) => `${OP.EQ[k].n} ${v}`).join(', '), br = Object.values(u.broke).reduce((a, b) => a + b, 0), T = [`${KIND[u.type]} ${SIZE[u.sz]}`, !op.mine(u) && TR('AI가 지휘'), u.res && TR('예비'), u.s === 1 && op.planOf(u) && TR('공격 계획에 있음'), u.est && TR('추정 편성')].filter(Boolean).join(' · ');
@@ -145,7 +163,7 @@ const OpView = (() => {
   const foeT = q => { const u = op.unit(q.id); return q.lv === 1 ? TR('무언가 있다') : q.lv === 2 || !u ? TR`${KIND[q.type]} ${SIZE[q.sz]}쯤` : TR`${u.n}, ${u.men}명` + (q.weak ? ', ' + TR('흐트러짐') : ''); };
   function tip(e) {
     const T = $('#opt'); if (!hover || anim) { T.hidden = true; return; } const [x, y] = hover, S = op.S, me = S.me, s = op.site(x, y), F = op.known(me).filter(q => q.x === x && q.y === y), i = op.i(x, y), f = S.fort[me][i];
-    const t = [[s && s.n + (s.est ? ` (${TR('위치 추정')})` : ''), [op.wood(x, y) ? TR('숲') : s ? TR('마을') : TR('들판'), op.has(x, y, 1) && TR('길'), op.has(x, y, 2) && TR('철도')].filter(Boolean).join(', ')].filter(Boolean).join(' · ')]; if (S.own[i] === me && f > .1) t.push(TR`진지 ${pct(f)}`);
+    const v = cellOf(x, y) || { post: [], blk: [] }, t = [[s && s.n + (s.est ? ` (${TR('위치 추정')})` : ''), [op.wood(x, y) ? TR('숲') : v.blk.length ? TR('시가지') : s ? TR('마을') : TR('들판'), op.has(x, y, 1) && TR('길'), op.has(x, y, 2) && TR('철도')].filter(Boolean).join(', ')].filter(Boolean).join(' · ')]; for (const p of v.post) t.push(TR`거점 ${p.n}` + (p.est ? ` (${TR('위치 추정')})` : '') + (S.over && p.lost ? ` · ${TR`실제로 잃은 날 ${p.lost}`}` : '')); if (v.blk.length) t.push(TR`시가 구역 ${v.blk.join('·')}`); if (S.own[i] === me && f > .1) t.push(TR`진지 ${pct(f)}`);
     for (const q of F) t.push(TR`적: ${foeT(q)}` + (q.t < S.turn ? ` (${TR`${S.turn - q.t}턴 전`})` : ''));
     const A = [...sel].map(id => op.unit(id)).filter(u => u && Math.abs(u.x - x) + Math.abs(u.y - y) === 1); if (F.length && A.length) { const w = op.guess(A, x, y, (S.art[me].fire || []).filter(q => q === i).length); if (w) t.push(TR`공격 예상: ${odds(w.r)}`); }
     T.textContent = t.join('\n'); T.hidden = false; T.style.left = Math.min(innerWidth - T.offsetWidth - 8, e.clientX + 16) + 'px'; T.style.top = Math.min(innerHeight - T.offsetHeight - 8, e.clientY + 14) + 'px';
@@ -174,7 +192,7 @@ const OpView = (() => {
   // 멈춘 자리의 창을 연다. 창을 닫고 지도를 보다가 다시 열 때와 저장한 작전을 이어할 때도 쓴다
   function resume() { if (op.S.over) return ending(); const p = op.pending(); if (!p) return; if (p.hold === 'pick') clash(p.fights, ids => step(op.fightPick(ids))); else orders(p.order); }
   // ---- 직접 싸우기: 작전 화면을 접고 전장(js/game.js)을 연다. 싸우던 전투는 시나리오의 저장과 다른 자리에 둔다
-  const FK = 'steppe.opb', saved = v => { try { if (v === null) return localStorage.removeItem(FK); const q = localStorage.getItem(FK), no = op.S.hold && op.S.hold.cur && op.brief().no; return q && no && JSON.parse(q).cfg.order.no === no ? q : null; } catch (e) { return null; } };
+  const saved = v => { try { const F = fk(D.id); if (v === null) return localStorage.removeItem(F); const q = localStorage.getItem(F), no = op.S.hold && op.S.hold.cur && op.brief().no; return q && no && JSON.parse(q).cfg.order.no === no ? q : null; } catch (e) { return null; } };
   function hide() { on = false; anim = null; $('#op').hidden = true; if (loop0) { Game.loop = loop0; loop0 = null; } }
   function fight(o) { const q = saved(); store.set(op.save()); hide(); q ? Game.resume(q) : Game.begin(Sim.fromOrder(o), o.me, 'wego'); }
   // 전장에서 돌아온다. res 가 없으면 싸우다 저장했거나 아직 시작하지 않은 것이라 명령서로 간다
@@ -191,6 +209,7 @@ const OpView = (() => {
   const dlg = (h, big) => { const e = $('#opd'); e.className = 'shade' + (h ? ' on' : ''); e.hidden = !h; e.innerHTML = h ? `<section class="p sh2${big ? ' big' : ''}" role="dialog" aria-modal="true">${h}</section>` : ''; };
   function help() {
     dlg(`<h1>${TR('작전 교범')}</h1><ul class="sc">${[
+      ...(D.posts || D.blocks ? [[TR('거점과 시가 구역'), TR('세모는 독일군 거점의 자리, 작은 숫자는 소련군 계획도의 시가 구역 번호다. 말에 가려지면 칸에 마우스를 올려 읽는다.')]] : []),
       [TR('왼쪽 클릭'), TR('부대 고르기. Shift를 누르면 더 고른다. 같은 칸의 부대는 왼쪽 종이에서 하나씩 켜고 끈다.')],
       [TR('오른쪽 클릭'), TR('이동. 적이 보이는 칸이면 공격한다. Shift를 누르면 적이 보이지 않는 적의 땅도 공격한다. 실선은 이번 턴에 갈 수 있는 곳이다.')],
       [TR('말'), TR('흰 종이는 아군, 진영 색으로 칠한 것은 적이다. 붉은 점은 아직 명령이 없는 아군이다. I는 중대, II는 대대, III은 연대이고 아래 숫자는 병력이다.')],
@@ -204,8 +223,8 @@ const OpView = (() => {
       [TR('한 칸'), TR('대대 3개까지 들어간다.')]].map(q => `<li><b>${q[0]}</b>: ${q[1]}</li>`).join('')}</ul><div class="go"><button class="stamp" data-close>${TR('닫기')}</button></div>`);
   }
   function ending() {
-    const S = op.S, o = S.over, N = { land: [D.sites.find(s => s.key).n, v => SIDE[v].name], loss: [TR('제16근위사단 손실'), v => TR`${v}명`], deep: [TR('제16근위사단이 닿은 곳'), v => v >= 16 ? TR('폴루니노 너머') : TR`폴루니노 북쪽 ${((16 - v) * .512).toFixed(1)}km`] };
-    dlg(`<div class="hd"><span>${TR('작전 결과 보고')}</span><span>${D.title}</span></div><h1>${{ better: TR('실제보다 나은 결과'), same: TR('실제와 비슷한 결과'), worse: TR('실제보다 못한 결과') }[o.lv]}</h1><div class="sc"><table><tr><th></th><th>${TR('이번 작전')}</th><th>${TR('실제')}</th></tr>${o.rows.map(r => `<tr><td>${N[r.k][0]}</td><td>${N[r.k][1](r.v)}</td><td>${r.k === 'deep' ? TR('폴루니노 앞') : r.k === 'loss' ? TR`${r.h}명 이상` : N[r.k][1](r.h)}</td></tr>`).join('')}</table><p>${TR`전체 손실: 독일군 ${S.loss[0]}명, 소련군 ${S.loss[1]}명. 독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.`}</p>${S.asks.length ? `<h2>${TR`${D.boss[S.me]}의 요구`}</h2><p class="dim">${TR('평가에는 넣지 않는다.')}</p><table>${S.asks.map(a => `<tr><td>${op.askDef(a).n}</td><td>${{ done: TR('이룸'), fail: TR('못 이룸'), no: TR('거절'), open: TR('진행 중') }[a.st]}</td></tr>`).join('')}</table>` : ''}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="stamp" data-quit>${TR('메뉴로')}</button></div>`);
+    const S = op.S, o = S.over, R = D.rows || { land: [D.sites.find(s => s.key).n, v => SIDE[v].name], loss: [TR('제16근위사단 손실'), v => TR`${v}명`, h => TR`${h}명 이상`], deep: [TR('제16근위사단이 닿은 곳'), v => v >= 16 ? TR('폴루니노 너머') : TR`폴루니노 북쪽 ${((16 - v) * .512).toFixed(1)}km`, () => TR('폴루니노 앞')] };
+    dlg(`<div class="hd"><span>${TR('작전 결과 보고')}</span><span>${D.title}</span></div><h1>${{ better: TR('실제보다 나은 결과'), same: TR('실제와 비슷한 결과'), worse: TR('실제보다 못한 결과') }[o.lv]}</h1><div class="sc"><table><tr><th></th><th>${TR('이번 작전')}</th><th>${TR('실제')}</th></tr>${o.rows.map(r => `<tr><td>${R[r.k][0]}</td><td>${R[r.k][1](r.v)}</td><td>${(R[r.k][2] || R[r.k][1])(r.h)}</td></tr>`).join('')}</table><p>${TR`전체 손실: 독일군 ${S.loss[0]}명, 소련군 ${S.loss[1]}명.`} ${D.histT || TR('독일군이 이 기간에 실제로 잃은 수는 찾지 못했다.')}</p>${S.asks.length ? `<h2>${TR`${D.boss[S.me]}의 요구`}</h2><p class="dim">${TR('평가에는 넣지 않는다.')}</p><table>${S.asks.map(a => `<tr><td>${op.askDef(a).n}</td><td>${{ done: TR('이룸'), fail: TR('못 이룸'), no: TR('거절'), open: TR('진행 중') }[a.st]}</td></tr>`).join('')}</table>` : ''}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><button class="stamp" data-quit>${TR('메뉴로')}</button></div>`);
   }
   // ---- 교전 선택: 맞붙은 전투마다 직접 싸울지 맡길지 고른다
   // L: op.fights() 의 전투들, done(직접 싸울 전투의 번호들)
@@ -230,7 +249,7 @@ const OpView = (() => {
   // ---- 전투 명령서: 직접 싸우기로 한 전투의 시작 화면. o.units 에는 적의 전부가 있으므로 적은 o.seen 에 있는 것만 보인다
   function orders(o) {
     const me = o.me, at = o.att === me, sv = saved(), W = WEATHER[o.weather], num = L => L.reduce((a, g) => a + g.u.length, 0), men = L => L.reduce((a, g) => a + g.u.reduce((b, e) => b + (e.men ? e.men.length : e.crew), 0), 0), us = o.units.filter(u => u.s === me), G = us.flatMap(u => u.groups), rest = num(G.filter(g => g.w)), kn = op.known(me).filter(e => o.seen.some(q => q.id === e.id)), ar = o.arty.filter(a => a.s === me);
-    dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${o.goal.n ? esc(o.goal.n) : TR('이름 없는 땅')}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${o.mud > .9 ? TR('깊은 진흙') : o.mud > .5 ? TR('진흙') : TR('땅이 조금 마름')} · ${TR`제한 시간 ${o.turns}분`}</p>
+    dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${esc(o.goal.n || spot(cellOf(...op.xy(op.S.hold.cur.id))) || TR('이름 없는 땅'))}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${soil(o.mud)} · ${TR`제한 시간 ${o.turns}분`}</p>
       <div class="ob"><div><canvas id="ob-map"></canvas><small class="dim">${TR`가로세로 ${(o.field.w / 1000).toFixed(1)}km. 붉은 원이 목표입니다.`}</small></div><div class="sc"><h2>${TR('아군')}</h2><table>${us.map(u => `<tr><td>${esc(u.n)}<br><small class="dim">${KIND[u.type]} · ${TR`조직력 ${u.org}`}</small></td><td class="n">${TR`${men(u.groups)}명`}</td><td class="n">${TR`${num(u.groups)}개 반`}</td></tr>`).join('')}</table>${rest ? `<p class="note">${TR`처음에는 ${num(G) - rest}개 반이 싸우고, 나머지 ${rest}개 반은 예비로 남습니다.`}</p>` : ''}<p>${ar.length ? TR`포병 지원: ${ar.map(a => ARTY[a.k].n).join(', ')}` : TR('포병 지원 없음')}</p><h2>${TR('알려진 적')}</h2>${kn.length ? kn.map(e => `<div>${esc(foeT(e))}</div>`).join('') : `<p class="dim">${TR('아직 모름')}</p>`}</div></div>
       <div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button>${sv ? `<span class="dim">${TR('싸우던 전투가 저장되어 있습니다.')}</span>` : `<button class="slipb" id="ob-auto">${TR('자동 판정으로 넘기기')}</button>`}<button class="stamp" id="ob-go">${sv ? TR('이어서 싸우기') : TR('전투 개시')}</button></div>`, 1);
     field($('#ob-map'), o, kn); if (!sv) $('#ob-auto').onclick = () => { dlg(''); step(op.fightAuto()); };
@@ -238,9 +257,9 @@ const OpView = (() => {
   }
   // 전장의 약도. 소련군이 늘 동쪽에 오게 돌린 지도라서 북쪽 화살표를 넣는다
   function field(e, o, kn) {
-    const F = o.field, q = 330, k = q / F.w, n = F.z.n, m = F.z.m, P = Paper.MAPS.ge, b = e.getContext('2d'); e.style.width = e.style.height = q + 'px'; e.width = e.height = q * 2; b.scale(2, 2); b.fillStyle = '#ded8ba'; b.fillRect(0, 0, q, q);
+    const F = o.field, q = 330, k = q / F.w, n = F.z.n, m = F.z.m, P = Paper.MAPS.ge, b = e.getContext('2d'); e.style.width = e.style.height = q + 'px'; e.width = e.height = q * 2; b.scale(2, 2); b.fillStyle = snow() ? '#e6e5da' : '#ded8ba'; b.fillRect(0, 0, q, q);
     const line = (L, col, w, dash) => { b.strokeStyle = col; b.lineWidth = w; b.setLineDash(dash || []); for (const l of L) { b.beginPath(); l.forEach((p, i) => b[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); b.stroke(); } b.setLineDash([]); }; b.lineJoin = 'round';
-    b.fillStyle = '#b4c090'; for (const l of F.wood) { b.beginPath(); l.forEach((p, i) => b[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); b.fill(); }
+    b.fillStyle = snow() ? '#b5c2aa' : '#b4c090'; for (const l of F.wood) { b.beginPath(); l.forEach((p, i) => b[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); b.fill(); }
     const lo = Math.min(...m), hi = Math.max(...m), dz = [1, 2, 3, 5, 8, 12, 20].find(v => (hi - lo) / v < 9) || 30, s = q / (n - 1); b.strokeStyle = P.co; b.lineWidth = .9; b.globalAlpha = .7; b.beginPath();
     for (let L = Math.ceil(lo / dz); L * dz < hi; L++) { const v = L * dz + .013; for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const Q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], h = Q.map(p => m[p[1] * n + p[0]]), t = []; for (let i = 0; i < 4; i++) { const A = h[i], B = h[(i + 1) % 4], u = (v - A) / (B - A); if (A < v !== B < v) t.push([(Q[i][0] + (Q[(i + 1) % 4][0] - Q[i][0]) * u) * s, (Q[i][1] + (Q[(i + 1) % 4][1] - Q[i][1]) * u) * s]); } for (let i = 0; i + 1 < t.length; i += 2) { b.moveTo(...t[i]); b.lineTo(...t[i + 1]); } } } b.stroke(); b.globalAlpha = 1;
     for (const v of F.water) line([v.p], '#6d9bab', Math.max(1.8, v.w * k)); const rd = F.road.map(v => [[v.p], v.k === 'paved' ? 1.6 : 0]); for (const [l, w] of rd) line(l, P.rd, 3.4 + w); for (const [l, w] of rd) line(l, P.rf, 1.7 + w); line(F.rail, P.bd, 1.6); line(F.rail, P.bd, 6, [1.6, 6]);
@@ -258,15 +277,15 @@ const OpView = (() => {
   }
 
   // ---- 메뉴의 작전 쪽 (js/ui.js 의 Menu 가 부른다) ----
-  function page() {
-    const sv = store.get(), G = []; UI.skin(side); Menu.wall({ id: D.id, name: D.title }, [{ id: D.id, name: D.title }], 0); for (const u of D.units) if (u.s === side) { const q = G.find(v => v[0] === u.g && v[3] === (u.t || 0)); q ? (q[1]++, q[2] += u.men) : G.push([u.g, 1, u.men, u.t || 0]); }
-    Menu.put('', `<h3>${TR('이어지는 작전')}</h3><ul data-k="op"><li><button class="on"><i>1</i>${D.title}<small>${D.start[0]}. ${D.start[1] + 1}</small></button></li></ul>`,
-      `<section class="p order"><div class="hd"><span>${TR('작전 명령서')}</span></div><h2>${D.title}</h2><div class="meta"><span>${D.sub}</span><span>${TR`${D.turns}턴`}</span></div><p>${D.brief[side ? 0 : 1]}</p><div class="num"><b>${TR('지휘할 진영')}</b>${Menu.box('os', Menu.SD, side)}<b>${TR('맡은 부대')}</b><span>${side ? TR('제16근위소총사단과 제255전차여단. 양옆 사단은 AI가 움직인다.') : TR('무너진 전선의 중대들과, 하나씩 도착하는 제6사단의 대대들')}</span></div>
+  function page(id) {
+    if (id) use(id); const sv = store.get(), G = [], L = Object.values(OPS), has = d => { try { return !!localStorage.getItem('steppe.op' + tail(d.id)); } catch (e) { return false; } }; UI.skin(side); { const P = L.map(d => ({ id: d.id, name: d.title })); Menu.wall(P[L.indexOf(D)], P, 0); } for (const u of D.units) if (u.s === side) { const q = G.find(v => v[0] === u.g && v[3] === (u.t || 0)); q ? (q[1]++, q[2] += u.men) : G.push([u.g, 1, u.men, u.t || 0]); }
+    Menu.put('', `<h3>${TR('이어지는 작전')}</h3><ul data-k="op">${L.map((d, i) => `<li><button data-op="${d.id}" class="${d === D ? 'on' : ''}" aria-pressed="${d === D}"><i>${i + 1}</i>${d.title}<small>${d.start[0]}. ${d.start[1] + 1}${has(d) ? ` · ${TR('저장 있음')}` : ''}</small></button></li>`).join('')}</ul>`,
+      `<section class="p order"><div class="hd"><span>${TR('작전 명령서')}</span></div><h2>${D.title}</h2><div class="meta"><span>${D.sub}</span><span>${TR`${D.turns}턴`}</span></div><p>${D.brief[side ? 0 : 1]}</p><div class="num"><b>${TR('지휘할 진영')}</b>${Menu.box('os', Menu.SD, side)}<b>${TR('맡은 부대')}</b><span>${D.own ? D.own[side] : side ? TR('제16근위소총사단과 제255전차여단. 양옆 사단은 AI가 움직인다.') : TR('무너진 전선의 중대들과, 하나씩 도착하는 제6사단의 대대들')}</span></div>
       <div class="sk opsk"><canvas id="opsk"></canvas><div data-k="of"><h3>${D.names[side]}</h3><ul>${G.map(q => `<li><span>${esc((D.gn || {})[q[0]] || q[0])}</span><b>${TR`${q[2]}명`}</b>${q[3] ? `<em>${TR`${q[3] + 1}턴 도착`}</em>` : ''}</li>`).join('')}</ul></div></div><p class="credit">© OpenStreetMap contributors (ODbL), AWS Terrain Tiles</p>
       <div class="go">${sv ? `<button class="slipb" id="op-load">${TR('저장한 작전 이어하기')}<small>${(s => { const d = new Date(Date.UTC(...D.start) + Math.floor(s.turn / 4) * 864e5); return `${SIDE[s.me].name}, ${dm({ m: d.getUTCMonth() + 1, d: d.getUTCDate() }, s.turn % 4)}`; })(JSON.parse(sv))}</small></button>` : ''}<button class="stamp" id="op-go">${TR('작전 개시')}</button></div></section>`);
-    $('#mp').querySelectorAll('[data-os]').forEach(b => b.onclick = () => { side = +b.dataset.os; page(); }); $('#op-go').onclick = () => open(side); if (sv) $('#op-load').onclick = () => open('load');
-    const e = $('#opsk'), h = clamp(e.parentNode.clientHeight, 150, 520), w = Math.min(290, h * D.w / D.h) | 0, H = w * D.h / D.w | 0, q = w / D.w; e.style.width = w + 'px'; e.style.height = H + 'px'; e.width = w * 2; e.height = H * 2; const b = e.getContext('2d'); b.scale(2, 2); b.drawImage(ground(40), 0, 0, w, H); front(b, Array.from({ length: D.w * D.h }, (_, i) => D.line(i % D.w, Math.floor(i / D.w))), q); for (const a of D.axis) { const P = a.to.map(([x, y]) => [(x + .5) * q, (y + .5) * q]); P.unshift([P[0][0], P[0][1] - q * 2]); Paper.pencil(b, P, SC[1], 2.4); const [x, y] = P[P.length - 1], [i, j] = P[P.length - 2], r = Math.atan2(y - j, x - i); for (const v of [-2.6, 2.6]) Paper.pencil(b, [[x, y], [x + Math.cos(r + v) * 9, y + Math.sin(r + v) * 9]], SC[1], 2.4); }
-    b.font = PFT(12, 900); b.textAlign = 'center'; b.lineJoin = 'round'; for (const s of D.sites.filter(s => s.key || s.y === 4 || s.y === 12)) { const x = clamp((s.x + .5) * q, 24, w - 24), y = (s.y + .5) * q - 7; b.lineWidth = 3.5; b.strokeStyle = PAP; b.strokeText(s.n, x, y); b.fillStyle = s.key ? RED : INK; b.fillText(s.n, x, y); }
+    $('#fs').querySelectorAll('[data-op]').forEach(b => b.onclick = () => page(b.dataset.op)); $('#mp').querySelectorAll('[data-os]').forEach(b => b.onclick = () => { side = +b.dataset.os; page(); }); $('#op-go').onclick = () => open(side); if (sv) $('#op-load').onclick = () => open('load');
+    const e = $('#opsk'), h = clamp(e.parentNode.clientHeight, 150, 520), w = Math.min(290, h * D.w / D.h) | 0, H = w * D.h / D.w | 0, q = w / D.w; e.style.width = w + 'px'; e.style.height = H + 'px'; e.width = w * 2; e.height = H * 2; const b = e.getContext('2d'); b.scale(2, 2); b.drawImage(ground(40), 0, 0, w, H); front(b, Array.from({ length: D.w * D.h }, (_, i) => D.line(i % D.w, Math.floor(i / D.w))), q); for (const a of D.axis) { const P = a.to.map(([x, y]) => [(x + .5) * q, (y + .5) * q]); P.unshift(a.from ? [(a.from[0] + .5) * q, (a.from[1] + .5) * q] : [P[0][0], P[0][1] - q * 2]); Paper.pencil(b, P, SC[1], 2.4); const [x, y] = P[P.length - 1], [i, j] = P[P.length - 2], r = Math.atan2(y - j, x - i); for (const v of [-2.6, 2.6]) Paper.pencil(b, [[x, y], [x + Math.cos(r + v) * 9, y + Math.sin(r + v) * 9]], SC[1], 2.4); }
+    b.font = PFT(12, 900); b.textAlign = 'center'; b.lineJoin = 'round'; const T = []; for (const s of D.sites.slice().sort((a, b) => (b.key || 0) - (a.key || 0) || (a.est || 0) - (b.est || 0))) { const l = b.measureText(s.n).width / 2 + 3, x = clamp((s.x + .5) * q, l, w - l), y = (s.y + .5) * q - 7; if (T.some(t => Math.abs(t[0] - x) < t[2] + l && Math.abs(t[1] - y) < 26)) continue; T.push([x, y, l]); b.lineWidth = 3.5; b.strokeStyle = PAP; b.strokeText(s.n, x, y); b.fillStyle = s.key ? RED : INK; b.fillText(s.n, x, y); }
   }
   function build() {
     const r = $('#op'); r.innerHTML = `<header class="p bar"><div id="o-top" style="display:contents"></div><nav><button id="o-sup" aria-pressed="false">${TR('보급로')}</button><button id="o-help" title="F1">${TR('도움말')}</button><button data-quit>${TR('메뉴로')}</button></nav></header><div class="col"><section class="p sc grow" id="o-sel"></section><section class="p sc pri" id="o-pri"></section></div><div class="field"><canvas></canvas></div><div class="col"><div class="p sc grow"><section id="o-ask"></section><section id="o-rep" aria-live="polite" style="margin-top:13px"></section></div><section class="p go2" id="o-turn"></section></div><div id="opt" class="p" hidden></div><div id="opd" class="shade" hidden></div>`;
@@ -295,14 +314,14 @@ const OpView = (() => {
   addEventListener('keydown', e => { if (!on) return; e.stopPropagation(); if (e.key === 'F1') { e.preventDefault(); return $('#opd').hidden ? help() : 0; } if (!$('#opd').hidden) { if (e.key === 'Escape' && $('#opd [data-close]')) dlg(''); return; } if (e.key === ' ') { if (e.target.tagName === 'SELECT') return; e.preventDefault(); if (e.target.blur) e.target.blur(); if (!e.repeat) go(); } else if (e.key === 'Escape') { gun = false; aim = 0; note = ''; sel.clear(); all(); } }, true);
   addEventListener('resize', () => { if (on) size(); });
   function open(v) {
-    if (v === 'load') { op = new OP.Op(D, { load: store.get() }); const S = op.S; if (!S.asks) { S.asks = []; S.trust = 50; } } else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 });
+        if (v === 'load') { op = new OP.Op(D, { load: store.get() }); const S = op.S; if (!S.asks) { S.asks = []; S.trust = 50; } } else op = new OP.Op(D, { me: +v, seed: Date.now() % 1e9 | 1 });
     last = null; own.clear(); show(); resume();
   }
   function show() {
-    side = op.S.me; if (!cv) build(); on = true; sel.clear(); cell = hover = sup = anim = null; aim = 0; note = ''; gun = false; UI.skin(side); $('#menu').hidden = true; $('#op').hidden = false; dlg(''); if (!loop0) { loop0 = Game.loop; Game.loop = t => { Game.last = t; requestAnimationFrame(q => Game.loop(q)); }; }
+    use(op.d.id); side = op.S.me; if (!cv) build(); on = true; sel.clear(); cell = hover = sup = anim = null; aim = 0; note = ''; gun = false; UI.skin(side); $('#menu').hidden = true; $('#op').hidden = false; dlg(''); if (!loop0) { loop0 = Game.loop; Game.loop = t => { Game.last = t; requestAnimationFrame(q => Game.loop(q)); }; }
     all(); size(); const B = op.S.hold, u = op.S.units.find(q => op.mine(q)); if (B && B.cur) look(...op.xy(B.cur.id)); else if (u) look(u.x, u.y);
   }
   function quit() { if (op && (op.S.turn || !store.get())) store.set(op.save()); /* 방금 연 새 작전이 예전 저장을 지우지 않게 한다 */ hide(); $('#menu').hidden = false; Menu.show('op'); }
-  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, page, open, quit, back, home, gone, verdict };
+  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, fk, cell: (d, x, y) => spot(cells(d).get(y * d.w + x)), page, open, quit, back, home, gone, verdict };
 })();
 if (new URLSearchParams(location.search).has('op') && Menu.tab) Menu.show('op'); // 예전 주소 op.html

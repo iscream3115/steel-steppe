@@ -223,7 +223,7 @@ const Menu = {
   load(b) { try { Game.resume(this.saved()); } catch (e) { console.error(e); b.textContent = TR('저장 파일을 읽지 못했습니다'); } },
   // 종이를 새로 쓰되 읽던 자리는 지킨다
   put(cls, l, r) { const f = $('#fs'), p = $('#mp'), K = {}; document.querySelectorAll('#menu [data-k]').forEach(e => K[e.dataset.k] = e.scrollTop); f.className = 'p list ' + cls; f.innerHTML = l; p.innerHTML = r; document.querySelectorAll('#menu [data-k]').forEach(e => { e.scrollTop = K[e.dataset.k] || 0; }); },
-  pick(i) { const s = SCENARIOS.find(q => q.id === i); if (!s) return; this.sc = s; this.ht = 0; this.scen(); },
+  pick(i) { if (OPS[i]) return OpView.page(i); const s = SCENARIOS.find(q => q.id === i); if (!s) return; this.sc = s; this.ht = 0; this.scen(); },
   // 벽의 작전 지도. s 가 벌어진 때의 지도를 펴고, pins 면 그 지도에 드는 시나리오를 번호 핀으로 꽂는다
   wall(s, pins, cap = 1) {
     const [id, px, py] = Paper.at(s), vw = innerWidth / UI.z, h = innerHeight / UI.z, n = document.documentElement.classList.contains('nar'), k = n ? .68 : Math.max(.8, (vw - 934) / 2016), W = 2100 * k, H = 1623 * k, a = n ? 260 : 340, b = vw - (n ? 494 : 594), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), x = cl((a + b) / 2 - px * k, b - 16 - W, a + (n ? 58 : 66)), y = cl(h * .46 - py * k, h - 16 - H, 16);
