@@ -117,7 +117,7 @@ class Sim {
   lastPt(u) { const o = u.orders[u.orders.length - 1]; return o ? [o.x, o.y] : [u.x, u.y]; }
   mvKind(u) { return u.cls !== 'veh' ? (u.cls === 'gun' ? 'trk' : 'inf') : this.D(u).kind === 'car' ? 'whl' : 'trk'; }
   order(u, k, x, y, o = {}) {
-    if (!this.alive(u)) return false; if (k === 'storm') return this.orderStorm(u, x, y, o);
+    if (!this.alive(u)) return false; if (k === 'storm') { const r = this.orderStorm(u, x, y, o); if (r && this.pltOn()) u.sb = 1; return r; } // sb: 돌입한 분대는 소대에서 떨어진다 (js/platoon.js)
     const d = this.D(u);
     if (d.mv === 0 && !u.wk || (u.cls === 'veh' && u.immob)) return false;
     x = clamp(x, 3, this.map.W - 3); y = clamp(y, 3, this.map.H - 3);
@@ -158,7 +158,7 @@ class Sim {
       if (!u.bd) this.fire(u);
     }
     this.updProj(); this.updArty(); this.updAir();
-    if (tk % 20 === 0) this.updC2();
+    if (tk % 20 === 0) this.updC2(); if (tk % 10 === 0 && this.pltOn()) this.pltTick();
     if (tk % 5 === 0) this.updKnown();
     if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
   }
@@ -403,7 +403,7 @@ class Sim {
           if (inf) {
             let v = M.inf * (d.heavy ? .8 : 1);
             if (u.fat > 70) v = Math.min(v, 1.7);
-            want = v * this.terr(u);
+            want = v * this.terr(u) * (u.pace || 1);
             // 탄이 쏟아지면 기고, 잦아들면 일어나 뛴다. 고참은 압박 속에서도 전력으로 뛸 수 있다
             { if (u.supp > 45) u.cr = 1; else if (u.cr && u.supp < 34) { u.cr = 0; u.crT = this.t; } if (u.cr) want = Math.min(want, CRAWL_V); if (u.cr) v = Math.min(v, 1.5); }
             u.fat = Math.min(100, u.fat + DT * (v > 3 ? 1.6 : v > 2 ? .55 : v > 1 ? .05 : 0) * (d.heavy ? 1.5 : 1) * (u.kg || (u.kg = .55 + .45 * d.men.reduce((a, w) => a + Math.min(SA[w].kg, 16), 0) / d.men.length / 4.6)));
