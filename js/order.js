@@ -34,13 +34,25 @@ Object.assign(Sim.prototype, {
   },
   // 이 묶음이 들어오는 가장자리: 싸움 전에 있던 칸의 쪽. [축 0 x·1 y, 끝 0·1]
   side(g) { const [x, y] = g.pos || [this.homeX(g.s), this.map.H / 2], a = x - this.map.W / 2, b = y - this.map.H / 2; return Math.abs(a) + Math.abs(b) < 60 ? [0, g.s === GE ? 0 : 1] : Math.abs(a) >= Math.abs(b) ? [0, a > 0 ? 1 : 0] : [1, b > 0 ? 1 : 0]; },
+  // 수비 쪽이 물러날 수 있는 가장자리들. 작전이 order.back(물러날 이웃 칸들의 가운데)을 주었을 때만 안다. 빈 목록이면 포위된 것이고, 모르면 null
+  outs(s) { const o = this.cfg.order, b = o && s !== o.att && o.back; if (!b) return null; const bad = new Set(this.groups.filter(g => g.s !== s).map(g => this.side(g).join())), L = []; for (const pos of b) { const e = this.side({ s, pos }), k = e.join(); if (!bad.has(k)) { bad.add(k); L.push(e); } } return L; },
+  ring(s) { const L = this.outs(s); return !!L && !L.length; },
   // 물러날 가장자리: 적이 들어온 쪽은 피한다. 자기 편 쪽이 비어 있으면 그쪽, 아니면 부대들에게서 가까운 쪽
   exit(s) {
+    const B = this.outs(s); if (B && B.length) return B[0]; // 작전이 좋은 곳부터 적어 준다
     const M = this.map, bad = new Set(this.groups.filter(g => g.s !== s).map(g => this.side(g).join())), home = [0, s === GE ? 0 : 1]; if (!bad.has(home.join())) return home;
     const U = this.units.filter(u => u.s === s && this.alive(u)), n = U.length || 1, x = U.reduce((a, u) => a + u.x, 0) / n, y = U.reduce((a, u) => a + u.y, 0) / n, L = [[0, 0, x], [0, 1, M.W - x], [1, 0, y], [1, 1, M.H - y]].filter(e => !bad.has(e[0] + ',' + e[1])).sort((a, b) => a[2] - b[2]);
     return L.length ? L[0].slice(0, 2) : home;
   },
   toEdge(u, [a, e]) { const q = a ? u.y : u.x; return e ? (a ? this.map.H : this.map.W) - q : q; },
+  gone(u) { const L = this.outs(u.s); return L ? L.some(e => this.toEdge(u, e) < 9) : Math.abs(u.x - this.homeX(u.s)) < 9; }, // 패주한 부대가 전장을 떠났는가
+  // 무너진 수비대가 달아나는 곳. 길이 있으면 그 가장자리, 포위됐으면 목표 쪽의 가려진 자리다. order.back이 없으면 null(지금처럼 자기 편 가장자리)
+  refuge(u, D) {
+    const L = this.outs(u.s); if (!L) return null; const M = this.map, o = this.objs[0], R = this.rng, in_ = !L.length, e = in_ ? null : L.sort((a, b) => this.toEdge(u, a) - this.toEdge(u, b))[0]; let b = null, bs = -1;
+    const h = e ? e[0] ? e[1] ? Math.PI / 2 : -Math.PI / 2 : e[1] ? 0 : Math.PI : dist2d(u.x, u.y, o.x, o.y) > 35 ? Math.atan2(o.y - u.y, o.x - u.x) : R.range(0, TAU), far = in_ ? Math.max(25, Math.min(D, dist2d(u.x, u.y, o.x, o.y))) : D;
+    for (let i = 0; i < 10; i++) { const a = h + R.range(-.55, .55), r = far * R.range(.4, 1.1), x = clamp(u.x + Math.cos(a) * r, 2, M.W - 2), y = clamp(u.y + Math.sin(a) * r, 2, M.H - 2), v = M.cover(x, y) + R.range(0, .1); if (M.mv(M.ci(x, y), 'inf') && v > bs) { bs = v; b = [x, y]; } }
+    return b || [u.x, u.y];
+  },
   // 물러나는 쪽: 가장자리에 닿은 부대는 전장을 떠난다. 더 물러날 부대가 없거나 시간이 다 되면 전투가 끝난다
   leave() {
     const { s, t, e } = this.wd; if (this.over) return; let n = 0;
