@@ -39,6 +39,12 @@ const OP = (() => {
     see() { return this.d.see ? this.d.see(this.S.turn) : 1; } // 1 보통, 안개가 짙으면 1보다 작다
     has(x, y, b) { return (+this.m.f[y][x] & b) > 0; } // 1 도로, 2 철도, 4 개울
     site(x, y) { return this.d.sites.find(s => s.x === x && s.y === y); }
+    // 칸의 이름: 마을, 거점(둘까지), 시가 구역 번호, 몇 열 몇 행 차례. 작전 화면과 같은 차례다
+    place(x, y) {
+      const s = this.site(x, y), here = (a, b) => Math.floor(a / .512) === x && Math.floor(b / .512) === y; if (s) return s.n;
+      const P = (this.d.posts || []).filter(p => here(...p.km)).slice(0, 2).map(p => p.n), B = (this.d.blocks || []).filter(b => here(b[1], b[2])).map(b => b[0]);
+      return P.length ? P.join(', ') : B.length ? TR`시가 구역 ${B.join('·')}` : TR`${x + 1}열 ${y + 1}행`;
+    }
     get phase() { return this.S.turn % 4; }
     get mud() { return this.d.mud(this.S.turn); }
     get night() { return this.phase === 3; }
@@ -252,9 +258,14 @@ const OP = (() => {
       }
       return false;
     }
-    // 포위전: 보급이 끊기고 지키는 부대도 없는 땅은 가까이 있는 적의 것이 된다
+    // 포위전: 자기 땅을 따라 보급 칸까지 이어지지 않고, 곁에 자기 부대도 없는 땅은 가까이 있는 적의 것이 된다
+    // reach()를 쓰지 않는다: 적이 노려보는 칸까지 끊긴 것으로 보므로, 외딴 전초 하나가 둘레의 땅을 모두 빼앗게 된다
     mop() {
-      const S = this.S; for (const s of [0, 1]) { const d = this.reach(s), at = { x: 0, y: 0 }; for (let i = 0; i < d.length; i++) { if (S.own[i] !== s || d[i] < 1e8) continue; at.x = i % this.w; at.y = (i - at.x) / this.w; if (!S.units.some(u => u.s === s && near(u, at) <= 1) && S.units.some(u => u.s !== s && this.fit(u) && near(u, at) <= 5)) S.own[i] = 1 - s; } }
+      const S = this.S, own = S.own.slice(); for (const s of [0, 1]) {
+        const src = this.d.src[s], q = (Array.isArray(src[0]) ? src : [src]).map(p => this.i(...p)).filter(i => own[i] === s), tied = new Set(q);
+        while (q.length) { const c = q.pop(), x = c % this.w, y = (c - x) / this.w; for (const [a, b] of D4) { const j = this.i(x + a, y + b); if (this.inn(x + a, y + b) && own[j] === s && !tied.has(j)) { tied.add(j); q.push(j); } } }
+        own.forEach((o, i) => { if (o !== s || tied.has(i)) return; const at = { x: i % this.w, y: Math.floor(i / this.w) }; if (!S.units.some(u => u.s === s && near(u, at) <= 1) && S.units.some(u => u.s !== s && this.fit(u) && near(u, at) <= 5)) S.own[i] = 1 - s; });
+      }
     }
     rest() {
       const S = this.S; for (const u of S.units) {
