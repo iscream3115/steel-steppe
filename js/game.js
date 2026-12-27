@@ -38,13 +38,13 @@ const Game = {
   foe() { return this.C[1 - this.side]; },
   go() { // 실행 버튼
     UI.floors([]);
-    const sim = this.sim; if (this.phase === 'setup') { this.C.forEach((c, s) => { if (s !== this.side) c.setup(); }); sim.start(); this.W.fortN = undefined; this.paused = false; if (this.kind === 'rt') { this.phase = 'rt'; this.nt = 0; UI.all(); return; } this.phase = 'orders'; this.refresh(); UI.all(); this.toast(TR('첫 명령을 내린 뒤 1분 실행을 누르세요.'), 6); return; }
+    const sim = this.sim; if (this.phase === 'setup') { this.C.forEach((c, s) => { if (s !== this.side) c.setup(); }); sim.start(); Flow.start(); this.W.fortN = undefined; this.paused = false; if (this.kind === 'rt') { this.phase = 'rt'; this.nt = 0; UI.all(); return; } this.phase = 'orders'; this.refresh(); UI.all(); this.toast(TR('첫 명령을 내린 뒤 1분 실행을 누르세요.'), 6); return; }
     if (this.phase === 'orders') { if (sim.over) return this.report(); this.autosave(); this.mode = null; this.foe().think(); sim.events = []; this.frames = [sim.snapshot()]; this.phase = 'calc'; this.cn = 0; UI.all(); }
     else if (this.phase === 'play') { this.endPlay(); }
     else if (this.phase === 'rt') { this.paused = !this.paused; UI.turn(); }
   },
   calc() { const t = performance.now(); while (this.cn < 600 && performance.now() - t < 14) { this.sim.step(); if (++this.cn % 2 === 0) this.frames.push(this.sim.snapshot()); } if (this.cn >= 600) { this.evs = this.sim.events; this.sim.events = []; this.ei = 0; this.ft = this.frames[0].t; this.phase = 'play'; this.paused = false; UI.all(); } },
-  endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } },
+  endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } else Flow.ask(); },
   replay() { if (this.frames.length < 3) return; this.phase = 'play'; this.seek(this.frames[0].t); this.paused = false; UI.all(); },
   seek(t) { this.fx.clear(); this.ft = t; this.ei = this.evs.findIndex(e => e.t >= t); if (this.ei < 0) this.ei = this.evs.length; this.W.saH = {}; this.W.rubDone = {}; this.W.stRub.n = this.W.stRub0; this.W.stRub.dirty = 1; },
   autosave() { try { localStorage.setItem(this.sim.cfg.order ? OpView.fk(this.sim.cfg.order.op) : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
@@ -85,7 +85,7 @@ const Game = {
         if (this.evs.length > 3000) { this.evs.splice(0, this.ei); this.ei = 0; } this.pumpEvents();
         if (this.phase === 'demo' && (sim.over || sim.t > 600)) { this.demo(); return; }
       }
-      this.updView(); if (this.phase === 'rt') { if ((this.uit = (this.uit || 0) + dt) > .35) { this.uit = 0; Plt.tidy(); UI.clock(); UI.card(); UI.arty(); UI.oob(); } if (sim.over && !sim.rep) { sim.rep = 1; this.report(); } }
+      this.updView(); if (this.phase === 'rt') { if ((this.uit = (this.uit || 0) + dt) > .35) { this.uit = 0; Plt.tidy(); UI.clock(); UI.card(); UI.arty(); UI.oob(); } if (sim.over && !sim.rep) { sim.rep = 1; this.report(); } else Flow.ask(); }
     }
     this.moveCam(dt); R.resize(); if (this.ov.width !== R.cw || this.ov.height !== R.ch) { this.ov.width = R.cw; this.ov.height = R.ch; }
     R.camera(this.cam); this.A.eye = R.eye; this.A.R = R.R;
@@ -118,7 +118,7 @@ const Game = {
   setMode(m) { this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
   spotter() { return this.selU().find(u => this.sim.D(u).fo || this.sim.D(u).hq); },
   instant(k) {
-    const sim = this.sim; if (!this.canOrder()) return; if (k === 'stop' || k === 'undo') { if (Plt.stopCoy(this.selU()) && k === 'undo') { this.refresh(); this.A.ui(480); return; } } for (const u of this.selU()) {
+    const sim = this.sim; if (!this.canOrder()) return; if (k === 'stop' || k === 'undo') { if (Plt.stopCoy(this.selU()) && k === 'undo') { this.refresh(); this.A.ui(480); return; } } for (const u of k === 'wait' || k === 'unmount' ? Flow.free(this.selU()) : this.selU()) {
       if (k === 'stop') { sim.clear(u); u.tf = null; u.arc = null; u.hide = 0; } else if (k === 'hide') u.hide = u.hide ? 0 : 1; else if (k === 'hatch') { u.hw = u.hw === 0 ? 1 : 0; sim.hatch(u); } else if (k === 'undo') { u.orders.pop(); if (!u.orders.length) u.delay = 0; }
       else if (k === 'wait') { const o = u.orders[u.orders.length - 1]; if (o) o.wait = (o.wait + 10) % 70; else u.orders.push({ k: 'move', x: u.x, y: u.y, path: [], i: 0, wait: 10, tid: -1 }); }
       else if (k === 'unmount') { if (u.pax.length) sim.dismount(u); else if (u.car >= 0) sim.dismount(sim.units[u.car]); }
@@ -156,6 +156,7 @@ const Game = {
     this.A.ui(500); this.refresh(); UI.floors(us);
   },
   moveTo(us, k, g, hit, fresh) {
+    us = Flow.free(us); if (!us.length) return;
     if (Plt.asks(us, k)) return Plt.who(k, g, hit); us = Plt.move(us, k, g, fresh); if (!us.length) return; const fit = this.fits(us, g);
     if (k === 'storm' && !this.sim.map.bldAt(g[0], g[1])) { this.toast(TR('돌입할 건물을 클릭하세요')); return; }
     const sim = this.sim, cx = us.reduce((a, u) => a + sim.lastPt(u)[0], 0) / us.length, cy = us.reduce((a, u) => a + sim.lastPt(u)[1], 0) / us.length; let bad = 0;
@@ -165,6 +166,7 @@ const Game = {
   },
   rclick(mx, my, ev) {
     if (this.mode) { Plt.q = Plt.then = null; if (this.mode === 'who') { this.mode = null; UI.card(); } this.mode = null; UI.cmds(); UI.hint(); return; } if (!this.canOrder()) return; let us = this.selU().filter(u => u.s === this.side); if (!us.length) return; const hit = this.unitAt(mx, my), g = this.R.pick(mx, my), sim = this.sim; if (!g) return;
+    if (!(hit && hit.s !== this.side && this.v[hit.id].vis === 2)) { us = Flow.free(us); if (!us.length) return; }
     if (this.phase === 'setup') { const z = Commander.zone(sim, this.side); if (g[0] < z[0] || g[0] > z[1]) return this.toast(TR('배치 구역 밖입니다')); const cx = us.reduce((a, u) => a + u.x, 0) / us.length, cy = us.reduce((a, u) => a + u.y, 0) / us.length; let bad = 0; const fit = this.fits(us, g); for (const u of us) { const q = fit.has(u.id) ? 0 : 1, x = clamp(g[0] + (u.x - cx) * q, z[0] + 2, z[1] - 2), y = clamp(g[1] + (u.y - cy) * q, 3, sim.map.H - 3); if (u.st === ST.RIDE || !sim.map.mv(sim.map.ci(x, y), sim.mvKind(u))) { bad++; continue; } sim.clear(u); sim.place(u, x, y); } if (bad) this.toast(TR('그 지형에는 둘 수 없습니다')); }
     else if (Plt.solo(us) && !(hit && hit.s === this.side && hit.cls === 'veh' && sim.paxCap(hit)) && !(sim.map.bldAt(g[0], g[1]) && this.held(sim.map.bldAt(g[0], g[1])))) return this.toast(TR('소대에 속한 분대는 따로 움직일 수 없습니다. 소대를 고르세요'));
     else if (hit && hit.s !== this.side && this.v[hit.id].vis === 2) for (const u of us) this.setTarget(u, hit, g, 'target'); else if (hit && hit.s === this.side && hit.cls === 'veh' && us.every(u => u.cls === 'inf') && sim.paxCap(hit)) this.moveTo(us, 'mount', g, hit);
