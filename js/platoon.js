@@ -14,11 +14,11 @@ Object.assign(Sim.prototype, {
   },
   bound(u) { if (!this.pltOn() || !PLT.of.has(u.k)) return null; const L = this.squads(u.g); return L.length > 1 && L.includes(u) ? L.map(q => q.id) : null; },
   // 새 교범이 나온 뒤에는 소대를 분대로 풀거나 다시 묶을 수 있다. 성공하면 '', 아직이면 'book'
-  unbind(gi, on) { const d = this.cfg.order && this.cfg.order.date; if (!d || d.y * 1e4 + d.m * 100 + d.d < PLT.book) return 'book'; const g = this.groups[gi]; if (on) { g.sq = 1; delete g.co; } else delete g.sq; return ''; },
+  unbind(gi, on) { const d = this.cfg.order && this.cfg.order.date; if (!d || d.y * 1e4 + d.m * 100 + d.d < PLT.book) return 'book'; const g = this.groups[gi]; if (on) { g.sq = 1; this.coyOut(gi); } else delete g.sq; return ''; },
   // 소대 이동. 성공하면 '', 아니면 까닭 (state, path, kind)
   boundOrder(u, k, x, y, o = {}) {
     if (!MOVE[k] || k === 'storm' || k === 'mount') return 'kind'; if (!this.bound(u)) return 'state';
-    const e = this.pltMarch(u.g, k, x, y, o); if (!e) delete this.groups[u.g].co; return e;
+    const e = this.pltMarch(u.g, k, x, y, o); if (!e) this.coyOut(u.g); return e;
   },
   // 분대마다의 자리: 처음 명령할 때의 간격을 지킨다. 너무 붙었으면 벌리고 너무 퍼졌으면 좁힌다
   pltForm(gi, L) {
@@ -52,7 +52,7 @@ Object.assign(Sim.prototype, {
   // 1초마다: 앞선 분대가 뒤처진 분대를 기다리고, 때가 된 중대 공격이 출발한다
   pltTick() {
     const S = {}; for (const [gi, g] of this.groups.entries()) {
-      if (g.co && !g.co.go && this.t >= g.co.t) { const c = g.co; c.go = 1; if (this.pltMarch(gi, 'quick', c.to[0], c.to[1], { dl: .5 })) delete g.co; }
+      if (g.co && !g.co.go && this.t >= g.co.t) { const c = g.co; c.go = 1; delete g.coy; if (this.pltMarch(gi, 'quick', c.to[0], c.to[1], { dl: .5 })) delete g.co; }
       for (const i of g.u) { const u = this.units[i]; if (u.sb && !this.apart(u)) u.sb = 0; } if (!g.mv) continue; const L = this.squads(gi).filter(u => u.orders.length); for (const i of g.u) this.units[i].pace = 0;
       if (!L.length) { g.mv = 0; if (g.co && g.co.go) delete g.co; continue; } const k = g.co && g.co.go ? 'c' + g.co.id : gi; (S[k] = S[k] || []).push(...L);
     }
@@ -61,7 +61,9 @@ Object.assign(Sim.prototype, {
       for (const [u, d] of R) if (far - d > 12 && u.supp < 15) u.pace = clamp(1 - (far - d - 12) / 40, .25, 1);
     }
   },
-  // ---- 중대 공격
+  // ---- 중대 공격. g.co: 엔진이 쓰는 값, g.coy: 출발을 기다리는 동안 화면이 읽는 값 { P 함께 가는 소대, x, y, t, form, swap, plan }
+  // 한 소대가 빠진다
+  coyOut(gi) { const g = this.groups[gi], c = g.co; delete g.co; delete g.coy; if (c) for (const q of this.groups) if (q.coy && q.co && q.co.id === c.id) { q.coy.P = q.coy.P.filter(i => i !== gi); q.coy.plan.ps = q.coy.plan.ps.filter(p => p.g !== gi); } },
   // 함께 공격할 소대: 같은 작전 부대의 소총소대를 셋씩 묶고, 하나만 남으면 앞 중대에 붙인다
   coy(u) {
     if (!this.bound(u)) return null; const G = this.groups, me = G[u.g], L = G.map((g, i) => i).filter(i => G[i].s === me.s && G[i].op === me.op && G[i].u.some(q => PLT.of.has(this.units[q].k))), C = []; for (let i = 0; i < L.length; i += 3) C.push(L.slice(i, i + 3)); if (C.length > 1 && C[C.length - 1].length === 1) C[C.length - 2].push(...C.pop());
@@ -79,14 +81,15 @@ Object.assign(Sim.prototype, {
     return { min: this.t + Math.max(PLT.wait[co ? 0 : 1], Math.min(300, Math.ceil(run / 10) * 10)), w, line: [at(a0, -w / 2), at(a0, w / 2)], ps: ps.map(({ g, from, to }) => ({ g, from, to })), h };
   },
   coyAttack(groups, o) {
-    const p = this.coyPlan(groups, o); if (!p) return 'n'; if (o.t < p.min - 5) return 'late'; const id = 1 + Math.max(0, ...this.groups.map(g => g.co ? g.co.id : 0)), c = Math.cos(p.h), s = Math.sin(p.h), was = p.ps.map(q => { const g = this.groups[q.g]; return [g, g.co, g.fm]; });
+    const p = this.coyPlan(groups, o); if (!p) return 'n'; if (o.t < p.min - 5) return 'late'; const id = 1 + Math.max(0, ...this.groups.map(g => g.co ? g.co.id : 0)), c = Math.cos(p.h), s = Math.sin(p.h), was = p.ps.map(q => this.groups[q.g].fm);
     for (const q of p.ps) if (!this.map.path(...q.from, ...q.to, 'inf')) return 'path';
     for (const q of p.ps) { // 소대는 분대를 옆으로 벌리고 본부가 뒤에 선다
       const L = this.squads(q.g), S = L.filter(u => !this.D(u).hq).sort((a, b) => (a.y - b.y) * c - (a.x - b.x) * s), fm = {}; for (const u of L) { const i = S.indexOf(u), a = i < 0 ? -20 : 0, l = i < 0 ? 0 : (i - (S.length - 1) / 2) * 28; fm[u.id] = [+(c * a - s * l).toFixed(1), +(s * a + c * l).toFixed(1)]; }
-      const e = this.pltMarch(q.g, 'quick', ...q.from, { fm }); if (e) { for (const [g, co, f] of was) { if (co) g.co = co; else delete g.co; g.fm = f; } return e; }
-      this.groups[q.g].co = { id, t: o.t, from: q.from, to: q.to, h: p.h };
+      const e = this.pltMarch(q.g, 'quick', ...q.from, { fm }); if (e) { p.ps.forEach((q, i) => { this.groups[q.g].fm = was[i]; }); return e; }
     }
+    for (const q of p.ps) this.coyOut(q.g);
+    for (const q of p.ps) { const g = this.groups[q.g]; g.co = { id, t: o.t, from: q.from, to: q.to, h: p.h }; g.coy = { P: p.ps.map(e => e.g), x: o.x, y: o.y, t: o.t, form: o.form || 0, swap: o.swap || 0, plan: JSON.parse(JSON.stringify(p)) }; }
     return '';
   },
-  coyCancel(groups) { for (const i of groups) { const g = this.groups[i]; if (g.co && !g.co.go) { delete g.co; for (const u of this.squads(i)) this.clear(u); } } }
+  coyCancel(groups) { for (const i of groups) { const g = this.groups[i]; if (g.co && !g.co.go) { this.coyOut(i); for (const u of this.squads(i)) this.clear(u); } } }
 });

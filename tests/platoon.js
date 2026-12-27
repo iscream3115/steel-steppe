@@ -24,14 +24,14 @@ const make = (np = 3, edit) => {
   const F = s.coyPlan(C, { ...o, form: 1 }), W = s.coyPlan(C, { ...o, swap: 1 }); ok('둘 앞, 하나 뒤', F.w === 180 && dist(F.ps[2].to, [o.x, o.y]) > 60 && dist(F.ps[2].to, [o.x, o.y]) < 100); ok('좌우 바꾸기', W.ps[0].g === P.ps[2].g && W.ps[2].g === P.ps[0].g);
   ok('소대가 하나면 안 된다', s.coyAttack([C[0]], { ...o, t: 1e3 }) === 'n'); ok('너무 이른 출발', s.coyAttack(C, { ...o, t: s.t + 10 }) === 'late' && !s.groups.some(g => g.co)); ok('공격 명령', s.coyAttack(C, { ...o, t: P.min }) === '' && C.every(i => s.groups[i].co));
   while (s.t < P.min - 2) step(s, 1); const L = C.map(i => plt(s, i).map(q => dist(at(q), P.ps.find(p => p.g === i).from))).flat(); ok(`출발 전에 출발선에 선다 (가장 먼 분대 ${Math.max(...L).toFixed(0)}m)`, Math.max(...L) < 75);
-  const b = G.Sim.load(s.save()); ok('저장: 기다리는 중대 공격', C.every(i => b.groups[i].co && b.groups[i].co.t === P.min)); step(s, 20); step(b, 20); ok('저장한 전투도 똑같이 출발한다', flat(s.units) === flat(b.units) && C.every(i => plt(b, i).every(q => q.orders.length)));
+  const b = G.Sim.load(s.save()); ok('저장: 기다리는 중대 공격', C.every(i => { const q = b.groups[i].coy; return b.groups[i].co && q && q.t === P.min && q.x === o.x && q.P.length === 3 && q.plan.ps.length === 3; })); step(s, 20); step(b, 20); ok('출발하면 기다림이 지워진다', C.every(i => !s.groups[i].coy)); ok('저장한 전투도 똑같이 출발한다', flat(s.units) === flat(b.units) && C.every(i => plt(b, i).every(q => q.orders.length)));
   const d = G.Sim.load(s.save()); step(s, 40); step(d, 40); ok('저장: 나아가는 중', flat(s.units) === flat(d.units) && flat(s.groups) === flat(d.groups));
   const T = {}; let gap = 0; for (let t = 0; t < 1200 && C.some(i => plt(s, i).some(q => q.orders.length)); t++) { step(s, 1); const a = C.map(i => { const p = P.ps.find(p => p.g === i), L = plt(s, i), h = Math.atan2(p.to[1] - p.from[1], p.to[0] - p.from[0]); return L.reduce((z, q) => z + (q.x - p.to[0]) * Math.cos(h) + (q.y - p.to[1]) * Math.sin(h), 0) / L.length; }); gap = Math.max(gap, Math.max(...a) - Math.min(...a)); }
   ok(`소대끼리 나란히 나아간다 (가장 벌어졌을 때 ${gap.toFixed(0)}m)`, gap < 70); ok('다 가면 공격이 끝난다', (step(s, 3), !s.groups.some(g => g.co))); ok('목표에 닿는다', C.every(i => dist(at(plt(s, i)[0]), P.ps.find(p => p.g === i).to) < 70));
 }
 { // 빠지기와 거두기, 넷인 중대, 다섯
   const s = make(4), C = s.coy(plt(s, rifles(s)[0])[0]), o = { x: s.objs[0].x, y: s.objs[0].y }; ok('넷이면 한 중대', C.length === 4); const F = s.coyPlan(C, { ...o, form: 1 }); ok('넷이면 둘 앞, 둘 뒤', F.w === 180 && F.ps.length === 4);
-  s.coyAttack(C, { ...o, form: 1, t: F.min }); s.boundOrder(plt(s, C[0])[0], 'move', plt(s, C[0])[0].x, plt(s, C[0])[0].y); ok('따로 명령한 소대만 빠진다', !s.groups[C[0]].co && C.slice(1).every(i => s.groups[i].co)); s.coyCancel(C); ok('거두기', !s.groups.some(g => g.co) && plt(s, C[1]).every(q => !q.orders.length));
+  s.coyAttack(C, { ...o, form: 1, t: F.min }); s.boundOrder(plt(s, C[0])[0], 'move', plt(s, C[0])[0].x, plt(s, C[0])[0].y); ok('따로 명령한 소대만 빠진다', !s.groups[C[0]].co && !s.groups[C[0]].coy && C.slice(1).every(i => s.groups[i].co && s.groups[i].coy.P.length === 3 && !s.groups[i].coy.P.includes(C[0]))); s.coyCancel(C); ok('거두기', !s.groups.some(g => g.co || g.coy) && plt(s, C[1]).every(q => !q.orders.length));
   const q = make(5), R = rifles(q); ok('다섯이면 셋과 둘', q.coy(plt(q, R[0])[0]).length === 3 && q.coy(plt(q, R[4])[0]).length === 2);
 }
 { // 돌입한 분대는 건물 안에 있는 동안 따로, 나오라고 하면 소대로
