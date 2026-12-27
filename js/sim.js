@@ -34,6 +34,7 @@ const CAD = {
 const cadOf = w => w.b === 1 ? 'bolt' : !w.rpm ? 'semi' : /^(mg|dp|maxim)/.test(w.snd) && w.snd !== 'mp40' ? 'mg' : 'smg', CADH = { mg: 170, smg: 47, semi: 150, bolt: 165 }; // CADH: 표의 거리가 기준으로 삼은 총의 half
 // 탄 퍼짐의 표준편차 (1/1000 라디안: 100m 에서 10cm). 정규병이 멈춰서 침착하게 겨눴을 때의 값이다
 const MIL = { k98: 2.1, mosin: 2.2, g43: 2.4, svt: 2.5, k98s: .8, pu: .8, stg: 3, mp40: 4.5, ppsh: 4.8, ppd: 4.8, p38: 8, tt33: 8, mg34: 2.6, mg42: 2.7, dp28: 2.7, hmg34: 1.9, hmg42: 2, maxim: 2, mgv: 4.2, dt: 4.2 };
+const BIPOD = { mg34: 1.6, mg42: 1.6, dp28: .6 }; // 양각대 기관총의 탄이 100m 너머에서 길게 쏠수록 더 퍼지는 정도. 삼각대와 차재 기관총에는 없다
 const HASTY = 3.2; // 급히 쏘거나 총격을 받으며 쏠 때 탄이 더 퍼지는 정도 (steady 참고)
 const CRAWL_V = .85; // 엎드려 기는 속도 한계 (m/s)
 const MOVE = {
@@ -116,7 +117,7 @@ class Sim {
   lastPt(u) { const o = u.orders[u.orders.length - 1]; return o ? [o.x, o.y] : [u.x, u.y]; }
   mvKind(u) { return u.cls !== 'veh' ? (u.cls === 'gun' ? 'trk' : 'inf') : this.D(u).kind === 'car' ? 'whl' : 'trk'; }
   order(u, k, x, y, o = {}) {
-    if (!this.alive(u)) return false; if (k === 'storm') return this.orderStorm(u, x, y, o);
+    if (!this.alive(u)) return false; if (k === 'storm') { const r = this.orderStorm(u, x, y, o); if (r && this.pltOn()) u.sb = 1; return r; } // sb: 돌입한 분대는 소대에서 떨어진다 (js/platoon.js)
     const d = this.D(u);
     if (d.mv === 0 && !u.wk || (u.cls === 'veh' && u.immob)) return false;
     x = clamp(x, 3, this.map.W - 3); y = clamp(y, 3, this.map.H - 3);
@@ -157,7 +158,7 @@ class Sim {
       if (!u.bd) this.fire(u);
     }
     this.updProj(); this.updArty(); this.updAir();
-    if (tk % 20 === 0) this.updC2();
+    if (tk % 20 === 0) this.updC2(); if (tk % 10 === 0 && this.pltOn()) this.pltTick();
     if (tk % 5 === 0) this.updKnown();
     if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
   }
@@ -402,7 +403,7 @@ class Sim {
           if (inf) {
             let v = M.inf * (d.heavy ? .8 : 1);
             if (u.fat > 70) v = Math.min(v, 1.7);
-            want = v * this.terr(u);
+            want = v * this.terr(u) * (u.pace || 1);
             // 탄이 쏟아지면 기고, 잦아들면 일어나 뛴다. 고참은 압박 속에서도 전력으로 뛸 수 있다
             { if (u.supp > 45) u.cr = 1; else if (u.cr && u.supp < 34) { u.cr = 0; u.crT = this.t; } if (u.cr) want = Math.min(want, CRAWL_V); if (u.cr) v = Math.min(v, 1.5); }
             u.fat = Math.min(100, u.fat + DT * (v > 3 ? 1.6 : v > 2 ? .55 : v > 1 ? .05 : 0) * (d.heavy ? 1.5 : 1) * (u.kg || (u.kg = .55 + .45 * d.men.reduce((a, w) => a + Math.min(SA[w].kg, 16), 0) / d.men.length / 4.6)));
@@ -816,10 +817,11 @@ class Sim {
     let L = null; if (veh && !pt && tg.pax.length) { L = this.riders(tg); if (!L.length) L = null; } if (!pt && !veh) { const e = tg, eb = M.bldAt(e.x, e.y), same = eb === M.bldAt(u.x, u.y), ba = Math.atan2(my - e.y, mx - e.x); L = (this.seenMen(u, e) || []).filter(q => !(eb && !same && M.inB(q.x, q.y) && !(this.atWin(q, eb) && this.covers(eb.wn[q.wi], ba)) || M.wall(mx, my, M.hAt(mx, my) + (m ? m.z || 0 : 0) + 1.2, q.x, q.y, M.hAt(q.x, q.y) + (q.z || 0) + 1))); if (!L.length) L = null; }
     const tb = M.bldAt(tg.x, tg.y), tf = tb ? r.int(0, tb.fl - 1) : 0, k0 = L ? r.int(0, L.length - 1) : 0, near = this.near(u, mx, my, L ? tg.x : ax, L ? tg.y : ay, D), hits = [], pts = [];
     const lo = w.lo || 1; // 독일 기관총: 앞에 이는 흙먼지를 보고 탄착을 끌어올리므로 낮게 빗나가는 탄이 적다
+    const bp = (BIPOD[wk] || 0) * Math.sqrt(clamp((D - 100) / 400, 0, 1)); // 양각대: 반동에 총이 튀어 길게 쏠수록, 멀수록 탄이 벌어진다
     for (let j = 0; j < nb; j++) {
-      let x = ax, y = ay, z; const q = L && L[(k0 + (nb > 5 ? Math.floor(j / 3) : 0)) % L.length];
+      const sj = sg * (1 + bp * (.4 + .6 * Math.min(1, j / 6))); let x = ax, y = ay, z; const q = L && L[(k0 + (nb > 5 ? Math.floor(j / 3) : 0)) % L.length];
       if (q) { const B = MBODY[q.p] || MBODY[0]; x = q.x; y = q.y; z = M.hAt(x, y) + (q.z || 0) + (B[1] + B[2]) / 2; } else z = M.hAt(x, y) + (veh ? this.D(tg).dim[2] * .55 : (tg.cls ? this.floor(tg) : tb ? tf * 3 : 0) + (tb ? 1.3 : .6));
-      const dv = gy + r.gauss() * gb, Da = Math.max(3, dist2d(mx, my, x, y)), ld = tg.spd ? r.gauss() * tg.spd * Da / w.mv * .6 : 0, h = this.bullet(u, mx, my, oz, Math.atan2(y - my, x - mx) + ((gx + r.gauss() * gb) * sg + ld) / Da, z + dv * (dv < 0 ? lo : 1) * sg * .8, Da, w.mv, near);
+      const dv = gy + r.gauss() * gb, Da = Math.max(3, dist2d(mx, my, x, y)), ld = tg.spd ? r.gauss() * tg.spd * Da / w.mv * .6 : 0, h = this.bullet(u, mx, my, oz, Math.atan2(y - my, x - mx) + ((gx + r.gauss() * gb) * sj + ld) / Da, z + dv * (dv < 0 ? lo : 1) * sj * .8, Da, w.mv, near);
       pts.push(+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), h.k); if (h.e) { h.j = j; hits.push(h); }
     }
     this.ev('sa', { u: u.id, x: mx, y: my, tx: L ? +L[k0].x.toFixed(2) : ax, ty: L ? +L[k0].y.toFixed(2) : ay, w: wk, n: nb, i: m ? u.men.indexOf(m) : -1, p: m ? m.p : -1, b: pts, bw: bw ? 1 : 0 }); this.tally(u.id, 'n', nb);
