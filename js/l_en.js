@@ -1363,4 +1363,7 @@ LANGS.en = {
  "바이로이트": "Bayreuth",
  "펠트 공장": "Felt Factory",
  "슈바베": "Schwabe",
+ "포격 {0}번": "Target {0}",
+ "미리 잡은 구역 (빠름)": "registered target (fast)",
+ "십자로 표시한 곳은 미리 잡아 둔 구역이다. 점선 안에 고폭탄을 요청하면 시사 없이 약 1/3의 시간에 떨어진다.": "Crosses mark registered targets. High explosive called inside the dashed circle lands in about a third of the time, with no ranging shots.",
 };
