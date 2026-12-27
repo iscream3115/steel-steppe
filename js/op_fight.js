@@ -11,7 +11,7 @@
     s_hq: { m: ['ppsh', 'mosin', 'mosin'] }, s_cohq: { m: ['ppsh', 'ppsh', 'mosin', 'mosin'] }, s_fo: { m: ['ppsh', 'mosin', 'mosin'] },
     s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, kv1: { c: 5 }, t34a: { c: 4 }, t70: { c: 2 }
   };
-  // NEAR: 사격으로 돕는 옆 거점의 전투 부대 수 한도. LATE: 옆 칸의 예비가 들어오는 시각(분). STOP: 공격 쪽이 들어온 병사의 이만큼을 잃으면 공격을 그친다. 셋 다 사료가 아니라 재서 정한 추정이다 (research/battle-flow.md)
+  // NEAR: 사격으로 돕는 옆 거점의 전투 부대 수 한도. LATE: 옆 칸의 예비가 들어오는 시각(분). STOP: 공격 쪽의 뒤 물결이 모두 들어온 뒤에 병사의 이만큼을 잃었으면 공격을 그친다. 셋 다 사료가 아니라 재서 정한 추정이다 (research/battle-flow.md)
   // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 7.5cm 보병포와 76mm 연대포는 아직 전투에 나오지 않는다. 120mm 박격포는 4문마다 지도 밖 포병 한 포대로 보낸다
   const TEAM = [{ mg34: 'g_sq41', mor5: 'g_m50', mor8: 'g_m81', p37: 'g_pak36', p50: 'g_pak38', f88: 'g_88', stug: 'stug3b' }, { dp: 's_sq41', maxim: 's_mg', mor5: 's_m50', mor8: 's_m82', p45: 's_45', kv1: 'kv1', t34: 't34a', t70: 't70' }];
   const HQ = [['g_hq', 'g_cohq', 'g_fo'], ['s_hq', 's_cohq', 's_fo']], ARM = ['k98', 'mosin'], GUNW = { mg34: ['mg34', 'hmg34'], dp: ['dp28'] }, GUNS = [['a_105', 'a_150', 'a_81'], ['b_122', 'b_76', 'b_kat']];
