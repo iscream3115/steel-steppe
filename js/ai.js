@@ -25,12 +25,12 @@ class Commander {
     const us = sim.units.filter(u => u.s === this.s && u.st !== ST.OFF), groups = sim.groups.filter(g => g.s === this.s && !g.arr);
     const defend = sim.def === this.s; const inZ = x => x >= z0 + 3 && x <= z1 - 3;
     for (const u of us) u.put = 0;
-    if (sim.cfg.order && !defend) return this.lineUp(groups);
+    if (sim.cfg.order) return defend ? this.guardUp(groups) : this.lineUp(groups); // 수비는 js/defend.js
     if (defend) {
       const ap = []; const O = sim.objs; for (const o of O) for (let k = 0; k < 7; k++) ap.push([clamp(o.x + dir * this.r.range(120, 330), 5, m.W - 5), clamp(o.y + this.r.range(-200, 200), 5, m.H - 5)]);
       let oi = 0;
       for (const g of groups) {
-        const d0 = sim.D(sim.units[g.u[0]]), o = sim.cfg.order ? this.post(oi++, groups.length, d0) : O[(sim.cfg.big ? [0, 3, 1, 0, 2, 3, 0, 1, 2] : [0, 1, 0, 2, 0, 1])[oi++ % (sim.cfg.big ? 9 : 6)] % O.length], armor = d0.cls === 'veh';
+        const d0 = sim.D(sim.units[g.u[0]]), o = O[(sim.cfg.big ? [0, 3, 1, 0, 2, 3, 0, 1, 2] : [0, 1, 0, 2, 0, 1])[oi++ % (sim.cfg.big ? 9 : 6)] % O.length], armor = d0.cls === 'veh';
         for (const id of g.u) {
           const u = sim.units[id], d = sim.D(u), kind = sim.mvKind(u), back = armor ? 55 : d.mort ? 60 : 0, fwd = armor || d.mort || d.hq === 2 ? 0 : 26;
           if (sim.cfg.road === g.key) { const X = m.W * .52, q = m.roads[0].pts.reduce((a, c) => Math.abs(c[0] - X) < Math.abs(a[0] - X) ? c : a); sim.place(u, q[0], q[1], dir > 0 ? 0 : Math.PI); u.put = 1; u.keep = 1; continue; } // 길을 막고 선 전차
@@ -49,8 +49,6 @@ class Commander {
       });
     }
   }
-  // 작전에서 넘어온 전투의 수비: 다투는 칸의 가운데를 둘러싸고 두 줄로 선다. 화포와 박격포, 본부는 뒷줄
-  post(i, n, d) { const o = this.sim.objs[0], m = this.sim.map, f = this.s === GE ? 1 : -1, back = d.mort || d.hq === 2 ? -110 : d.cls === 'veh' ? -70 : i % 3 === 2 ? -45 : 50, y = ((i * 5 % n) + .5) / n - .5; return { x: clamp(o.x + f * back, 60, m.W - 60), y: clamp(o.y + y * 620, 50, m.H - 50) }; }
   // 공격: 저마다 온 쪽의 가장자리에 늘어선다. 옆에서 온 부대는 옆에 선다
   lineUp(groups) {
     const sim = this.sim, m = sim.map, E = {}; for (const g of groups) { const [a, e] = sim.side(g), k = a * 2 + e; (E[k] = E[k] || []).push(g); }
@@ -122,6 +120,7 @@ class Commander {
     const DG = sim.cfg.big ? yield* this.danger() : null, BW = Math.ceil(m.nx / 4), dg = DG ? (x, y) => DG[(Math.floor(clamp(y, 0, m.H - 1) / 32)) * BW + Math.floor(clamp(x, 0, m.W - 1) / 32)] : null; this.dg = dg;
     const risk = DG ? k => .9 * (1 - TT[m.t[k]].con) + 1.1 * Math.min(4, DG[(((k / m.nx) | 0) >> 2) * BW + ((k % m.nx) >> 2)]) : k => .9 * (1 - TT[m.t[k]].con);
     if (sim.cfg.order && defend && (sim.wd || this.lost())) { yield* this.pullOut(risk); return; }
+    if (sim.cfg.order && defend) { this.led = new Set(); yield* this.guard(risk, dir); return; }
     this.lift(); this.want = []; this.led = new Set(); // led: 이번에 명령을 정한 소대
     for (const gk in this.mem.goal) {
       const g = sim.groups[gk], us = g.u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (!us.length) continue;
@@ -167,6 +166,7 @@ class Commander {
     if (!u.tf && !seen.length && (d.sup || u.cls === 'veh' && u.he > 12 && !hold) && r.chance(.5)) { const c = E.filter(e => e.cls !== 'veh' && e.r < 35 && e.age < 45 && dist2d(e.x, e.y, u.x, u.y) < sim.range(u) * .8 && !sim.units.some(f => f.s === u.s && sim.alive(f) && dist2d(f.x, f.y, e.x, e.y) < 30)); if (c.length) { const e = r.pick(c); if (d.mort || sim.losP(u, e.x, e.y) > .06) { u.tf = { x: e.x, y: e.y, exp: sim.t + 35 }; return; } } }
     if (u.as || u.orders[0] && u.orders[0].k === 'storm') return;
     if (u.cls === 'inf' && this.assault(u, us, E)) return;
+    if (hold && sim.cfg.order && sim.def === this.s && u.cls !== 'veh') return this.stay(u, E, seen, risk);
     if (u.cls === 'gun' && u.orders.length && seen.some(e => e.cls === 'veh' || dist2d(e.x, e.y, u.x, u.y) < 700)) { sim.clear(u); return; } // 밀고 가다 적을 보면 그 자리에 편다
     const B = u.cls === 'inf' && !d.sup ? sim.bound(u) : null; if (B && this.led.has(u.g)) return; // 묶인 소대는 한 부대가 대표로 정해 함께 움직인다
     if ((B ? B.some(q => sim.units[q].orders.length) : u.orders.length) && r.chance(.75)) { if (B) this.led.add(u.g); return; }

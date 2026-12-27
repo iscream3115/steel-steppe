@@ -1,0 +1,34 @@
+// 수비 AI가 진지를 지키고, 적이 오는 쪽을 보고, 예비를 뚫린 곳에만 보내는가 (js/defend.js):  node tests/defend.js
+const G = require('./battle.js'), fs = require('fs'), { ST } = G, O = JSON.parse(fs.readFileSync(__dirname + '/order.json')); let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log(v ? 'OK  ' : '틀림', n); }, copy = o => JSON.parse(JSON.stringify(o)), dist = (a, b, c, d) => Math.hypot(a - c, b - d);
+const D = 1 - O.att, big = (n, pos) => { const o = copy(O), d = o.units.find(u => u.s === D); for (let i = 1; i < n; i++) { const c = copy(d); c.id += 'b' + i; for (const g of c.groups) for (const e of g.u) e.id += 'b' + i; o.units.push(c); } for (const u of o.units) { if (u.s === D) for (const g of u.groups) g.w = 0; else if (pos) u.pos = pos; } return o; };
+const make = o => { const s = new G.Sim(G.Sim.fromOrder(o)), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start(); return [s, C]; }, mine = s => s.units.filter(u => u.s === D && s.active(u)), sq = s => mine(s).filter(u => u.cls === 'inf' && !s.D(u).mort && !s.D(u).hq && !s.D(u).sup && !s.D(u).fo), step = (s, n) => { for (let i = 0; i < n * 10 && !s.over; i++) s.step(); };
+const face = (s, a) => { const o = s.objs[0], L = sq(s).filter(u => s.groups[u.g].df === 1); return L.filter(u => (u.x - o.x) * Math.cos(a) + (u.y - o.y) * Math.sin(a) > 0).length / L.length; };
+{ // 적이 오는 쪽을 본다
+  const N = [768, 256], S = [768, 1280], [a] = make(big(3, N)), [b] = make(big(3, S)); ok('북쪽에서 오면 북쪽에 선다', face(a, -Math.PI / 2) > .75); ok('남쪽에서 오면 남쪽에 선다', face(b, Math.PI / 2) > .75);
+  const o = big(3, N), A = o.units.filter(u => u.s !== D); if (A.length > 1) A[1].pos = S; else { const c = copy(A[0]); c.id += 'x'; c.pos = S; for (const g of c.groups) for (const e of g.u) e.id += 'x'; o.units.push(c); } const [c] = make(o), y = c.objs[0].y, L = sq(c).filter(u => c.groups[u.g].df === 1); ok('두 쪽에서 오면 두 쪽에 나눠 선다', L.some(u => u.y < y - 60) && L.some(u => u.y > y + 60));
+  ok('갈 수 있는 자리에 선다', [a, b, c].every(s => mine(s).every(u => s.map.mv(s.map.ci(u.x, u.y), s.mvKind(u)))));
+  const m = mine(a).filter(u => a.D(u).mort && a.D(u).mort !== 'm50g'); ok('박격포는 목표의 뒤에 있다', m.length && m.every(u => u.y > a.objs[0].y - 20)); ok('예비가 있다', a.groups.some(g => g.s === D && g.df === 2)); ok('미리 잡은 구역은 적이 오는 쪽이다', a.trp[D].length >= 3 && a.trp[D].every(p => p[1] < a.objs[0].y));
+}
+{ // 작은 수비대는 거점으로 묶인다
+  const [s] = make(O), o = s.objs[0], n = s.units.filter(u => u.s === D).reduce((a, u) => a + u.men.length, 0); ok(`작은 수비대(${n}명)는 목표에 묶인다`, n < G.DEF.small && sq(s).every(u => dist(u.x, u.y, o.x, o.y) < o.r) && !mine(s).some(u => u.post2) && !s.groups.some(g => g.s === D && g.df === 2));
+}
+{ // 적이 보이지 않으면 아무도 움직이지 않는다
+  const [s, C] = make(big(3)), P = mine(s).map(u => [u, u.x, u.y]); for (const u of s.units) if (u.s !== D) { u.x = s.groups[u.g].s ? 1500 : 30; u.supp = 0; } for (const b of s.batt) b.left = 0; s.missions = []; for (let m = 0; m < 3; m++) { C[D].think(); step(s, 60); }
+  const q = P.filter(([u]) => s.alive(u) && u.cls !== 'veh'); ok('3분 뒤에도 처음 자리에 있다', q.length > 20 && q.filter(([u, x, y]) => dist(u.x, u.y, x, y) < 25).length > q.length * .95);
+}
+{ // 구멍이 나면 예비만 그리로 간다
+  const [s, C] = make(big(3)), o = s.objs[0], L = sq(s).filter(u => s.groups[u.g].df === 1), v = L.sort((p, q) => dist(q.x, q.y, o.x, o.y) - dist(p.x, p.y, o.x, o.y)).find(u => !u.post2), at = v.post, res = s.groups.filter(g => g.s === D && g.df === 2).flatMap(g => g.u.map(i => s.units[i])); C[D].think(); ok('뚫리지 않으면 예비는 기다린다', res.every(u => !u.orders.length));
+  for (const m of v.men) m.ok = 0; v.st = ST.DEAD; const e = s.units.filter(u => u.s !== D && u.cls === 'inf' && s.active(u)).slice(0, 2); for (const u of e) { u.x = at[0]; u.y = at[1]; } C[D].think(); ok('모르는 적에게는 반응하지 않는다', res.every(u => !u.orders.length));
+  for (const u of e) s.known[D][u.id] = { x: u.x, y: u.y, lv: 2, seen: s.t, r: 0 }; C[D].think(); const go = res.filter(u => u.orders.length); ok('예비가 구멍으로 간다', go.length > 0 && go.every(u => { const p = s.lastPt(u); return dist(p[0], p[1], at[0], at[1]) < dist(u.x, u.y, at[0], at[1]) && dist(p[0], p[1], at[0], at[1]) < 100; })); ok('앞줄은 자리를 지킨다', L.filter(u => s.alive(u) && u.orders.length && !u.post2).length <= L.length / 3);
+}
+{ // 미리 잡은 구역
+  const o = big(3); if (!o.arty.some(a => a.s === D)) o.arty.push({ s: D, k: D ? 'b_122' : 'a_105' }); const [s, C] = make(o), i = s.batt.findIndex(b => b.s === D), p = s.trp[D][0], f = mine(s).find(u => s.D(u).fo); s.missions = []; for (const b of s.batt) b.busy = 0;
+  s.callArty(i, f.id, p[0] + 10, p[1], 60, 12, 0); const a = s.missions.pop(); s.batt[i].busy = 0; s.callArty(i, f.id, p[0], p[1] + 100, 60, 12, 0); const b = s.missions.pop(); s.batt[i].busy = 0; ok('미리 잡은 구역은 시사 없이 빨리 떨어진다', a.st === 2 && b.st === 0 && a.tn < b.tn * .5);
+  s.known[D] = {}; C[D].barrage([]); ok('아는 적이 없으면 쏘지 않는다', !s.missions.length); const E = s.units.filter(u => u.s !== D && u.cls === 'inf' && u.men.length > 6).slice(0, 5).map(u => ({ u, x: p[0], y: p[1], n: 10 })); C[D].barrage(E); ok('적이 모이면 그 구역을 쏜다', s.missions.length === 1 && dist(s.missions[0].x, s.missions[0].y, p[0], p[1]) < 1);
+  const c = G.Sim.load(s.save()); ok('저장', JSON.stringify(c.trp) === JSON.stringify(s.trp) && c.units.every((u, k) => JSON.stringify(u.post) === JSON.stringify(s.units[k].post)) && c.groups.every((g, k) => g.df === s.groups[k].df));
+  for (const u of c.units) { delete u.post; delete u.post2; } for (const g of c.groups) delete g.df; delete c.trp; const P = mine(c).map(u => [u, u.x, u.y]), K = new G.Commander(c, D); K.think(); ok('예전 저장: 지금 자리를 지킨다', P.every(([u, x, y]) => u.cls === 'veh' || !u.orders.length && u.post && dist(u.post[0], u.post[1], x, y) < 1));
+}
+{ // 시나리오의 배치는 그대로 예전 것을 쓴다
+  const s = new G.Sim(Object.assign({}, G.SCENARIOS[0], { rs: 1 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); s.start(); C.forEach(c => c.think()); ok('시나리오에서는 꺼져 있다', !s.trp && !s.units.some(u => u.post));
+}
+process.exit(bad ? 1 : 0);
