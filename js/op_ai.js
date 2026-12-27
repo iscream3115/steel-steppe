@@ -21,7 +21,7 @@
       // AI도 플레이어처럼 한 턴 먼저 정한 목표만 공격한다
       const was = S.aim[a.g] || [], next = []; let hit = 0;
       for (const e of E) {
-        const A = able.filter(u => near(u, e) === 1), id = this.i(e.x, e.y); if (!A.length || next.includes(id)) continue; const sup = full && shots > 0 ? Math.min(3, shots) : 0, w = this.guess(A, e.x, e.y, sup); if (!w || w.r < (a.min || .4)) continue; // min: 이만큼 유리하지 않으면 지켜보기만 하는 축
+        const A = able.filter(u => near(u, e) === 1), id = this.i(e.x, e.y); if (!A.length || next.includes(id)) continue; const sup = full && shots > 0 ? Math.min(3, shots) : 0, w = this.guess(A, e.x, e.y, sup); if (!w || a.hold || w.r < (a.min || .4)) continue; // hold: 마주 보고 지키기만 하는 축. min: 이만큼 유리하지 않으면 지켜보기만 하는 축
         if (next.length < 3) next.push(id); if (this.night || S.turn < (this.d.h0 || 0) || S.turn > 0 && !was.includes(id) || hit && S.turn > 1) continue;
         for (const u of A) this.order(u, e.x, e.y, 1); for (let i = 0; i < sup; i++) { fire.push(id); shots--; } done = true; hit++;
       }
