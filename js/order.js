@@ -27,9 +27,11 @@ Object.assign(Sim.prototype, {
   // 적이 온 가장자리들. 옆 거점은 전장에 처음부터 있던 부대라 뺀다
   from(s) { return new Set(this.groups.filter(g => g.s !== s && !g.fix).map(g => this.side(g).join())); },
   // 공격 그치기(order.stop): 들어온 병사 가운데 이 비율이 쓰러지거나 달아났고 목표를 차지하지 못했으면 공격이 멈춘다. 승무원과 아직 안 온 물결은 세지 않는다
+  // 뒤에 올 보병이 남아 있으면 그치지 않는다(사용자가 정함). 모두 들어온 뒤에 들어온 병사 전체로 센다
   // AI의 공격이면 전투가 끝난다. 플레이어의 공격이면 sim.halt에 적기만 하고, 물을지는 화면이 정한다
+  more(s) { return this.groups.some(g => g.s === s && g.u.some(i => { const u = this.units[i]; return u.men.length && u.st === ST.OFF && (g.w && !g.in || u.arr < 1e6); })); }, // 아직 들어올 보병이 있는가. 차례를 기다리는 물결은 arr가 1e6이라 g.in으로 가린다
   stall() {
-    const o = this.cfg.order, a = o.att, g = this.objs[0]; if (!o.stop || this.halt || this.over || this.wd || this.t < ORD.stop || g.own === a) return; let n0 = 0, k = 0; const at = [0, 0];
+    const o = this.cfg.order, a = o.att, g = this.objs[0]; if (!o.stop || this.halt || this.over || this.wd || this.t < ORD.stop || g.own === a || this.more(a)) return; let n0 = 0, k = 0; const at = [0, 0];
     for (const u of this.units) { if (!u.men.length || u.st === ST.OFF) continue; const n = this.alive(u) && u.st < ST.PANIC || u.st === ST.RIDE ? this.nOK(u) : 0; if (dist2d(u.x, u.y, g.x, g.y) < g.r) at[u.s] += n; if (u.s === a) { n0 += u.men.length; k += n; } }
     if (n0 - k <= n0 * o.stop || at[a] > at[1 - a]) return; // 목표 안에서 이미 더 많으면 거의 이긴 것이다
     this.halt = { s: a, n0, n: n0 - k }; if (o.me !== a) { this.over = { why: TR`${SIDE[a].name}이 들어온 보병의 절반을 잃고 공격을 그쳤다`, lose: a, halt: 1 }; for (const q of this.objs) q.own = 1 - a; }
@@ -37,7 +39,7 @@ Object.assign(Sim.prototype, {
   // 싸우는 부대가 처음보다 줄면 다음 묶음이 들어온다
   waves() {
     if (this.wd) this.leave(); this.stall();
-    for (const g of this.groups) if (g.rsv && !g.in) { if (this.wd && this.wd.s === g.s) { g.in = 1; for (const i of g.u) this.units[i].arr = 1e6; } else if (this.t >= (g.arr - 1) * TURN) { g.in = 1; this.ev('msg', { s: g.s, m: TR`증원 도착: ${g.n}` }); } } // 자리가 비었는지와 상관없이 온다. 물러나는 중이면 오지 않는다
+    for (const g of this.groups) if (g.rsv && !g.in) { if (this.wd && this.wd.s === g.s) { g.in = 1; for (const i of g.u) this.units[i].arr = 1e6; } else if (this.t >= (g.arr - 1) * TURN) g.in = 1; } // 자리가 비었는지와 상관없이 온다. 물러나는 중이면 오지 않는다
     for (const s of [0, 1]) {
       if (this.wd && this.wd.s === s) continue;
       const G = this.groups.filter(g => g.s === s && g.w && !g.in && !g.rsv).sort((a, b) => a.w - b.w); if (!G.length) continue; const n = this.units.filter(u => u.s === s && (this.active(u) && u.st < ST.PANIC || u.st === ST.RIDE) && !this.fixed(u) && !this.groups[u.g].rsv).length;
