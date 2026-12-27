@@ -348,6 +348,7 @@ LANGS.en = {
  "철조망에 막혔다": "Blocked by wire",
  "지뢰밭이다!": "Minefield!",
  "지뢰! 궤도 파손": "Mine! Track broken",
+ "승무원 부상": "Crewman wounded",
  "승무원 파편상": "Crew hit by fragments",
  "파편 관통": "Fragments penetrated",
  "포를 버림": "Gun abandoned",
