@@ -121,6 +121,56 @@ const WALL_N = 8, WALL_GLSL = `uniform highp sampler2DArray uBm,uBn;
 // 재질 하나를 읽는다. q: 표면 위 자리(m), s: 무늬 한 장의 크기(m). 색은 평균 대비로 곱하고, 기울기는 T 에 쌓는다
 void wl(float l,vec2 q,float s,float kn,float k,inout vec3 c,inout vec2 T,inout float ro,inout float ao){vec3 p=vec3(q/s,l);vec4 a=texture(uBm,p),n=texture(uBn,p);c=mix(c,c*a.rgb/textureLod(uBm,vec3(.5,.5,l),12.).rgb,k);T=mix(T,(n.xy*2.-1.)*kn,k);ro=mix(ro,n.b,k);ao*=mix(1.,n.a,k*.5);}
 `;
+// 집: 가까운 집만 자세한 모형을 그때그때 만들고, 먼 집은 단순한 모형을 한 묶음으로 그린다. 그림자(가장 가까운 단 빼고)와 물에 비친 모습은 늘 단순한 모형이다
+const half = (() => { const f = new Float32Array(1), u = new Uint32Array(f.buffer); return v => { f[0] = v; const x = u[0], e = (x >> 23 & 255) - 112; return e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; }; })();
+class Houses {
+  static D = 160; // 자세한 모형을 쓰는 거리(m, 배율을 셈한 값). 낮은 품질은 .6배, 세로 900줄이 넘는 화면은 1.5배까지
+  static CAP = 2e6; // 간직하는 자세한 모형의 정점 수 (정점 하나에 40바이트). 넘으면 오래 안 본 집부터 버린다
+  constructor(R, map, seed) {
+    this.R = R; this.seed = seed; this.map = map; this.nv = 0; this.t = 0; this.eye = null; const gl = R.gl, S = 56, mo = v => { let q = 0; for (let i = 0; i < 16; i++) q |= (v[0] >> i & 1) << i * 2 | (v[1] >> i & 1) << i * 2 + 1; return q; };
+    this.L = map.bld.map(b => { map.wins(b); return { b, id: b.id, op: 0, bk: 0, ct: 99, f: 0, w: null, r: null, dead: 0, occ: 0, see: 0, sw: null, sr: null }; });
+    // 가까운 집끼리 잇달아 놓으면 이어진 구간이 길어져 적은 호출로 그린다
+    const O = this.O = this.L.slice().sort((p, q) => mo([p.b.x >> 6, p.b.y >> 6]) - mo([q.b.x >> 6, q.b.y >> 6]) || p.id - q.id); let nv = 0, ni = 0; const P = [];
+    for (const h of O) { const m = buildHouse(h.b, seed, 0, 99, 1); for (const k of ['w', 'r']) { const q = this.pack(h, m[k]), pad = k === 'w' ? 4 : 0, s = { v0: nv, i0: ni, nv: q.n + pad * 4, ni: q.I.length + pad * 6 }; h['s' + k] = s; P.push([s, q]); nv += s.nv; ni += s.ni; } }
+    if (!O.length) return; const V = new Uint8Array(nv * S), I = new Uint32Array(ni); for (const [s, q] of P) { V.set(new Uint8Array(q.V), s.v0 * S); for (let i = 0; i < q.I.length; i++) I[s.i0 + i] = q.I[i] + s.v0; }
+    const B = this.low = { sub: (sh, F, rf) => this.sub(sh, F, rf), vao: gl.createVertexArray(), ib: gl.createBuffer(), own: 1, m: { b: gl.createBuffer(), n: 0 }, n: 1, cast: 1, hide: 0, ver: 0, dirty: 0, id: 1e6, c: null };
+    gl.bindVertexArray(B.vao); gl.bindBuffer(gl.ARRAY_BUFFER, B.m.b); gl.bufferData(gl.ARRAY_BUFFER, V, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
+    for (const [l, n, t, nm, o] of [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [2, 4, gl.HALF_FLOAT, false, 16], [3, 4, gl.SHORT, false, 24], [5, 4, gl.SHORT, false, 32], [4, 4, gl.FLOAT, false, 40]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, nm, S, o); }
+    gl.bindVertexArray(null); R.stat.push(B);
+  }
+  // 정점 10 float 을 56바이트로 줄이고 제 집의 자리를 붙인다. 네모는 정점 넷으로 그린다
+  pack(h, v) {
+    const N = v.length / 10, E = [], I = []; for (let i = 0; i < N; i += 3) { const a = i * 10, b = E.length; let q = i + 6 <= N; for (let k = 0; q && k < 10; k++) q = v[a + k] === v[a + 30 + k] && v[a + 20 + k] === v[a + 40 + k]; if (q) { E.push(i, i + 1, i + 2, i + 5); I.push(b, b + 1, b + 2, b, b + 2, b + 3); i += 3; } else { E.push(i, i + 1, i + 2); I.push(b, b + 1, b + 2); } }
+    const V = new ArrayBuffer(E.length * 56), D = new DataView(V), b = h.b, c = Math.round(Math.cos(b.yaw)), s = Math.round(Math.sin(b.yaw));
+    E.forEach((e, i) => { const p = i * 56, a = e * 10; for (let k = 0; k < 3; k++) { D.setFloat32(p + k * 4, v[a + k], true); D.setInt8(p + 12 + k, Math.round(v[a + 3 + k] * 127)); } for (let k = 0; k < 4; k++) D.setUint16(p + 16 + k * 2, half(v[a + 6 + k]), true); [c, 0, -s, b.x, s, 0, c, b.y].forEach((q, k) => D.setInt16(p + 24 + k * 2, q, true)); [0, 1, 0, b.z].forEach((q, k) => D.setFloat32(p + 40 + k * 4, q, true)); });
+    return { V, I, n: E.length };
+  }
+  // 유리를 걷어내거나 벽을 뚫은 집은 단순한 모형도 제자리에서 고친다
+  relow(h) { const gl = this.R.gl, B = this.low, s = h.sw, q = this.pack(h, buildHouse(h.b, this.seed, h.op, 99, 1).w), n = Math.min(q.I.length, s.ni), I = new Uint32Array(s.ni).fill(s.v0); if (q.n > s.nv) return; for (let i = 0; i < n; i++) I[i] = q.I[i] + s.v0; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, B.m.b); gl.bufferSubData(gl.ARRAY_BUFFER, s.v0 * 56, new Uint8Array(q.V)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.ib); gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, s.i0 * 4, I); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); B.ver++; }
+  // 그릴 구간 [시작, 개수, ...]. 먼 그림자와 비침에는 모든 집, 화면과 가까운 그림자에는 자세한 모형이 아직 다 나타나지 않은 집
+  sub(sh, F, rf) {
+    const o = [], all = sh > 1 || rf; let e = -1; const add = s => { if (e === s.i0) o[o.length - 1] += s.ni; else o.push(s.i0, s.ni); e = s.i0 + s.ni; };
+    for (const h of this.O) { if (h.dead || !all && h.w && h.f >= 1) continue; const b = h.b, y = b.z + 5; if (F.some(p => p[0] * b.x + p[1] * y + p[2] * b.y + p[3] < -h.b.rad)) continue; add(h.sw); if (!h.occ) add(h.sr); } return o;
+  }
+  make(h) { const R = this.R, b = h.b; b.brN = h.bk; const m = buildHouse(b, this.seed, h.op, h.ct), mk = v => { if (!v.length) return null; const q = R.batch(R.mesh(v), true); q.own = 1; q.det = 1; q.c = [b.x, b.z + 5, b.y, 26, 0]; R.putYaw(q, b.x, b.z, b.y, b.yaw, 1, [1, 1, 1, 5.49]); return q; }; h.w = mk(m.w); h.r = mk(m.r); h.nv = (m.w.length + m.r.length) / 10; this.nv += h.nv; h.f = 0; }
+  free(h) { for (const k of ['w', 'r']) if (h[k]) { this.R.drop(h[k]); h[k] = null; } this.nv -= h.nv; h.f = 0; }
+  // 병사가 들어가 지붕을 걷은 집은 안이 들여다보이므로 두 배 먼 곳까지 자세히 그린다
+  // 매 프레임: 상태를 맞추고, 가까워진 집의 자세한 모형을 몇 채씩 만들어 점점이 섞어 가며 바꾼다
+  update(tm, occ, cut, fell) {
+    if (!this.low) return; const R = this.R, eye = R.eye, now = performance.now(), dt = clamp((now - this.t) / 1000, 0, .1), F = R.planes(R.VP), k = R.zk / (R.q > 0 ? 1 : .6) / clamp(R.ch / 900, 1, 1.5), D = Houses.D, J = !this.eye || Math.hypot(eye[0] - this.eye[0], eye[1] - this.eye[1], eye[2] - this.eye[2]) > 80; const Q = []; this.t = now;
+    for (const h of this.L) {
+      const b = h.b, dead = b.dead && tm >= b.dead ? 1 : 0, oc = occ.has(h.id) ? 1 : 0; if (dead !== h.dead || oc !== h.occ) { h.dead = dead; h.occ = oc; this.low.ver++; } if (dead) { fell(b); if (h.w) this.free(h); continue; }
+      const op = h.op | (occ.get(h.id) || 0), ct = cut[h.id] ?? 99, bk = b.br ? b.br.filter(q => tm >= q[2]).length : 0, wall = op !== h.op || bk !== h.bk;
+      if (wall || ct !== h.ct) { h.op = op; h.ct = ct; h.bk = b.brN = bk; if (wall) this.relow(h); if (h.w) { const v = buildHouse(b, this.seed, op, ct).w; this.nv += v.length / 10 - h.w.m.n; h.nv += v.length / 10 - h.w.m.n; R.remesh(h.w, new Float32Array(v)); } }
+      if (!b.rad) b.rad = Math.hypot(b.w, b.h, b.fl) * CELL / 2 + 7; const d = Math.max(0, Math.hypot(b.x - eye[0], b.z + 3 - eye[1], b.y - eye[2]) - Math.max(b.w, b.h) * CELL / 2) * k, far = oc ? 2 : 1, on = ct < 99 || d < D * far * (h.f ? 1.08 : 1); h.d = d / far; if (ct < 99 && !h.w) { this.make(h); h.f = 1; } if (on) h.see = now;
+      if (d < D * far * 1.25 && !h.w) { const v = !F.some(p => p[0] * b.x + p[1] * (b.z + 5) + p[2] * b.y + p[3] < -b.rad); if (v || d < D && Math.hypot(b.x - eye[0], b.y - eye[2]) < D * 1.25) Q.push([(v ? 0 : 1e4) + d, h]); }
+      if (!h.w) continue; const f = clamp(h.f + (on ? dt : -dt) * 4, 0, 1), g = J || ct < 99 ? +on : f; if (g !== h.f || h.nw) { h.f = g; h.nw = 0; for (const q of [h.w, h.r]) if (q) { q.d[15] = g < 1 ? 5.49 * (1 - g) + 5 * g : 5; q.dirty = 1; } } h.w.hide = !h.f; if (h.r) h.r.hide = !h.f || oc;
+    }
+    Q.sort((a, b) => a[0] - b[0]); const lim = !this.eye ? 1e9 : J ? 12 : 2; for (const [q, h] of Q) { if (performance.now() - now > lim) break; this.make(h); h.see = now; h.nw = 1; if (J && q % 1e4 < D * (h.occ ? 2 : 1)) h.f = 1; h.w.hide = !h.f; if (h.r) h.r.hide = !h.f || h.occ; if (h.f) for (const q of [h.w, h.r]) if (q) q.d[15] = 5; }
+    if (this.nv > Houses.CAP) for (const h of this.L.filter(h => h.w && !h.f && h.d > D * 1.3).sort((a, b) => a.see - b.see)) { if (this.nv <= Houses.CAP) break; this.free(h); }
+    this.eye = eye.slice();
+  }
+}
 // 비침 그림: 카메라가 보는 곳에서 둘러본 하늘, 땅, 숲, 건물을 작은 큐브에 담는다. 한 프레임에 한 면씩만 다시 그린다
 class Mirror {
   constructor(R) {
