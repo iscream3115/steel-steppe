@@ -66,7 +66,7 @@ Object.assign(Sim.prototype, {
   coyOut(gi) { const g = this.groups[gi], c = g.co; delete g.co; delete g.coy; if (c) for (const q of this.groups) if (q.coy && q.co && q.co.id === c.id) { q.coy.P = q.coy.P.filter(i => i !== gi); q.coy.plan.ps = q.coy.plan.ps.filter(p => p.g !== gi); } },
   // 함께 공격할 소대: 같은 작전 부대의 소총소대를 셋씩 묶고, 하나만 남으면 앞 중대에 붙인다
   coy(u) {
-    if (!this.bound(u)) return null; const G = this.groups, me = G[u.g], L = G.map((g, i) => i).filter(i => G[i].s === me.s && G[i].op === me.op && G[i].u.some(q => PLT.of.has(this.units[q].k))), C = []; for (let i = 0; i < L.length; i += 3) C.push(L.slice(i, i + 3)); if (C.length > 1 && C[C.length - 1].length === 1) C[C.length - 2].push(...C.pop());
+    if (this.fixed(u) || !this.bound(u)) return null; const G = this.groups, me = G[u.g], L = G.map((g, i) => i).filter(i => G[i].s === me.s && G[i].op === me.op && G[i].u.some(q => PLT.of.has(this.units[q].k))), C = []; for (let i = 0; i < L.length; i += 3) C.push(L.slice(i, i + 3)); if (C.length > 1 && C[C.length - 1].length === 1) C[C.length - 2].push(...C.pop());
     const r = C.find(c => c.includes(u.g)).filter(i => this.squads(i).some(q => q.st < ST.PANIC)); return r.length > 1 ? r : null;
   },
   // form 0 나란히, 1 뒤에 하나(넷이면 둘). swap: 좌우 바꾸기
