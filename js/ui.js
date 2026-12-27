@@ -130,10 +130,12 @@ const Flow = {
   start() { for (const q of this.due()) Game.toast(TR`옆 칸의 예비가 ${q.t}분에 도착할 예정입니다`, 9); },
   // 예비가 들어올 가장자리의 자리와 안쪽을 가리키는 끝: [[x, y], [x, y]]
   gate(g, l) { const s = Game.sim, M = s.map; if (!g.pos || !s.side) return null; const [a, e] = s.side(g), k = clamp(g.pos[1 - a], 20, (a ? M.W : M.H) - 20), at = d => { const v = e ? (a ? M.H : M.W) - d : d; return a ? [k, v] : [v, k]; }; return [at(4), at(4 + l)]; },
+  // 예비가 온 뒤 1분 안에 한 번 알린다. 전투의 알림은 그 턴의 맨 끝에 나와, 재생을 건너뛰면 놓친다
+  came() { const G = Game, s = G.sim; if (!s.cfg.order) return; if (this.sm !== s) { this.sm = s; this.said = new Set(); } const L = s.cfg.order.units.filter(u => u.late && u.s === G.side && s.t >= u.late * TURN && s.t < (u.late + 1) * TURN && !this.said.has(u.id) && s.groups.some(g => g.op === u.id && g.u.some(i => s.units[i].st !== ST.OFF))); for (const u of L) this.said.add(u.id); if (L.length) G.toast(TR`도착한 예비: ${L.map(u => u.n).join(', ')}`, 9); },
   // 플레이어의 공격이 멈추면 한 번만 묻는다. 묻기만 하고 끝내지 않으므로, 창을 닫으면 공격을 계속한다
   ask() {
-    const G = Game, s = G.sim, h = s.halt; if (!h || h.ask || h.s !== G.side || s.over || !s.cfg.order) return; h.ask = 1; if (G.phase === 'rt') { G.paused = true; UI.turn(); }
-    const m = UI.modal(`<section class="p dlg" role="dialog"><h2>${TR('공격이 멈췄다')}</h2><p>${TR`들어온 보병 ${h.n0}명 가운데 ${h.n}명을 잃었습니다. 공격을 그치면 이번 턴의 전투가 끝나고, 다음 턴에 다시 칠 수 있습니다.`}</p><button class="stamp" id="h1">${TR('공격을 그친다')}</button><div class="go"><button class="slipb" data-x>${TR('계속 공격한다')}</button></div></section>`);
+    this.came(); const G = Game, s = G.sim, h = s.halt; if (!h || h.ask || h.s !== G.side || s.over || !s.cfg.order) return; h.ask = 1; if (G.phase === 'rt') { G.paused = true; UI.turn(); }
+    const m = UI.modal(`<section class="p dlg" role="dialog"><h2>${TR('공격이 멈췄다')}</h2><p>${TR`들어온 보병 ${h.n0}명 가운데 ${h.n}명이 쓰러지거나 달아났습니다. 공격을 그치면 이번 턴의 전투가 끝나고, 다음 턴에 다시 칠 수 있습니다.`}</p><button class="stamp" id="h1">${TR('공격을 그친다')}</button><div class="go"><button class="slipb" data-x>${TR('계속 공격한다')}</button></div></section>`);
     m.querySelector('#h1').onclick = () => { s.cfg.out = 1; s.over = s.over || { why: '', halt: 1 }; s.rep = 1; G.report(); };
   },
   // 보고서에 적는 까닭

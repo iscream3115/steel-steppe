@@ -1370,7 +1370,7 @@ LANGS.en = {
  "옆 거점의 부대입니다. 자리를 옮길 수 없고, 제자리에서 사격으로 돕습니다.": "From the next strongpoint. It cannot move, but supports you with fire from where it stands.",
  "옆 칸의 예비가 {0}분에 도착할 예정입니다": "The neighbouring reserve is due at minute {0}",
  "공격이 멈췄다": "The attack has stalled",
- "들어온 보병 {0}명 가운데 {1}명을 잃었습니다. 공격을 그치면 이번 턴의 전투가 끝나고, 다음 턴에 다시 칠 수 있습니다.": "{1} of the {0} infantry committed are lost. If you call off the attack, this turn's battle ends and you can attack again next turn.",
+ "들어온 보병 {0}명 가운데 {1}명이 쓰러지거나 달아났습니다. 공격을 그치면 이번 턴의 전투가 끝나고, 다음 턴에 다시 칠 수 있습니다.": "{1} of the {0} infantry committed are down or have fled. If you call off the attack, this turn's battle ends and you can attack again next turn.",
  "공격을 그친다": "Call off the attack",
  "계속 공격한다": "Press on",
  "{0}이 들어온 보병의 절반을 잃고 공격을 그쳤다": "{0}: attack called off after losing half the infantry committed",
