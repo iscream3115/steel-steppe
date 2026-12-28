@@ -63,10 +63,10 @@ class Obst {
   wet(x, y) { const t = this.map.type(x, y); return t === T.WATER || t === T.BLDG || t === T.BRIDGE || t === T.ICE; }
   // 전차에 눌린 길인가. 낸 방법(by)이 없으면 폭으로 안다: 3m 는 궤도, 1.5m 는 손, 4m 는 폭약
   static flat(g) { return g.by ? g.by === 'tank' : Math.abs(g.w - 3) < .01; }
-  // 철조망 한 토막을 다시 놓는다. A: 지금 열려 있는 길
+  // 철조망 한 토막을 다시 놓는다. A: 지금 열려 있는 길. 줄이 앞뒤로 흔들리는 폭은 15cm 다: 넘는 병사가 줄 사이(43cm)를 딛으므로 더 크면 발이 줄에 겹친다
   lay(e, q, A) {
     const R = this.R, g = e.g, W1 = [1, 1, 1, 0], hf = R.hf, wc = this.wc; for (const k in q.b) q.b[k].n = 0; for (const k of ['end', 'flat']) if (q.b[k]) q.b[k].n = 0;
-    const need = k => q.b[k] || (e.B.push(q.b[k] = this.batch(k, q.c, [0, 130, 0], 0)), q.b[k]), P = (r, i) => { const w = i > 0 && i < e.nb, d = (r - (e.rows - 1) / 2) * e.st + (hash2(i, r * 5 + 1, e.seed) - .5) * .5, [x, y] = g.at(e.sq(i) + (w ? (hash2(i, r * 5 + 2, e.seed) - .5) * .66 / g.len : 0) , d); return [x, hf(x, y), y]; };
+    const need = k => q.b[k] || (e.B.push(q.b[k] = this.batch(k, q.c, [0, 130, 0], 0)), q.b[k]), P = (r, i) => { const w = i > 0 && i < e.nb, d = (r - (e.rows - 1) / 2) * e.st + (hash2(i, r * 5 + 1, e.seed) - .5) * .15, [x, y] = g.at(e.sq(i) + (w ? (hash2(i, r * 5 + 2, e.seed) - .5) * .66 / g.len : 0) , d); return [x, hf(x, y), y]; };
     const put = (k, a, b, s = 1) => { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1, t = this.map.type((a[0] + b[0]) / 2, (a[2] + b[2]) / 2); R.put(q.b[k] || need(k), a[0], a[1], a[2], d, [0, s, 0], [-d[2] / l, 0, d[0] / l], 1, t === T.PLOW || t === T.ROAD || t === T.PAVED || t === T.RUBBLE || t === T.DITCH ? wc : this.wg); };
     for (let r = 0; r < e.rows; r++) for (let i = q.i; i < q.j; i++) {
       const a = P(r, i), b = P(r, i + 1), L = [e.sq(i) * g.len, e.sq(i + 1) * g.len], wa = this.wet(a[0], a[2]), wb = this.wet(b[0], b[2]), yaw = Math.atan2(b[2] - a[2], b[0] - a[0]), G = A.filter(v => v.q * g.len + v.w / 2 > L[0] && v.q * g.len - v.w / 2 < L[1]), sz = .94 + .12 * hash2(i, r * 5 + 3, e.seed);
