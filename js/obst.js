@@ -39,7 +39,7 @@ function buildObst(winter) {
 }
 class Obst {
   // wc: 줄의 색, wg: 풀밭의 줄(밝은 풀 위에서 보이게 어둡다), mw: 철조망을 친 2m 칸
-  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.ts = new WeakMap(); this.wk = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wk = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
   // 꺾은선 위의 비율 q 와 옆으로 벌어진 거리 d 를 자리로 바꾼다. 꺾이는 곳에서 줄이 끊기지 않게 모서리의 방향을 섞는다
   line(p) {
     const n = p.length, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const len = S[n - 1] || 1, sg = i => V3.norm([p[i + 1][0] - p[i][0], 0, p[i + 1][1] - p[i][1]]);
@@ -83,18 +83,12 @@ class Obst {
       if (lo > .06) put('end', a, mix(lo)); if (hi < .94) put('end', b, mix(hi)); for (const v of G) if (Obst.flat(v)) put('flat', mix(Math.max(0, (v.q * g.len - v.w / 2 - L[0]) / l)), mix(Math.min(1, (v.q * g.len + v.w / 2 - L[0]) / l)), hash2(i, r, 9) < .5 ? .8 : 1.2);
     }
   }
-  // 언제 끊겼는가. 엔진은 한 턴을 먼저 다 셈하므로, 적힌 것을 그대로 그리면 줄이 미리 끊겨 보인다. o.sc 와 o.wk 에는 시각이 없어 여기서 적어 둔다(엔진이 적어 주면 그것을 쓴다)
-  // 끊은 포탄의 구덩이(sim.craters)에 시각이 있으면 그것을, 없으면 처음 본 때의 엔진 시각을 쓴다. 가위는 낸 편만 알아야 하므로 일하는 부대로 편을 가리고, 모르면 그리지 않는다
+  // 엔진은 한 턴을 먼저 다 셈하므로, 적힌 것을 그대로 그리면 미리 열려 보인다. 철조망은 엔진이 줄마다 시각을 적는다(o.sc 의 네 번째 값, o.wk 와 gap 의 ts). 시각이 없는 옛 저장은 이미 끊긴 것으로 본다
+  // 지뢰밭은 튼 깊이(f)만 있으므로 언제 얼마나 텄는지 여기서 적어 둔다. 하는 편은 w.s 이고, 모르면 모두 보기에서만 그린다
   note(sim) {
     for (const o of sim.obs || []) {
-      if (!o.p || !o.sc && !o.wk && !this.wk.has(o.id)) continue; let g = null; const geo = () => g || (g = sim.obsGeo().L.find(v => v.o.id === o.id));
-      for (const c of o.sc || []) if (!this.ts.has(c)) { let t = c[3]; if (t === undefined && geo()) { t = sim.t; const C = sim.craters || []; for (let i = C.length - 1; i >= 0; i--) { const h = C[i], b = Math.abs(h.x - o.p[0][0]) < g.len + 9 && sim.obsLoc(g, h.x, h.y); if (b && Math.abs(b.q - c[0]) < .011 && Math.abs(b.v) < o.w / 2 + c[1]) { t = h.t; break; } } } this.ts.set(c, t); }
-      let W = this.wk.get(o.id); if (!W) this.wk.set(o.id, W = []);
-      for (const w of o.wk || []) {
-        let e = W.find(v => v.w === w); if (!e) W.push(e = { w, q: w.q, sd: w.sd, s: w.s, H: [], f: 0 }); const L = v => Math.abs(v - w.q) * (geo() ? g.len : 1) < 2.5, u = e.s === undefined || w.f !== e.f ? sim.units.find(v => v.br && v.br.id === o.id && v.br.q === w.q) : null;
-        if (e.s === undefined) { const v = u || sim.units.find(v => v.orders.some(d => d.ob === o.id && d.sd === w.sd && L(d.q))); if (v) e.s = v.s; } // 불러온 저장에서는 명령으로 안다
-        if (w.f !== e.f && (o.k === 'wire' || w.f - e.f > .2)) { const l = e.H.length ? e.H[e.H.length - 1][0] : 0; e.H.push([Math.max(l, u && u.br.by === 'cut' ? sim.t - u.br.t : sim.t), e.f = w.f]); }
-      }
+      if (!o.p || o.k === 'wire' || !o.wk && !this.wk.has(o.id)) continue; let W = this.wk.get(o.id); if (!W) this.wk.set(o.id, W = []);
+      for (const w of o.wk || []) { let e = W.find(v => v.w === w); if (!e) W.push(e = { w, q: w.q, sd: w.sd, s: w.s, H: [], f: 0 }); if (w.f - e.f > .2) e.H.push([sim.t, e.f = w.f]); }
       for (const e of W) if (e.end === undefined && !(o.wk || []).includes(e.w)) { const G = o.gap.find(v => Math.abs(v.q - e.q) < 2e-4); e.end = G ? G.t ?? 0 : sim.t; }
     }
   }
@@ -126,8 +120,10 @@ class Obst {
       if (!o.p || o.p.length < 2 || vs !== -1 && o.s !== vs && o.kt > tm) continue; seen.add(o.id); let e = this.L.get(o.id); if (!e) this.L.set(o.id, e = this.build(o, vs, sim)); e.o = o; if (e.off) { e.off = 0; for (const B of e.B) B.hide = 0; if (e.k === 'wire') this.W.tf?.clear(); }
       if (o.pop && o.k === 'ap') for (const p of o.pop) if (!(p[2] > tm)) this.pops.push([p[0], p[1], .5]); // 대전차 지뢰의 구덩이는 엔진의 탄흔(sim.craters)이 그린다
       const G = o.gap || []; let m = 1; if (e.lf !== o.left && e.br) { e.lf = o.left; e.br = e.br.map((_, i) => this.bare(e, sim, (e.sq(i) + e.sq(i + 1)) / 2)); e.mask = -1; for (const q of e.S) q.m = -1; } for (let i = 0; i < G.length; i++) if (!(G[i].t > tm)) m = Math.imul(m, 31) + i + 7 | 0;
-      const wire = o.k === 'wire', P = []; if (wire && o.sc) for (let i = 0; i < o.sc.length; i++) { const c = o.sc[i]; if (this.ts.get(c) > tm) continue; m = Math.imul(m, 31) + c[0] * 100 + c[2] | 0; P.push({ q: c[0] / e.g.len, w: c[1], b: c[2], by: 'shell' }); } // 포탄에 끊긴 줄은 누구에게나 보인다
-      for (const w of this.wk.get(o.id) || []) { if (vs !== -1 && w.s !== vs) continue; const f = this.done(w, tm); if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; if (!wire) { P.push({ q: w.q, w: o.k === 'at' ? 4 : 1.5, by: 'cut', v0: w.sd * e.dep / 2, v1: w.sd * (e.dep / 2 - f) }); continue; } let b = 0; for (let i = 0; i < f; i++) b |= 1 << (w.sd > 0 ? e.rows - 1 - i : i); P.push({ q: w.q, w: 1.5, b, by: 'cut' }); }
+      const wire = o.k === 'wire', P = []; if (wire && o.sc) for (let i = 0; i < o.sc.length; i++) { const c = o.sc[i]; if (c[3] > tm) continue; m = Math.imul(m, 31) + c[0] * 100 + c[2] | 0; P.push({ q: c[0] / e.g.len, w: c[1], b: c[2], by: 'shell' }); } // 포탄에 끊긴 줄은 누구에게나 보인다
+      // 가위로 끊은 줄. 하는 중이면 wk, 다 냈으면 gap 에 줄마다의 시각이 남는다. 남의 편이 하는 일은 obsFor 가 뺀다
+      if (wire) for (const w of (o.wk || []).concat(G.filter(v => v.ts && v.t > tm))) { const f = w.ts ? w.ts.filter(t => t <= tm).length : 0; if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; let b = 0; for (let i = 0; i < f; i++) b |= 1 << (w.sd > 0 ? e.rows - 1 - i : i); P.push({ q: w.q, w: 1.5, b, by: 'cut' }); }
+      else for (const w of this.wk.get(o.id) || []) { if (vs !== -1 && w.s !== vs) continue; const f = this.done(w, tm); if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; P.push({ q: w.q, w: o.k === 'at' ? 4 : 1.5, by: 'cut', v0: w.sd * e.dep / 2, v1: w.sd * (e.dep / 2 - f) }); }
       if (m === e.mask) continue; e.mask = m; const A = G.filter(v => !(v.t > tm)).concat(P);
       for (const q of e.S) { const a = e.sq(q.i) * e.g.len, b = e.sq(q.j) * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w + ',' + (v.b ?? '')).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A); if (e.k === 'ditch') this.ditch(e, A);
     }
