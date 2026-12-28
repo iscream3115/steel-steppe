@@ -212,7 +212,7 @@ const Fire = {
   open: 0,
   mine() { const G = Game; return G.sim.batt.map((b, i) => [b, i]).filter(q => q[0].s === G.side); },
   // 어느 부대의 포인가. 전투 명령서에 적혀 있을 때만 있다 (order.arty[].n)
-  from(i) { const s = Game.sim, o = s.cfg.order, k = s.batt.slice(0, i).filter(b => b.s === s.batt[i].s).length, a = o && o.arty.filter(q => q.s === s.batt[i].s)[k]; return a && a.k === s.batt[i].k && a.n || ''; },
+  from(i) { const s = Game.sim, o = s.cfg.order, k = s.batt.slice(0, i).filter(b => b.s === s.batt[i].s).length, a = o && o.arty.filter(q => q.s === s.batt[i].s)[k]; return a && a.k === s.batt[i].k && a.n ? TR.re(a.n) : ''; },
   // 요청할 수 있는 부대. 빨리 부를 수 있는 쪽부터
   can() { const G = Game, s = G.sim; return s.units.filter(u => u.s === G.side && s.active(u) && (s.D(u).fo || s.D(u).hq)).sort((a, b) => this.slow(s.D(a)) - this.slow(s.D(b)) || a.id - b.id); },
   slow: D => ({ 2: .75, 1: 1 }[D.fo] || 1.4),
@@ -229,7 +229,7 @@ const Fire = {
   panel(sp) {
     const G = Game, s = G.sim, el = $('#art'); if (el.contains(document.activeElement)) return; const B = this.mine(), C = this.can(), who = sp || C[0], D = who && s.D(who), busy = B.filter(q => q[0].busy).length, out = B.filter(q => !q[0].busy && q[0].left <= 0).length, on = G.mode === 'arty' && s.batt[G.art.b];
     const sl = (id, a, v, n) => `<select id="${id}" aria-label="${n}">${a.map(q => `<option value="${q[0]}" ${q[0] == v ? 'selected' : ''}>${q[1]}</option>`).join('')}</select>`, sum = [B.length - busy - out && TR`준비된 포대 ${B.length - busy - out}`, busy && TR`임무 중 ${busy}`, out && TR`탄약 없음 ${out}`].filter(Boolean).join(' · ');
-    const row = ([b, i]) => { const A = ARTY[b.k], m = s.missions.find(q => q.b === i), n = this.from(i), no = !m && (b.left <= 0 || !C.length), t = m ? this.state(m) : b.left <= 0 ? TR('탄약이 떨어졌습니다') : !who ? TR('요청할 부대가 없습니다') : TR`${A.salvo}발씩 · 요청 뒤 ${Plt.mmss(this.wait(b.k, D))}`; return `<button data-b="${i}" class="${on === b ? 'on' : ''} ${m ? 'req' : ''}" ${no ? 'disabled' : ''} title="${esc(A.n + (n ? ' · ' + n : '') + (m && m.obs >= 0 ? ' · ' + TR`요청: ${UNITS[s.units[m.obs].k].n}` : ''))}"><span>${A.n}${n ? ` <i>${esc(n)}</i>` : ''}</span><b>${m ? TR('취소 ✕') : TR`${b.left}/${A.n_}발`}</b><small>${t}</small></button>`; };
+    const row = ([b, i]) => { const A = ARTY[b.k], m = s.missions.find(q => q.b === i), n = this.from(i), no = !m && (b.left <= 0 || !C.length), t = m ? this.state(m) : b.left <= 0 ? TR('탄약이 떨어졌습니다') : !who ? TR('요청할 부대가 없습니다') : TR`${A.salvo}발씩 · 요청 뒤 ${Plt.mmss(this.wait(b.k, D))}`; return `<button data-b="${i}" class="${on === b ? 'on' : ''} ${m ? 'req' : ''}" ${no ? 'disabled' : ''} title="${esc(A.n + (n ? ' · ' + n : '') + (m && m.obs >= 0 ? ' · ' + TR`요청: ${UNITS[s.units[m.obs].k].n}` : ''))}"><span>${A.n}</span><b>${m ? TR('취소 ✕') : TR`${b.left}/${A.n_}발`}</b><small>${t}${n ? ` · <i>${esc(n)}</i>` : ''}</small></button>`; };
     const pace = D && (D.fo === 2 ? TR('가장 빠르고 정확') : D.fo ? TR('보통') : TR('느리고 덜 정확')), kinds = new Map(); for (const u of C) if (!kinds.has(u.k)) kinds.set(u.k, u);
     const ask = sp ? TR`요청: ${UNITS[sp.k].n} (${pace})` : C.length ? `${TR('요청할 수 있는 부대')}: ${[...kinds.values()].map(u => `<button data-who="${u.id}">${UNITS[u.k].n}</button>`).join(' ')}` : TR('관측반과 본부만 포격을 부를 수 있는데, 남은 부대가 없습니다.');
     const tip = !on ? '' : !s.started ? TR('전투 개시 전에 요청하면 시사 없이 바로 효력사를 쏩니다.') : TR('시사탄을 보고 고친 뒤 효력사를 쏩니다. 목표가 보이면 20~70초, 보이지 않으면 1분 반쯤 더 걸립니다.') + (Overlay.regs(G).length ? ' ' + TR('십자로 표시한 곳은 미리 잡아 둔 구역이다. 점선 안에 고폭탄을 요청하면 시사 없이 약 1/3의 시간에 떨어진다.') : '');
