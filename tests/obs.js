@@ -5,7 +5,7 @@ const X = 400, Y = 400, lab = (k, obs, f) => { const o = copy(O); if (obs) o.obs
 const go = (s, m, f) => { let n = 0; while (n++ < m * 600 && (s.units.at(-1).orders.length || n < 100)) { s.step(); if (f) f(); } return s.t; }, belt = (k, o = {}) => [{ id: 'a', k, s: 0, p: [[X - 90, Y], [X + 90, Y]], ...o }], dead = u => u.men.filter(m => !m.ok).length;
 { // 철조망
   const t0 = go(...[lab('s_sq41')[0], 5]), [s, u] = lab('s_sq41', belt('wire', { n: 3, kn: 1 })); const t1 = go(s, 6);
-  ok(`세 줄이 분대를 늦춘다 (${t0.toFixed(0)}초 → ${t1.toFixed(0)}초)`, t1 - t0 > 15 && t1 - t0 < 60); ok('끝내 넘는다', u.y > Y + 50 && u.men.every(m => !m.ok || m.y > Y)); ok('저장', G.Sim.load(s.save()).obs[0].n === 3);
+  ok(`세 줄이 분대를 늦춘다 (${t0.toFixed(0)}초 → ${t1.toFixed(0)}초)`, t1 - t0 > 15 && t1 - t0 < 60); ok('끝내 넘는다', u.y > Y + 50 && u.men.every(m => !m.ok || m.y > Y)); ok('저장', G.Sim.load(s.save()).obs[0].n === 3); ok('처음부터 알면 kt는 0', s.obs[0].kt === 0);
   const [a, b] = lab('t34b', belt('wire', { n: 3, kn: 1 })); go(a, 4); ok('전차는 눌러서 길을 낸다', b.y > Y + 50 && a.obs[0].gap.length === 1 && a.obs[0].gap[0].kn); ok('그 길은 3m', a.obs[0].gap[0].w === 3 && a.obs[0].gap[0].by === 'tank' && Math.abs(a.obs[0].gap[0].q - .5) < .1);
   const [c, d] = lab('ba64', belt('wire', { n: 3 })); go(c, 4); ok('바퀴차는 뚫지 못하고 돌아간다', c.obs[0].gap.length === 0 && (d.y < Y || c.t < 240)); ok('막히면 알게 된다', c.obs[0].kn === 1);
 }
