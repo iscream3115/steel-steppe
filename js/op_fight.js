@@ -86,7 +86,7 @@
       const R = L.find(u => d(u) === 1 && u.men <= 420 && u.org > 40 && !u.moved && !(this.d.anchor.some(a => a[0] === u.x && a[1] === u.y) && this.at(u.x, u.y, s).length === 1)) || null;
       return { N: L.filter(u => u !== R), R };
     },
-    begin(B, c) { const { N, R } = this.beside(B, c); this.S.fno = (this.S.fno || 0) + 1; for (const u of [...c.A, ...c.D, ...N, ...(R ? [R] : [])]) this.enlist(u); B.cur = { stop: STOP, N: N.map(u => u.id), R: R ? R.id : null, no: this.S.fno, id: c.id, s: c.s, A: c.A.map(u => u.id), D: c.D.map(u => u.id), came: c.came, da: c.da }; },
+    begin(B, c) { const { N, R } = this.beside(B, c); this.S.fno = (this.S.fno || 0) + 1; for (const u of [...c.A, ...c.D, ...N, ...(R ? [R] : [])]) this.enlist(u); if (OBS.on) this.lanes(c); B.cur = { ...(OBS.on ? { obs: 1 } : {}), stop: STOP, N: N.map(u => u.id), R: R ? R.id : null, no: this.S.fno, id: c.id, s: c.s, A: c.A.map(u => u.id), D: c.D.map(u => u.id), came: c.came, da: c.da }; },
     again(B) { const q = B.cur, [x, y] = this.xy(q.id), U = L => L.map(i => this.unit(i)); return { id: q.id, x, y, s: q.s, A: U(q.A), D: U(q.D), N: U(q.N || []), R: q.R ? this.unit(q.R) : null, came: q.came, da: q.da, busy: new Set(B.busy) }; },
     // 시작한 전투를 그만두고 자동 판정에 맡긴다
     fightAuto() { const B = this.S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const c = this.again(B); B.cur = null; this.settle(B, c); B.k++; return this.run(B); },
@@ -94,13 +94,13 @@
     // ---- 넘기는 자료. 상태를 바꾸지 않으므로 몇 번을 불러도 같다 ----
     brief() {
       const B = this.S.hold; if (!B || !B.cur) return null; const S = this.S, c = this.again(B), { x, y, s } = c, att = 1 - s, d = this.date(), sup = this.sup(B, att, c.id), f = this.field(x, y, this.turned(c)), now = this.phase;
-      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: (this.d.guns || GUNS)[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))], T = c.N.map(u => ({ ...form(u, s), near: 1 }));
-      const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120' }] : []; };
+      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) { const k = (this.d.guns || GUNS)[s][i], b = this.battery(s, k, s === att ? c.A : c.D); o.push({ s, k, ...(b ? { n: b } : {}) }); } return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))], T = c.N.map(u => ({ ...form(u, s), near: 1 }));
+      const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120', n: L.slice().sort((a, b) => (b.eq.mor12 || 0) - (a.eq.mor12 || 0))[0].n }] : []; }; // 부대가 스스로 가진 박격포라 그 부대의 이름을 붙인다
       this.waves(U, this.trim(T)); if (c.R) { const u = { ...form(c.R, s), late: LATE }; for (const g of u.groups) g.w = 1; U.push(u); } U.push(...T.filter(u => u.groups.length)); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
         date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
+        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, ...(B.cur.obs ? this.posts(c, digs) : { dig: digs }), ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, ...(B.cur.obs ? { obs: this.obsOut(c, f, T) } : {}), arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
         seen: this.known(S.me).filter(e => U.some(u => u.id === e.id && !u.late)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
@@ -162,7 +162,7 @@
       return M.size ? '넘기지 않은 부대 ' + [...M.keys()][0] : '';
     },
     fightDone(R) {
-      const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R); if (e) return bad(e);
+      const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R) || this.obsCheck(o, R); if (e) return bad(e); this.obsIn(o, R);
       const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), U = [], a0 = B.rep.loss.slice(), lost = [0, 0], late = [];
       for (const q of o.units) {
         const u = this.unit(q.id), r = u.ro, eq0 = { ...u.eq }, held = q.near || own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
@@ -190,6 +190,75 @@
       B.rep.fights.push({ x: c.x, y: c.y, came: c.came, s: att, a: o.units.filter(u => u.s === att).map(u => u.n), d: o.units.filter(u => u.s !== att && !u.near && !(u.late && !late.includes(u.n))).map(u => u.n), ...(o.units.some(u => u.near) ? { nb: o.units.filter(u => u.near).map(u => u.n) } : {}), ...(late.length ? { late } : {}), ...(R.stop ? { stop: 1 } : {}), res: own === att ? 'win' : R.own < 0 ? 'draw' : 'fail', la: L[att] - a0[att], ld: L[c.s] - a0[c.s], ka: lost[att], kd: lost[c.s], hand: 1, us: U });
       this.after(B, c, own === att ? 'win' : 'fail', 1); B.k++; return this.run(B);
     }
+  });
+  // ---- 방어 시설: 철조망과 지뢰밭 (OBSTACLES.md, research/obstacles.md) ----
+  // on 이 0이면 상태도 명령서도 예전과 똑같다. 자동 판정에는 쓰지 않는다: 참호 fort 가 이미 진지 전체의 단단함을 나타낸다
+  // G: 등급마다 철조망의 줄 수와 정면 1m의 지뢰 수. 사용자가 정한 기준이고 수는 추정이다. 1은 하루 이틀, 2는 몇 주, 3은 이름난 거점
+  // 턴이 지나 저절로 오르는 것은 1등급까지다: 하루 지키면 철조망 한 줄, 이틀이면 두 줄. 대전차 지뢰는 길이 있는 칸에만 놓는다
+  const OBS = { on: 1, G: [{}, { wire: 1, at: .2 }, { wire: 2, at: .5, ap: .5 }, { wire: 3, at: 1, ap: 1 }], LANE: [1.5, 3], most: 6, gaps: 16 }, SIDE = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+  const spot = (i, k, n) => { let h = (i * 73856093 ^ k.charCodeAt(0) * 19349663 ^ n * 83492791) >>> 0; h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0; return ((h ^ h >>> 16) >>> 0) % 1000 / 1000; }; // 작전의 난수를 쓰지 않는 자리 정하기
+  OP.OBS = OBS;
+  Object.assign(Op.prototype, {
+    // S.obs: { 칸: { 쪽: { 종류: { s 놓은 편, n 줄 수 또는 d 밀도, left 남은 비율, gap: [{ q, w, s, kn }], kn 상대가 아는가 } } } }. S.keep: { 칸: [지킨 편, 턴] }
+    // 이 규칙이 생기기 전의 저장은 여기서 처음 만든다. 처음 지키던 편이 아직 가진 칸에만 놓는다
+    works() {
+      const S = this.S; if (S.obs) return S.obs; S.obs = {}; S.keep = {};
+      for (const [x, y, g, dirs, more] of this.d.works || []) { const i = this.i(x, y), s = this.d.line(x, y); if (S.own[i] === s) for (const k of dirs) this.lay(i, k, s, { ...OBS.G[g], ...more }); }
+      for (const u of S.units) { const i = this.i(u.x, u.y); if (S.fort[u.s][i] >= .3) S.keep[i] = [u.s, 4]; } // 이미 자리를 파고 있던 부대는 하루 지킨 것으로 본다
+      return S.obs;
+    },
+    // 칸 i 의 k 쪽에 놓는다. 다리 없는 강 쪽에는 놓지 않고, 숲에는 대전차 지뢰를 놓지 않는다. 지키는 쪽만 아는 순찰로가 하나 있다
+    lay(i, k, s, G) {
+      const [x, y] = this.xy(i), [a, b] = SIDE[k], X = x + a, Y = y + b; if (!this.inn(X, Y) || this.river(x, y, X, Y) === 1) return; const O = this.S.obs[i] = this.S.obs[i] || {}, D = O[k] = O[k] || {}, q = +(.15 + .7 * spot(i, k, 0)).toFixed(3);
+      for (const t of ['wire', 'at', 'ap']) { if (!G[t] || t === 'at' && (this.wood(x, y) || this.wood(X, Y))) continue; const o = D[t], v = t === 'wire' ? 'n' : 'd'; if (o) o[v] = Math.max(o[v], G[t]); else D[t] = { s, [v]: G[t], left: 1, gap: [{ q, w: 1.5, s, kn: 0 }], kn: 0 }; }
+      if (!Object.keys(D).length) delete O[k]; if (!Object.keys(O).length) delete this.S.obs[i];
+    },
+    // 턴이 끝날 때: 옮기지도 싸우지도 않은 부대가 하루(4턴) 지킨 칸은 적의 땅을 보는 쪽에 장애물을 놓고, 있던 것은 고친다. 빼앗은 칸의 장애물은 하루 뒤 새 주인의 것이 된다
+    obsDay() {
+      if (!OBS.on) return; const S = this.S, O = this.works(), K = {}, near = new Map(); for (const u of S.units) { const i = this.i(u.x, u.y), q = near.get(i) || { s: u.s, ok: 0 }; if (!u.moved && u.bat !== S.turn) q.ok = 1; if (u.bat === S.turn) q.hit = 1; near.set(i, q); }
+      for (const [i, q] of near) {
+        if (S.own[i] !== q.s) continue; const was = S.keep[i], n = was && was[0] === q.s ? was[1] : 0, t = q.ok && !q.hit ? n + 1 : n; K[i] = [q.s, t]; if (t === n || t % 4) continue;
+        for (const k in O[i] || {}) for (const o of Object.values(O[i][k])) { if (o.s !== q.s) { o.s = q.s; o.kn = 1; } o.left = Math.min(1, +(o.left + .34).toFixed(2)); o.gap = o.gap.slice(0, 1).map(g => ({ ...g, w: 1.5, s: q.s, kn: 0 })); }
+        const [x, y] = this.xy(i); if (this.town(x, y)) continue; const G = { wire: Math.min(2, t / 4), at: this.has(x, y, 1) ? OBS.G[1].at : 0 };
+        for (const k in SIDE) { const [a, b] = SIDE[k]; if (this.inn(x + a, y + b) && S.own[this.i(x + a, y + b)] !== q.s) this.lay(i, k, q.s, G); }
+      }
+      S.keep = K;
+    },
+    // 준비한 공격은 밤사이 낸 길이 있다: 보병은 중대마다 하나, 전차는 다섯 대에 하나. 한쪽에 OBS.most 개까지. 길을 낸 쪽은 그 지뢰밭을 안다
+    // 지난 공격 때 낸 길은 다시 쓴다
+    // ready: 작전이 시작되기 전부터 준비한 공격으로 보는 [편, 이 턴까지]
+    lanes(c) {
+      const O = this.works()[c.id]; if (!O) return; const att = 1 - c.s, R = this.d.ready, W = this.d.lane || OBS.LANE;
+      for (const k in O) {
+        const [a, b] = SIDE[k], A = c.A.filter(u => u.x === c.x + a && u.y === c.y + b && (u.prep > 0 || R && att === R[0] && this.S.turn <= R[1])); if (!A.length) continue;
+        const veh = sum(A, u => sum(Object.keys(u.eq).filter(q => EQ[q].v), q => u.eq[q])), t = Math.min(OBS.most, Math.ceil(veh / 5)), f = Math.min(OBS.most - t, sum(A.filter(u => u.type !== 'tank'), u => u.sz === 1 ? 1 : u.sz === 2 ? 3 : 9)), n = t + f;
+        for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
+      }
+    },
+    // 편 s 가 칸 i 를 지킬 때 쓰는 진지: { g 등급 0~3, k 막는 쪽 }. 모양은 research/strongpoints.md
+    // 2~3등급은 작전 자료(works)에 있던 진지에 들어갔을 때만이다. 새로 온 부대는 0이고, 하루 지키면 1이다. 빼앗은 진지는 하루 동안 1이다가 돌려 고치면 제 등급이 된다(장애물의 주인이 바뀌는 때와 같다)
+    post(i, s) {
+      const [x, y] = this.xy(i), w = (this.d.works || []).find(w => w[0] === x && w[1] === y), O = this.works()[i] || {}, K = this.S.keep[i], day = K && K[0] === s && K[1] >= 4;
+      if (w) { const o = Object.keys(O).length ? Object.values(Object.values(O)[0])[0].s : this.d.line(x, y); return { g: o === s || day ? w[2] : 1, k: Object.keys(SIDE).filter(k => w[3].includes(k) || O[k]) }; }
+      return { g: day ? 1 : 0, k: Object.keys(O) };
+    },
+    // 명령서의 works, round, dig (STRONGPOINTS.md). 막는 쪽이 셋 이상이면 사방 방어다. 앞쪽만인 진지를 다른 쪽에서만 공격하면 참호가 그쪽을 보지 않으므로 1등급으로 친다
+    // 몇 주 동안 판 2~3등급 진지에는 맨땅에 있는 부대가 없다(dig 1). 자동 판정의 fort 는 바꾸지 않는다
+    posts(c, digs) {
+      const P = this.post(c.id, c.s), W = P.g > 1 ? this.d.works.find(w => this.i(w[0], w[1]) === c.id)[3] : '', round = W.length > 2 ? 1 : 0, face = round || c.A.some(u => [...W].some(k => u.x === c.x + SIDE[k][0] && u.y === c.y + SIDE[k][1])), g = P.g > 1 && !face ? 1 : P.g;
+      return { dig: g > 1 ? digs.map((v, q) => q === c.s ? 1 : v) : digs, ...(g ? { works: g } : {}), ...(round ? { round } : {}) };
+    },
+    // 이 전투를 돕는 포병의 이름. 작전 자료(batt)에 사료로 확인한 부대가 있을 때만 준다. g: 이 묶음의 부대가 낀 전투, t: 이 턴부터
+    battery(s, k, L) { const b = (this.d.batt || []).find(b => b.s === s && b.k.includes(k) && this.S.turn >= (b.t || 0) && L.some(u => b.g.some(g => u.g.startsWith(g)))); return b ? b.n : ''; },
+    // 명령서의 obs: 다투는 칸과, 옆 거점(near)이 선 칸의 것. 전장이 돌아가면 엔진이 재는 q 의 0(서쪽이나 북쪽 끝)이 반대가 될 수 있어 turnQ 로 맞춘다
+    obsOut(c, f, T) {
+      const L = [], pos = f.at(c.x, c.y), ids = new Set([c.id, ...c.N.filter(u => T.some(q => q.id === u.id && q.groups.length)).map(u => this.i(u.x, u.y))]);
+      for (const i of ids) { const O = this.S.obs[i] || {}, [x, y] = this.xy(i), at = i === c.id ? pos : f.at(x, y); for (const k in O) for (const e in O[k]) { const o = O[k][e], front = f.at(x + SIDE[k][0], y + SIDE[k][1]); L.push({ id: `${i}/${k}/${e}`, k: e, s: o.s, pos: at, front, ...(e === 'wire' ? { n: o.n } : { d: o.d }), left: o.left, gap: this.turnQ(o.gap, k, at, front), kn: o.kn }); } }
+      return L;
+    },
+    turnQ(G, k, a, b) { const now = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? b[0] > a[0] : b[1] < a[1], flip = now !== (k === 'n' || k === 'e'); return G.map(g => ({ ...g, q: +(flip ? 1 - g.q : g.q).toFixed(3) })); },
+    obsCheck(o, R) { const M = new Set((o.obs || []).map(e => e.id)), one = v => v >= 0 && v <= 1; for (const e of R.obs || []) if (!M.delete(e.id) || !one(e.left) || !Array.isArray(e.gap) || e.gap.some(g => !one(g.q) || !(g.w > 0) || g.s !== 0 && g.s !== 1)) return '방어 시설 ' + e.id; return ''; },
+    obsIn(q, R) { const M = new Map((q.obs || []).map(e => [e.id, e])); for (const e of R.obs || []) { const [i, k, t] = e.id.split('/'), o = this.S.obs[i][k][t], w = M.get(e.id); o.left = Math.min(o.left, +e.left.toFixed(2)); o.kn = o.kn || e.kn ? 1 : 0; o.gap = this.turnQ(e.gap, k, w.pos, w.front).sort((a, b) => b.w - a.w).slice(0, OBS.gaps).map(g => ({ q: g.q, w: +g.w.toFixed(1), s: g.s, kn: g.kn ? 1 : 0 })); } }
   });
   // 선분과 다각형을 네모 안으로 자른다
   function cutLine(a, b, lo, hi) { let t0 = 0, t1 = 1; for (const i of [0, 1]) { const d = b[i] - a[i]; if (Math.abs(d) < 1e-9) { if (a[i] < lo || a[i] > hi) return null; continue; } let p = (lo - a[i]) / d, q = (hi - a[i]) / d; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); } if (t0 >= t1) return null; const at = t => t === 0 ? a : t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [at(t0), at(t1)]; }

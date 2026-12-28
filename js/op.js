@@ -150,7 +150,7 @@ const OP = (() => {
       const S = this.S, rep = B.rep;
       // 전차가 모두 고장 난 전차대대처럼 싸울 부대가 없으면 자동으로 판정한다
       while (B.k < B.list.length) { const c = this.meet(B, B.list[B.k]); if (c && B.pick.includes(c.id)) { this.begin(B, c); const o = this.brief(); if ([0, 1].every(s => o.units.some(u => u.s === s && u.groups.length))) return { hold: 'fight', order: o }; B.cur = null; } if (c) this.settle(B, c); B.k++; }
-      S.hold = null; this.prune(); if (this.d.mop) this.mop(); this.rest(); this.supply();
+      S.hold = null; this.prune(); if (this.d.mop) this.mop(); if (this.obsDay) this.obsDay(); this.rest(); this.supply();
       S.art.forEach(a => { a.fire = []; });
       S.turn++;
       for (const q of this.d.units) if (q.t === S.turn) { const spot = this.entry(q); this.put({ ...q, x: spot[0], y: spot[1] }); rep.arrive.push({ s: q.s, n: q.n }); }
