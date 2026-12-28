@@ -1,0 +1,99 @@
+'use strict';
+// 거점의 겉모습: 땅이 실제로 파인 참호와 흙 둔덕, 교통호, 기관총과 대전차포 자리, 엄폐호. 치수는 research/strongpoints.md
+// 참호가 지나는 4m 격자만 지면(js/gl.js 의 ter)에서 빼고, 25cm 간격의 조각으로 갈아 끼운다. 조각은 지면과 같은 셰이더로 그리고 정점마다 [흙이 드러난 정도, 벽, 그늘]을 더 준다
+// 엔진의 높이(map.hAt)는 바꾸지 않는다. 화면의 높이만 R.dig 로 내린다. 차량과 넓은 것은 파이지 않은 높이(R.hg)를 쓴다
+// 자료(임시): sim.dug = [{ id, s, k, p, f }] k: fire 분대 참호, comm 교통호, crawl 얕은 참호(p 꺾은선, f 앞쪽이 +1 오른쪽 -1 왼쪽) · mg, at, pit 자리, bunk 엄폐호(x, y, h 방향, r)
+const TR_K = { // 바닥의 반폭, 깊이, 벽이 벌어지는 폭, 앞과 뒤 둔덕의 높이(m). step: 앞쪽 발판의 깊이. 병사의 HOLE 자세는 발이 90cm 아래다
+  fire: { a: .5, d: 1.4, t: .16, f: .3, b: .2, step: .9 }, comm: { a: .32, d: 1.45, t: .16, f: .2, b: .2 }, crawl: { a: .27, d: .75, t: .14, f: .2, b: .16 },
+  mg: { r: 1.45, d: .42, t: .16, f: .12, b: .34 }, at: { r: 2.1, d: .45, t: .25, f: .14, b: .42 }, pit: { r: 1.2, d: 1, t: .2, f: .3, b: .3 } };
+const DUG = { L: 2.3, W: 2, H: .85 }; // 엄폐호: 입구에서 가운데까지, 옆으로의 반폭, 덮개의 높이(m)
+class Trench {
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.nx = Math.ceil(map.W / 4); this.ny = Math.ceil(map.H / 4); this.at = new Map(); this.cell = new Map(); this.tile = new Map(); this.key = ''; this.B = []; this.R.dig = null; this.R.dugs = []; this.L = []; const w = W.season === 'winter'; if (Trench.key !== w || Trench.R !== this.R) { Trench.key = w; Trench.R = this.R; const P = buildDug(w); Trench.pm = {}; for (const k in P) Trench.pm[k] = this.R.mesh(P[k]); } }
+  // 자료 하나를 모양들로 나눈다. o(x, y): 윗모서리까지의 거리(안쪽이 음수), 옆값 u: 앞쪽으로 벗어난 거리
+  shapes(q) {
+    const K = TR_K[q.k], S = [];
+    if (q.p) for (let i = 0; i + 1 < q.p.length; i++) { const [x, y] = q.p[i], dx = q.p[i + 1][0] - x, dy = q.p[i + 1][1] - y, l = Math.hypot(dx, dy); if (l > .05) S.push({ K, x, y, c: dx / l, s: dy / l, l, f: q.f || 1, m: K.a + K.t + 2 }); }
+    else if (q.k === 'bunk') { const c = Math.cos(q.h), s = Math.sin(q.h); S.push({ K: TR_K.comm, x: q.x + c * DUG.L, y: q.y + s * DUG.L, c, s, l: 1.7, f: 1, m: 2.6 }, { hill: 1, x: q.x, y: q.y, c, s, m: 6 }); }
+    else { S.push({ K, x: q.x, y: q.y, c: Math.cos(q.h), s: Math.sin(q.h), r: q.r || K.r, m: (q.r || K.r) + K.t + 2 }); if (q.k === 'at') S.push({ K, ramp: 3.2, x: q.x - Math.cos(q.h) * 1.2, y: q.y - Math.sin(q.h) * 1.2, c: -Math.cos(q.h), s: -Math.sin(q.h), l: 4, m: 3 }); }
+    return S;
+  }
+  static dist(S, x, y, out) {
+    const px = x - S.x, py = y - S.y, u = px * S.c + py * S.s, v = py * S.c - px * S.s;
+    if (S.r) { out[1] = u; return Math.hypot(px, py) - S.r - S.K.t; } const e = u < 0 ? -u : u > S.l ? u - S.l : 0, a = S.ramp ? 1 : S.K.a; out[1] = S.ramp ? -1 : v * S.f; out[2] = u; return (e ? Math.hypot(e, v) : Math.abs(v)) - a - S.K.t;
+  }
+  // 이 자리의 [높이 차이, 흙, 벽, 그늘, 윗모서리까지의 거리]
+  probe(x, y, L, out) {
+    let o = 99, D = 0, t = .16, H = 0, no = 99, hill = 0, rp = 1; const q = Trench.q; for (const S of L) {
+      if (S.hill) { const px = x - S.x, py = y - S.y, u = Math.max(Math.abs(px * S.c + py * S.s) - DUG.L + .1, 0), v = Math.max(Math.abs(py * S.c - px * S.s) - DUG.W, 0); hill = Math.max(hill, DUG.H * (1 - smooth(0, 2.1, Math.hypot(u, v)))); continue; }
+      const K = S.K, e = Trench.dist(S, x, y, q); if (e < no) { no = e; H = S.r || S.ramp ? lerp(K.b, K.f, smooth(-.2, .9, S.r ? q[1] / S.r : -1)) : q[1] > 0 ? K.f : K.b; if (S.ramp) H = 0; } if (S.ramp) rp = Math.min(rp, smooth(0, 1.1, e));
+      if (e < 0) { let d = K.d; if (K.step) d = lerp(d, K.step, smooth(0, .1, q[1])); if (S.ramp) d *= 1 - clamp(q[2] / S.l, 0, 1); d *= Math.min(1, -e / K.t); if (d > D || e < o) { if (d >= D) { D = d; t = K.t; } } o = Math.min(o, e); }
+    }
+    const bk = .75 + .5 * vnoise(x * 1.1, y * 1.1, 5), berm = Math.max(0, H * bk) * rp * smooth(.06, .42, no) * (1 - smooth(.7, 1.75, no)), up = Math.max(berm, hill);
+    if (o < 0) { const top = hill, k = Math.min(1, -o / t); out[0] = lerp(top, -D, Math.min(1, k)); out[1] = 1; out[2] = 1; out[3] = clamp((top - out[0]) / 1.5, 0, 1); if (D < .001) out[0] = 0; }
+    else { out[0] = up; out[1] = Math.max(clamp(1.25 - no / 1.5, 0, 1), hill > .05 ? clamp(hill * 2, 0, .8) : 0); out[2] = no < .02 ? 1 : 0; out[3] = 0; }
+    out[4] = no; return out;
+  }
+  near(x, y) { return this.on && this.at.get(Math.floor(y / 4) * this.nx + Math.floor(x / 4)); }
+  dig(x, y) { const L = this.near(x, y); return L ? this.probe(x, y, L, Trench.o1)[0] : 0; }
+  // 풀이 나지 않는 자리인가 (js/terrain.js 의 Turf)
+  bare(x, y) { const L = this.near(x, y); return L ? this.probe(x, y, L, Trench.o1)[4] < 1.05 || this.near(x, y).some(S => S.hill) && Trench.o1[0] > .1 : false; }
+  // 4m 격자 하나의 조각. 1m 안에 참호가 없으면 성기게 나눈다
+  patch(ci, cj, L) {
+    const X0 = ci * 4, Y0 = cj * 4, V = [], I = [], hg = this.R.hg, o = [0, 0, 0, 0, 0], e1 = [0, 0, 0, 0, 0], id = new Map(), n0 = (x, y) => [hg(x - 3, y) - hg(x + 3, y), hg(x, y - 3) - hg(x, y + 3)];
+    const vert = (i, j) => { const k = j * 17 + i, h = id.get(k); if (h !== undefined) return h; let x = X0 + i * .25, y = Y0 + j * .25; this.probe(x, y, L, o); const edge = i === 0 || j === 0 || i === 16 || j === 16; let w = o[4];
+      if (w > -.42 && w < .13) { const gx = this.probe(x + .04, y, L, e1)[4] - this.probe(x - .04, y, L, e1)[4], gy = this.probe(x, y + .04, L, e1)[4] - this.probe(x, y - .04, L, e1)[4], g = Math.hypot(gx, gy) / .08, T = Trench.tw(L, x, y), to = w > -T / 2 ? 0 : w > -T - .13 ? -T : null; if (to !== null && g > .5) { let mx = (to - w) * gx / .08 / g / g, my = (to - w) * gy / .08 / g / g; const m = Math.hypot(mx, my); if (m > .17) { mx *= .17 / m; my *= .17 / m; } if (i === 0 || i === 16) mx = 0; if (j === 0 || j === 16) my = 0; x += mx; y += my; this.probe(x, y, L, o); if (to === 0 && !edge && Math.abs(o[4]) < .06) { o[0] = Math.max(o[0], this.probe(x + gx / .08 * .05, y + gy / .08 * .05, L, e1)[0]); o[3] *= .3; } } }
+      else if (w < -.3) { const s = this.stepAt(L, x, y); if (s) { x += i === 0 || i === 16 ? 0 : s[0]; y += j === 0 || j === 16 ? 0 : s[1]; this.probe(x, y, L, o); } }
+      const [a, b] = n0(x, y); let nx = a / 6, ny = b / 6; if (o[4] >= .02) { nx -= (this.probe(x + .12, y, L, e1)[0] - this.probe(x - .12, y, L, e1)[0]) / .24; ny -= (this.probe(x, y + .12, L, e1)[0] - this.probe(x, y - .12, L, e1)[0]) / .24; } const n = V3.norm([nx, 1, ny]), q = V.length / 9; V.push(x, hg(x, y) + o[0], y, n[0], n[1], n[2], o[1], o[2], o[3]); id.set(k, q); return q; };
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const m = this.probe(X0 + a + .5, Y0 + b + .5, L, o)[4], hl = L.some(S => S.hill), st = m < 2.7 || hl ? 1 : 4; for (let j = b * 4; j < b * 4 + 4; j += st) for (let i = a * 4; i < a * 4 + 4; i += st) { const p = vert(i, j), q = vert(i + st, j), r = vert(i, j + st), s = vert(i + st, j + st), h = v => V[v * 9 + 1]; Math.abs(h(p) - h(s)) < Math.abs(h(q) - h(r)) ? I.push(p, q, s, p, s, r) : I.push(p, q, r, r, q, s); } }
+    return { V, I };
+  }
+  // 발판의 모서리 가까이에 있는 점을 모서리로 옮기는 값
+  stepAt(L, x, y) { let b = 99, v = 0, B = null; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; v = Trench.q[1]; B = S; } } if (!B || !B.K.step || Math.abs(v) > .12) return null; return [B.s * B.f * v, -B.c * B.f * v]; }
+  static tw(L, x, y) { let b = 99, t = .16; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; t = S.K.t; } } return t; }
+  // list: 보이는 것들
+  update(sim, tm, vs) {
+    const A = sim.dugFor ? vs === -1 ? sim.dug : sim.dugFor(vs) : sim.dug, L = (A || []).filter(q => !(q.kt > tm)); let key = ''; for (const q of L) key += q.id + ','; const first = !this.made, t0 = performance.now(); this.made = 1; if (key === this.key && !this.todo) return; this.key = key; this.todo = 0; const R = this.R, at = new Map();
+    for (const q of L) for (const S of this.shapes(q)) { const x1 = S.x + (S.l ? S.c * S.l : 0), y1 = S.y + (S.l ? S.s * S.l : 0), m = S.m; for (let j = Math.max(0, Math.floor((Math.min(S.y, y1) - m) / 4)); j <= Math.min(this.ny - 1, (Math.max(S.y, y1) + m) / 4); j++) for (let i = Math.max(0, Math.floor((Math.min(S.x, x1) - m) / 4)); i <= Math.min(this.nx - 1, (Math.max(S.x, x1) + m) / 4); i++) { if (!S.r && !S.hill) { const cx = i * 4 + 2, cy = j * 4 + 2, u = clamp((cx - S.x) * S.c + (cy - S.y) * S.s, 0, S.l); if (Math.hypot(cx - S.x - S.c * u, cy - S.y - S.s * u) > m + 2.9) continue; } const k = j * this.nx + i; S.id = q.id; at.has(k) ? at.get(k).push(S) : at.set(k, [S]); } }
+    this.at = at; this.on = at.size > 0; R.dig = this.on ? (x, y) => this.dig(x, y) : null; const dirty = new Set(), T = k => (Math.floor(k / this.nx) >> 4) * 1024 + (k % this.nx >> 4);
+    for (const [k, c] of this.cell) if (!at.has(k)) { this.cell.delete(k); this.hole(k, 0); dirty.add(T(k)); }
+    // 싸우는 도중에 새로 알게 된 참호는 여러 프레임에 나눠 만든다. 화면이 멈칫하지 않게 한다
+    for (const [k, S] of at) { if (!first && performance.now() - t0 > 4) { this.todo = 1; break; } const s = S.map(v => v.id).join(); let c = this.cell.get(k); if (c && c.s === s) continue; if (!c) this.hole(k, 1); c = this.patch(k % this.nx, Math.floor(k / this.nx), S); c.s = s; this.cell.set(k, c); dirty.add(T(k)); }
+    for (const t of dirty) this.join(t, T); R.dugs = [...this.tile.values()]; R.dugV = (R.dugV || 0) + 1; if (this.todo) return; this.props(L); this.clear(); if (this.W.tf) this.W.tf.clear();
+  }
+  // 지면에서 격자 하나를 빼거나 되돌린다
+  hole(k, on) { const R = this.R, gl = R.gl, m = R.ter, i = k % this.nx, j = Math.floor(k / this.nx), n = 4 / m.G; gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bs[1]); for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = i * n + a, y = j * n + b, p = y * (m.nx + 1) + x; if (x >= m.nx || y >= m.ny) continue; gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, (y * m.nx + x) * 24, new Uint32Array(on ? 6 : [p, p + 1, p + m.nx + 1, p + m.nx + 1, p + 1, p + m.nx + 2])); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); }
+  // 64m 구역의 조각들을 한 덩어리로 묶는다
+  join(t, T) {
+    const gl = this.R.gl, old = this.tile.get(t); if (old) { gl.deleteVertexArray(old.vao); old.bs.forEach(b => gl.deleteBuffer(b)); this.tile.delete(t); } let nv = 0, ni = 0; const C = []; for (const [k, c] of this.cell) if (T(k) === t) { C.push(c); nv += c.V.length; ni += c.I.length; } if (!ni) return;
+    const v = new Float32Array(nv), ix = new Uint32Array(ni); let a = 0, b = 0, y0 = 1e9, y1 = -1e9; for (const c of C) { const o = a / 9; v.set(c.V, a); a += c.V.length; for (const i of c.I) ix[b++] = i + o; } for (let i = 1; i < nv; i += 9) { y0 = Math.min(y0, v[i]); y1 = Math.max(y1, v[i]); }
+    const m = this.R.vmesh(v, ix, 9), tx = t % 1024, ty = Math.floor(t / 1024); m.c = [tx * 64 + 32, (y0 + y1) / 2, ty * 64 + 32, 46 + (y1 - y0) / 2]; this.tile.set(t, m);
+  }
+  // 참호 위에 심긴 덤불과 키 큰 풀, 밀을 감추고, 참호가 사라지면 되돌린다
+  clear() {
+    for (const [B, i, d] of this.cut || []) { B.d.set(d, i * 16); B.dirty = 1; } this.cut = []; if (!this.on) return; const pm = this.W.pm, S = new Set(['bush', 'bushL', 'wheat', 'tall', 'reed'].map(k => pm[k]).filter(Boolean));
+    for (const B of this.R.stat) if (S.has(B.m)) for (let i = 0; i < B.n; i++) { const o = i * 16; if (B.d[o] === 0 && B.d[o + 2] === 0 || !this.bare(B.d[o + 3], B.d[o + 11])) continue; this.cut.push([B, i, B.d.slice(o, o + 16)]); for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) B.d[o + k] = 0; B.dirty = 1; }
+  }
+  // 벽의 흙막이, 엄폐호의 문과 통나무
+  props(L) {
+    const R = this.R, hg = R.hg, W1 = [1, 1, 1, 0]; for (const B of this.B) { const i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); } this.B = []; // 모형(mesh)은 함께 쓰므로 지우지 않는다
+    const mk = (k, c, lod, cast) => { const B = R.batch(Trench.pm[k], true); B.c = c; if (lod) B.lod = lod; B.cast = cast; B.near = 1; this.B.push(B); return B; };
+    for (const q of L) {
+      if (q.k === 'fire') { const P = q.p, m = P[P.length >> 1], r = Math.max(...P.map(v => Math.hypot(v[0] - m[0], v[1] - m[1]))) + 2, B = mk('rev', [m[0], hg(...m), m[1], r], [0, 90, 0], 0), K = TR_K.fire;
+        for (let i = 0; i + 1 < P.length; i++) { const [x, y] = P[i], dx = P[i + 1][0] - x, dy = P[i + 1][1] - y, l = Math.hypot(dx, dy), n = Math.max(1, Math.round(l / 1.5)), c = dx / l, s = dy / l; for (let j = 0; j < n; j++) { const u = (j + .5) / n * l, f = q.f || 1, w = K.a + .02, X = x + c * u - s * w * f, Y = y + s * u + c * w * f; if (this.probe(X - s * f * .3, Y + c * f * .3, this.near(X, Y) || [], Trench.o1)[4] < 0 || hash2(i, j, 7) < .12) continue; R.put(B, X, hg(X, Y), Y, [c * l / n / 1.5, 0, s * l / n / 1.5], [0, 1, 0], [-s * f, 0, c * f], 1, W1); } } }
+      else if (q.k === 'bunk') { const c = Math.cos(q.h), s = Math.sin(q.h), x = q.x + c * (DUG.L - .48), y = q.y + s * (DUG.L - .48); R.putYaw(mk('door', [x, hg(x, y), y, 4], null, 1), x, hg(x, y), y, q.h, 1, W1); }
+    }
+  }
+}
+Trench.q = [0, 0, 0]; Trench.o1 = [0, 0, 0, 0, 0];
+function buildDug(winter) {
+  const o = {}, mk = f => { const b = new MB(); f(b); return b.v; }, WD = [.36, .29, .21], h = (i, k) => hash2(i, k, 77), dn = (c, i) => V3.mul(c, .8 + .4 * h(i, 9));
+  // 앞벽의 흙막이 1.5m: 말뚝 하나와 가로로 댄 가는 통나무. +z 가 앞, y 0 이 땅 높이
+  o.rev = mk(b => { b.tube([[0, -1, -.05], [.01, .06, .02]], .045, 6, WD, MT.POST); for (let i = 0; i < 7; i++) { const y = -.84 + i * .125; b.tube([[-.77, y + (h(i, 1) - .5) * .03, .03 + y * .02], [.77, y + (h(i, 2) - .5) * .03, .03 + y * .02]], .052 + .016 * h(i, 3), 6, dn(WD, i), MT.POST); } });
+  // 엄폐호의 입구: 문틀, 어두운 속, 문 위의 통나무 마구리 두 겹. +x 가 밖
+  o.door = mk(b => { b.poly([[.30, -1.45, -.46], [.30, .22, -.46], [.30, .22, .46], [.30, -1.45, .46]], [-3, 0, 0], [.012, .01, .009], 0); for (const s of [-1, 1]) b.tube([[.36, -1.5, s * .43], [.36, .28, s * .43]], .075, 7, dn(WD, s + 3), MT.POST); b.tube([[.36, .22, -.62], [.36, .22, .62]], .085, 7, WD, MT.POST);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 11 - j; i++) { const z = (i - (10 - j) / 2) * .19, y = .38 + j * .165; b.tube([[-1.2, y, z], [.42 + .1 * h(i, j), y, z]], .088, 8, dn(WD, i + j * 20), MT.POST); }
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.tube([[.42, -1.3 + i * .29, s * (.33 + i * .03)], [1.3, -1.3 + i * .29, s * (.31 + i * .03)]], .07, 6, dn(WD, i + 40), MT.POST);
+    if (winter) for (let i = 0; i < 9; i++) b.ell([.22 + .1 * h(i, 5), .66, (i - 4) * .22], [.3, .07, .17], 7, [.86, .89, .93], 0); else for (let i = 0; i < 7; i++) b.ell([.2, .66, (i - 3) * .27], [.3, .08, .2], 6, [.30, .24, .16], MT.DIRT);
+    b.poly([[.33, .16, -.38], [.36, -1.05, -.36], [.36, -1.05, -.02], [.33, .16, -.05]], [-3, 0, 0], [.27, .27, .22], MT.CLOTH); }); // 반쯤 젖힌 담요
+  return o;
+}
