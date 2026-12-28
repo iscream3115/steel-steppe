@@ -94,7 +94,7 @@ Object.assign(Sim.prototype, {
   obsMen(u, B) {
     const L = this.obsNear(u.x, u.y); if (!L) return;
     for (let i = 0; i < u.men.length; i++) {
-      const m = u.men[i], x0 = B[i * 2], y0 = B[i * 2 + 1]; if (!m.ok || m.sg || m.x === x0 && m.y === y0) continue;
+      const m = u.men[i], x0 = B[i * 2], y0 = B[i * 2 + 1]; if (!m.ok || m.sg || m.bz || m.x === x0 && m.y === y0) continue;
       for (const g of L) {
         const o = g.o; if (o.k === 'at') continue; const b = this.obsLoc(g, m.x, m.y); if (b.out || Math.abs(b.v) > o.w / 2 + 1 || this.obsGap(g, b.q, .4)) continue;
         if (o.k === 'wire') { const n = this.obsRow(o, this.obsLoc(g, x0, y0).v, b.v); if (n && !this.obsBare(g, b.q)) m.wz = +(this.t + n * this.rng.range(...OBS.climb)).toFixed(1); continue; }
