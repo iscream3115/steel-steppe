@@ -39,7 +39,7 @@ function buildObst(winter) {
 }
 class Obst {
   // wc: 줄의 색, wg: 풀밭의 줄(밝은 풀 위에서 보이게 어둡다), mw: 철조망을 친 2m 칸
-  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wk = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.pops = []; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wk = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
   // 꺾은선 위의 비율 q 와 옆으로 벌어진 거리 d 를 자리로 바꾼다. 꺾이는 곳에서 줄이 끊기지 않게 모서리의 방향을 섞는다
   line(p) {
     const n = p.length, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const len = S[n - 1] || 1, sg = i => V3.norm([p[i + 1][0] - p[i][0], 0, p[i + 1][1] - p[i][1]]);
@@ -102,17 +102,6 @@ class Obst {
       for (const s of [-1, 1]) { let a = null; for (let i = 0; i <= n; i++) { const [x, y] = g.at(v.q + s * (v.w / 2 + .15) / g.len, lerp(v0, v1, i / n)), b = [x, R.hf(x, y), y]; R.putYaw(need('fl', 'pen', 420, 1), ...b, g.dir(v.q) + .6 + hash2(i, s + 3, e.seed), 1, c);
         if (hand && a) { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1; R.put(need('tp', 'tape', 160), a[0], a[1], a[2], d, [0, 1, 0], [-d[2] / l, 0, d[0] / l], 1, tc); if ((i + s) & 1) { const [X, Y] = g.at(v.q + s * (v.w / 2 + .6) / g.len, lerp(v0, v1, (i - .5) / n)); R.putYaw(need('lm', e.k === 'at' ? 'liftT' : 'liftA', 90, 1), X, R.hf(X, Y), Y, hash2(i, s, e.seed) * TAU, 1, [1, 1, 1, 0]); } } a = b; } } }
   }
-  // 폭약으로 무너뜨린 대전차호의 둑. 화면의 땅 높이(R.hf)도 함께 메워 병사와 차가 그 위로 지난다
-  ditch(e, A) {
-    const R = this.R; this.ramps = this.ramps.filter(q => q.e !== e); if (e.rb) { R.drop(e.rb); e.B.splice(e.B.indexOf(e.rb), 1); e.rb = null; } this.fill(); if (!A.length) return; const H = e.dep / 2 + 1.5, b = new MB();
-    const N = A.map(v => { const [x, y] = e.g.at(v.q), a = e.g.dir(v.q), c = Math.cos(a), s = Math.sin(a), at = (u, w) => [x + c * u - s * w, y + s * u + c * w], h = q => R.hf(...at(0, q)); return { e, x, y, c, s, H, w: v.w, h0: h(-H), h1: h(H), at }; }); this.ramps.push(...N); this.fill();
-    for (const q of N) { const U = q.w / 2 + 3, nu = 14, nw = 14, V = (i, j) => { const u = (i / nu * 2 - 1) * U, w = (j / nw * 2 - 1) * H, [x, y] = q.at(u, w), edge = Math.max(Math.abs(u) / U, Math.abs(w) / H); return [x, R.hf(x, y) + (edge > .99 ? -.06 : .05 + .05 * hash2(i, j, 5)), y]; };
-      const G = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) G.push(V(i, j)); const at = (i, j) => G[clamp(i, 0, nu) * (nw + 1) + clamp(j, 0, nw)], nr = (i, j) => { const n = V3.norm(V3.cross(V3.sub(at(i, j + 1), at(i, j - 1)), V3.sub(at(i + 1, j), at(i - 1, j)))); return n[1] < 0 ? V3.mul(n, -1) : n; }, col = R.env.snow ? [.42, .35, .28] : [.40, .27, .17];
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) b.vtx(at(i + a, j + c), nr(i + a, j + c), V3.mul(col, .85 + .3 * hash2(i + a, j + c, 8)), MT.DIRT);
-      for (let i = 0; i < 26; i++) { const u = (hash2(i, 1, 3) - .5) * 2 * (q.w / 2 + 2), w = (hash2(i, 2, 3) - .5) * 1.7 * H, [x, y] = q.at(u, w), z = .06 + .2 * hash2(i, 3, 3) ** 2; b.ell([x, R.hf(x, y) + .05 + z * .3, y], [z * 1.2, z * .7, z], 6, V3.mul(col, .8 + .3 * hash2(i, 4, 3)), MT.DIRT); } }
-    const m = e.g.at(.5), B = R.batch(R.mesh(b.v), true); B.own = 1; B.c = [m[0], R.hf(m[0], m[1]), m[1], e.g.len / 2 + H + 6, 0]; R.put(B, 0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1, [1, 1, 1, 0]); e.B.push(e.rb = B);
-  }
-  fill() { const L = this.ramps; this.R.fill = L.length ? (x, y, h) => { for (const q of L) { const dx = x - q.x, dy = y - q.y, u = Math.abs(dx * q.c + dy * q.s), w = dy * q.c - dx * q.s; if (u > q.w / 2 + 3 || Math.abs(w) > q.H) continue; const t = (w / q.H + 1) / 2, top = lerp(q.h0, q.h1, t) - .55 * Math.sin(t * Math.PI); if (top > h) h = lerp(top, h, smooth(q.w / 2, q.w / 2 + 3, u)); } return h; } : null; }
   // vs: 보는 편. -1 은 모두(시연, 모두 보기)
   update(sim, tm, vs) {
     const L = vs === -1 ? sim.obs : sim.obsFor ? sim.obsFor(vs) : null, seen = new Set(); this.pops.length = 0; if (this.vs !== vs) { this.reset(); this.vs = vs; } if (sim.obs) this.note(sim);
@@ -125,9 +114,9 @@ class Obst {
       if (wire) for (const w of (o.wk || []).concat(G.filter(v => v.ts && v.t > tm))) { const f = w.ts ? w.ts.filter(t => t <= tm).length : 0; if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; let b = 0; for (let i = 0; i < f; i++) b |= 1 << (w.sd > 0 ? e.rows - 1 - i : i); P.push({ q: w.q, w: 1.5, b, by: 'cut' }); }
       else for (const w of this.wk.get(o.id) || []) { if (vs !== -1 && w.s !== vs) continue; const f = this.done(w, tm); if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; P.push({ q: w.q, w: o.k === 'at' ? 4 : 1.5, by: 'cut', v0: w.sd * e.dep / 2, v1: w.sd * (e.dep / 2 - f) }); }
       if (m === e.mask) continue; e.mask = m; const A = G.filter(v => !(v.t > tm)).concat(P);
-      for (const q of e.S) { const a = e.sq(q.i) * e.g.len, b = e.sq(q.j) * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w + ',' + (v.b ?? '')).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A); if (e.k === 'ditch') this.ditch(e, A);
+      for (const q of e.S) { const a = e.sq(q.i) * e.g.len, b = e.sq(q.j) * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w + ',' + (v.b ?? '')).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A);
     }
     for (const [id, e] of this.L) if (!seen.has(id) && !e.off) { e.off = 1; for (const B of e.B) B.hide = 1; if (e.k === 'wire') this.W.tf?.clear(); }
   }
-  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); if (this.mw.size) this.W.tf?.clear(); this.mw.clear(); this.ramps = []; this.R.fill = null; }
+  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); if (this.mw.size) this.W.tf?.clear(); this.mw.clear(); }
 }

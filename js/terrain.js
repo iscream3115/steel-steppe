@@ -112,12 +112,12 @@ vec3 sC,sN;float sR,sA,sW,sH;vec2 dx,dy;
 void lay(int i,float m,float w,vec2 p,float kn){if(w<.02)return;vec2 q=p/m,ax=dx/m,ay=dy/m;float l=float(i);vec4 a=textureGrad(uMat,vec3(q,l),ax,ay),n=textureGrad(uMn,vec3(q,l),ax,ay);
  if(uQ>1&&length(ax)+length(ay)<.12){float k=smoothstep(.35,.65,vn(p*.13+l*7.)+(a.a-.5)*.3);if(k>.01){vec2 r=vec2(q.y,-q.x)*.83+.37;vec2 bx=vec2(ax.y,-ax.x)*.83,by=vec2(ay.y,-ay.x)*.83;vec4 a2=textureGrad(uMat,vec3(r,l),bx,by),n2=textureGrad(uMn,vec3(r,l),bx,by);n2.xy=vec2(1.-n2.y,n2.x);a=mix(a,a2,k);n=mix(n,n2,k);}}
  vec3 c=a.rgb/max(textureLod(uMat,vec3(.5,.5,l),12.).rgb,.02);w*=exp(a.a*5.);sC+=c*w;sN+=vec3((n.xy*2.-1.)*kn,0.)*w;sR+=n.b*w;sA+=n.a*w;sH+=a.a*w;sW+=w;}
-void main(){vec2 p=vW.xz,wq=p*.45,P=p;vec3 fn=vN;float dg=vE.x+vE.y+vE.z>0.?1.:0.;if(dg>0.){fn=normalize(cross(dFdy(vW),dFdx(vW)));if(fn.y<0.)fn=-fn;if(fn.y<.6)P=abs(fn.x)>abs(fn.z)?vec2(p.y,vW.y):vec2(p.x,vW.y);}dx=dFdx(P);dy=dFdy(P);vec2 q=max(-p,p-uSize);float od=max(q.x,q.y),d=length(vW-uEye);
+void main(){vec2 p=vW.xz,wq=p*.45,P=p;vec3 fn=vN;float dg=vE.x+vE.y+vE.z>0.?1.:0.,wl=step(.001,vE.y);/* wl: 참호의 깎은 벽. 대전차호의 비탈은 완만해서 면이 아니라 부드러운 법선으로 칠한다 */if(dg>0.){fn=normalize(cross(dFdy(vW),dFdx(vW)));if(fn.y<0.)fn=-fn;if(fn.y<.6&&wl>0.)P=abs(fn.x)>abs(fn.z)?vec2(p.y,vW.y):vec2(p.x,vW.y);}dx=dFdx(P);dy=dFdy(P);vec2 q=max(-p,p-uSize);float od=max(q.x,q.y),d=length(vW-uEye);
  float n1=vn(p*.31),n2=vn(p*1.3);float rw=1.-.8*step(.02,texture(uCa,p/uSize).g+texture(uCa,p/uSize).a);vec2 wp=p+(vec2(vn(wq),vn(wq+31.))-.5)*1.1*rw,uv=wp/uSize;float ot=smoothstep(-3.,9.,od+(n1-.5)*8.);
  vec3 c=texture(uTex,uv).rgb;vec4 A=texture(uCa,uv),B=texture(uCb,uv);
  if(ot>0.){vec4 x=texture(uOut,(wp+uOr.x)/uOr.y);c=mix(c,x.rgb,ot);A=mix(A,vec4(0.,0.,x.a,0.),ot);B=mix(B,vec4(1.-x.a*.35,0.,0.,0.),ot);}
  float jt=(n2-.5)*.5+(n1-.5)*.3,so=smoothstep(.2,.8,A.r*(1.-.35*uSnow)+jt*step(.03,A.r)),n5=vn(p*3.9+2.),re=A.g+((n2-.5)*.42+(n1-.5)*.34+(n5-.5)*.30)*smoothstep(.02,.2,A.g)*(1.-smoothstep(.85,1.,A.g)),rd=smoothstep(.42,.60,re),li=smoothstep(.2,.8,A.b+jt*step(.03,A.b)),pv=smoothstep(.3,.6,A.a);
- float dry=dryk(p,B.g);so*=(1.-rd)*(1.-pv);float ex=smoothstep(.25,.75,vE.x+(n5-.5)*.55+(n2-.5)*.4);if(uSnow>.5)ex*=mix(.55*smoothstep(.35,.7,n2*.6+n5*.4),1.,max(smoothstep(.72,.56,fn.y)*smoothstep(.004,.03,vE.z),vE.z*.75));if(dg>0.){so=max(so,ex);li*=1.-ex;rd*=1.-ex;pv*=1.-ex;}li*=(1.-rd)*(1.-pv)*(1.-so);float gr=max(0.,1.-so-rd-li-pv);
+ float dry=dryk(p,B.g);so*=(1.-rd)*(1.-pv);float ex=smoothstep(.25,.75,vE.x+(n5-.5)*.55+(n2-.5)*.4);if(uSnow>.5)ex*=mix(.55*smoothstep(.35,.7,n2*.6+n5*.4),1.,max(wl>0.?smoothstep(.72,.56,fn.y)*smoothstep(.004,.03,vE.z):smoothstep(.93,.70,normalize(vN).y+(n5-.5)*.22+(n2-.5)*.12)*smoothstep(.02,.2,vE.z),vE.z*.75));if(dg>0.){so=max(so,ex);li*=1.-ex;rd*=1.-ex;pv*=1.-ex;}li*=(1.-rd)*(1.-pv)*(1.-so);float gr=max(0.,1.-so-rd-li-pv);
  // 길섶: 밟혀서 마르고 짧은 풀에 흙이 비친다
  float vg=smoothstep(.05,.45,re)*(1.-rd);dry=mix(dry,1.,vg*.8*(1.-uWet));float rut=smoothstep(.30,.75,B.g)*rd;c=mix(c,uRd,vg*.38);c=mix(c,uRd*mix(1.,.66,rut),rd);c=mix(c,uPv,pv);if(dg>0.)c=mix(c,mix(vec3(.37,.295,.215),vec3(.30,.245,.19),uSnow)*(1.-.35*uWet)*(.86+.28*n1),ex);
  sC=vec3(0.);sN=vec3(0.);sR=sA=sW=sH=0.;
@@ -130,10 +130,10 @@ void main(){vec2 p=vW.xz,wq=p*.45,P=p;vec3 fn=vN;float dg=vE.x+vE.y+vE.z>0.?1.:0
  // 바퀴 자국은 살짝 패어 있다
  if(rd>.05&&uSnow<.5&&d<160.){vec2 e=vec2(.35,0.)/uSize.x,f=vec2(0.,.35)/uSize.y;t+=vec2(texture(uCb,uv+e).g-texture(uCb,uv-e).g,texture(uCb,uv+f).g-texture(uCb,uv-f).g)*.55*rd*(1.-smoothstep(60.,160.,d));}
  // 고랑
- float fw=length(fwidth(p));float fu=smoothstep(.45,.15,fw)*max(so,.4)*(1.-uSnow*.4);if(fu>0.&&B.b+B.a>.1){vec2 fp=mix(p,wp,.15);float x=(B.b>B.a?fp.x:fp.y)*6.283/1.05,k=smoothstep(.3,.7,max(B.b,B.a))*fu*(1.-rd);float s=sin(x);t+=(B.b>B.a?vec2(1.,0.):vec2(0.,1.))*-cos(x)*.42*k;c*=1.+s*.22*k;sA*=1.+min(s,0.)*.3*k;}
+ float fw=length(fwidth(p));float fu=smoothstep(.45,.15,fw)*max(so,.4)*(1.-uSnow*.4)*(1.-dg*ex);if(fu>0.&&B.b+B.a>.1){vec2 fp=mix(p,wp,.15);float x=(B.b>B.a?fp.x:fp.y)*6.283/1.05,k=smoothstep(.3,.7,max(B.b,B.a))*fu*(1.-rd);float s=sin(x);t+=(B.b>B.a?vec2(1.,0.):vec2(0.,1.))*-cos(x)*.42*k;c*=1.+s*.22*k;sA*=1.+min(s,0.)*.3*k;}
  // 중간 거리에서도 땅이 매끈해 보이지 않게 큰 굴곡을 얹는다
  if(uQ>0){vec2 m1=texture(uMn,vec3(p/23.,2.)).xy*2.-1.,m2=texture(uMn,vec3(p/61.,7.)).xy*2.-1.;t+=(m1*.30+m2*.34)*(1.-smoothstep(300.,1100.,d))*(1.-pv)*(1.-uSnow*.45);}
- if(dg>0.){N=normalize(mix(N,fn,smoothstep(.72,.55,fn.y)*smoothstep(.004,.03,vE.z)));if(fn.y<.6)t*=.6;}vec3 n=normalize(N+(fn.y<.6?(abs(fn.x)>abs(fn.z)?vec3(0.,t.y,t.x):vec3(t.x,t.y,0.)):vec3(t.x,0.,t.y)));
+ if(dg>0.){N=normalize(mix(N,fn,smoothstep(.72,.55,fn.y)*smoothstep(.004,.03,vE.z)*wl));if(fn.y<.6)t*=.6;}vec3 n=normalize(N+(fn.y<.6&&wl>0.?(abs(fn.x)>abs(fn.z)?vec3(0.,t.y,t.x):vec3(t.x,t.y,0.)):vec3(t.x,0.,t.y)));
  float ro=sR,ao=sA*mix(1.,B.r,.55)*(1.-.62*vE.z);
  if(uSnow>.5){c=mix(c,c*vec3(.95,.98,1.04),.6);float sp=step(.9965,h21(floor(p*80.)))*(1.-smoothstep(12.,70.,d))*(1.-rd);c+=sp*.5*uSunC*max(dot(n,uSun),0.);}
  // 강가의 젖은 흙
@@ -166,7 +166,7 @@ class Turf {
     const cr = holes.filter(c => Math.abs(c.x - a * 9 - 4.5) < 5 + c.r * 3.2 && Math.abs(c.y - b * 9 - 4.5) < 5 + c.r * 3.2);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const A = a * N + i, B = b * N + j, x = (A + hash2(A, B, 2)) * st, y = (B + hash2(A, B, 3)) * st; if (x < 0 || y < 0 || x > map.W || y > map.H) continue;
-      const t = map.type(x, y), k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.FELL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 120 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
+      let t = map.type(x, y); if (t === T.DITCH && W.sim._dg) t = W.sim._dg.get(map.ci(x, y)) ?? t; const k = (Math.min(ct.h - 1, y / map.H * ct.h | 0) * ct.w + Math.min(ct.w - 1, x / map.W * ct.w | 0)) * 4; if (t !== T.GRASS && t !== T.BRUSH && t !== T.FOREST && t !== T.TALL && t !== T.FELL && t !== T.ORCHARD && t !== T.ROAD && t !== T.PAVED) continue; if (ct.a[k + 1] > 120 || ct.a[k + 3] || t === T.PAVED && ct.a[k] > 60) continue; // 길은 칸이 아니라 실제 너비로 가린다
       const q0 = hash2(A, B, 1), pt = fbm(x / 14, y / 14, 91, 3); if (snow ? pt < .52 || q0 > .22 : q0 > (t === T.FOREST ? .4 : .55 + pt * .8)) continue; let bn = 1; for (const c of cr) { const d = Math.hypot(c.x - x, c.y - y) / c.r; if (d < 3.2) bn = Math.min(bn, d < 1.45 ? 0 : c.t === undefined ? 1 : (d - 1.45) / 1.75 + .5 * (fbm((x - c.x) / c.r / d * 2.2 + c.x, (y - c.y) / c.r / d * 2.2 + c.y, 17, 2) - .5)); } if (bn < .3 || bn < .7 && q0 > bn * .5) continue; // 폭발 자리는 풀이 벗겨지고 둘레는 그을린다
       const q = (.82 + .34 * hash2(A, B, 4)) * clamp(.25 + bn * .85, .3, 1); if (W.trench && W.trench.bare(x, y)) continue; const mw = W.obst && W.obst.mown(x, y); R.putYaw(!snow && q0 < .03 && pt > .54 && !mw ? fl : g, x, R.hf(x, y), y, A * 7 + B, ((snow ? .25 : .5) + .5 * hash2(A, B, 5) + (snow ? .3 : .9) * Math.max(0, pt - .45)) * (mw && !snow ? .42 : 1), [q, q, q, 5]);
     }
