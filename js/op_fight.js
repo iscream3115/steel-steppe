@@ -100,7 +100,7 @@
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
         date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, ...(B.cur.obs ? { obs: this.obsOut(c, f, T) } : {}), arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
+        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, ...(B.cur.obs ? this.posts(c, digs) : { dig: digs }), ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, ...(B.cur.obs ? { obs: this.obsOut(c, f, T) } : {}), arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
         seen: this.known(S.me).filter(e => U.some(u => u.id === e.id && !u.late)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
@@ -241,6 +241,12 @@
       const [x, y] = this.xy(i), w = (this.d.works || []).find(w => w[0] === x && w[1] === y), O = this.works()[i] || {}, K = this.S.keep[i], day = K && K[0] === s && K[1] >= 4;
       if (w) { const o = Object.keys(O).length ? Object.values(Object.values(O)[0])[0].s : this.d.line(x, y); return { g: o === s || day ? w[2] : 1, k: Object.keys(SIDE).filter(k => w[3].includes(k) || O[k]) }; }
       return { g: day ? 1 : 0, k: Object.keys(O) };
+    },
+    // 명령서의 works, round, dig (STRONGPOINTS.md). 막는 쪽이 셋 이상이면 사방 방어다. 앞쪽만인 진지를 다른 쪽에서만 공격하면 참호가 그쪽을 보지 않으므로 1등급으로 친다
+    // 몇 주 동안 판 2~3등급 진지에는 맨땅에 있는 부대가 없다(dig 1). 자동 판정의 fort 는 바꾸지 않는다
+    posts(c, digs) {
+      const P = this.post(c.id, c.s), W = P.g > 1 ? this.d.works.find(w => this.i(w[0], w[1]) === c.id)[3] : '', round = W.length > 2 ? 1 : 0, face = round || c.A.some(u => [...W].some(k => u.x === c.x + SIDE[k][0] && u.y === c.y + SIDE[k][1])), g = P.g > 1 && !face ? 1 : P.g;
+      return { dig: g > 1 ? digs.map((v, q) => q === c.s ? 1 : v) : digs, ...(g ? { works: g } : {}), ...(round ? { round } : {}) };
     },
     // 이 전투를 돕는 포병의 이름. 작전 자료(batt)에 사료로 확인한 부대가 있을 때만 준다. g: 이 묶음의 부대가 낀 전투, t: 이 턴부터
     battery(s, k, L) { const b = (this.d.batt || []).find(b => b.s === s && b.k.includes(k) && this.S.turn >= (b.t || 0) && L.some(u => b.g.some(g => u.g.startsWith(g)))); return b ? b.n : ''; },
