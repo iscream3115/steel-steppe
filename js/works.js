@@ -6,12 +6,13 @@ const WKS = { half: 15, step: 3, kink: 1.1, w: 1, dp: 1.5, // 분대 참호: 가
   pair: 7, slot: 2.6, // 2인호 사이, 참호 안에서 설 자리 사이(m)
   back: [50, 100], cap: 6, dr: 2.2, // 엄폐호: 참호에서 뒤로(m), 들어가는 사람, 덮개의 반지름(m)
   he: [0, 0, 1, 4.5], kill: .7, // 덮개가 견디는 직격탄의 폭약(kg, 등급마다), 무너졌을 때 안의 병사가 쓰러질 확률
+  hq: [7, 15], door: 3.2, // 본부와 관측반의 엄폐호: 부대에서의 거리, 가운데에서 입구 앞까지(m)
   hit: 45, two: 20, calm: 20, // 포탄이 이 안에(m), 이 시간 안에 둘 떨어지면(초) 들어가고, 이만큼 잠잠하면(초) 나온다
   near: 110, now: 60, dead: 40, // 아는 적이 이만큼 다가오면(m) 들어가지 않고, 들어갔어도 나온다. now: 포탄이 아직 떨어지면 이때까지 기다린다. dead: 감시병이 모두 쓰러졌으면
   v: 2.6 }; // 참호 안에서 옮기는 빠르기(m/s)
 Object.assign(Sim.prototype, {
-  wksInit(o) { if (o.works >= 1) this.works = { lv: Math.min(3, Math.round(o.works)), rnd: o.round ? 1 : 0, T: [], N: [], D: [] }; },
-  wksBad(x, y, e = 0) { const M = this.map; if (x < 6 || y < 6 || x > M.W - 6 || y > M.H - 6) return true; for (const [a, b] of e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]) if (M.bldAt(x + a, y + b) || [T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL, T.ICE, T.MARSH].includes(M.type(x + a, y + b))) return true; return false; },
+  wksInit(o) { if (o.works >= 1) this.works = { lv: Math.min(3, Math.round(o.works)), rnd: o.round ? 1 : 0, T: [], N: [], D: [], kn: {} }; },
+  wksBad(x, y, e = 0) { const M = this.map; if (x < 6 || y < 6 || x > M.W - 6 || y > M.H - 6) return true; for (const [a, b] of e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]) if (M.bldAt(x + a, y + b) || [T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL, T.ICE, T.MARSH, T.RUBBLE].includes(M.type(x + a, y + b))) return true; return false; },
   // 전투를 시작할 때 수비대가 선 자리에 진지를 놓는다. 병력은 늘지 않고 모양만 바뀐다
   wksLay() {
     const W = this.works, o = this.objs[0], s = this.def, F = [...this.from(s)].map(k => { const [a, e] = k.split(','); return [[Math.PI, 0], [-Math.PI / 2, Math.PI / 2]][a][e]; }), sq = u => u.cls === 'inf' && !this.D(u).heavy && !this.D(u).mort && !this.D(u).fo && !this.D(u).hq && !this.D(u).at && u.men.length > 5;
@@ -23,8 +24,22 @@ Object.assign(Sim.prototype, {
       const T = this.wksFire(x, y, front ? u.post2 ? a : u.h : a); if (!T) { if (!u.post2) this.wksPairs(u); continue; } this.wksDug(T, o);
       if (u.post2) this.wksPairs(u); else { const S = this.wksGeo().S.filter(q => q[2] === T.i), L = u.men, n = L.length, k = S.length; if (k < n / 2) continue; u.h = T.t.h; L.forEach((m, i) => { const q = S[Math.min(k - 1, Math.round(i * (k - 1) / Math.max(1, n - 1)))], e = k < n ? (i & 1 ? .7 : 0) : 0; this.wksPut(m, q[0] + Math.cos(u.h + Math.PI / 2) * e, q[1] + Math.sin(u.h + Math.PI / 2) * e, u.h); }); u.gs = 1; u.gh = u.h; }
     }
+    if (W.lv > 1) for (const u of this.units) if (u.s === s && this.wksHQ(u) && u.rk !== 'open' && this.alive(u) && u.st !== ST.OFF && u.st !== ST.RIDE && !this.fixed(u) && !this.map.bldAt(u.x, u.y)) this.wksOwn(u);
     this._wg = null;
   },
+  wksHQ(u) { const d = this.D(u); return u.cls === 'inf' && !!(d.hq || d.fo); },
+  // 본부와 관측반의 엄폐호: 자리 바로 뒤에 있고 교통호가 없다. 입구는 부대를 본다
+  wksOwn(u) {
+    const W = this.works, men = this.units.filter(e => e.s === u.s && e.cls !== 'veh' && this.alive(e) && dist2d(e.x, e.y, u.x, u.y) < 60).flatMap(e => [[e.x, e.y], ...e.men.map(m => [m.gx ?? m.x, m.gy ?? m.y])]);
+    for (let r = WKS.hq[0]; r <= WKS.hq[1]; r += 2) for (const e of [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7]) {
+      const a = u.h + Math.PI + e, X = u.x + Math.cos(a) * r, Y = u.y + Math.sin(a) * r; if (this.wksBad(X, Y, 3) || this.map.type(X, Y) === T.ROAD || W.D.some(d => dist2d(d.x, d.y, X, Y) < 11) || this.wksLoc2All(X, Y) < 6 || men.some(p => dist2d(...p, X, Y) < 5)) continue;
+      W.D.push({ id: 'd' + W.D.length, s: u.s, x: +X.toFixed(2), y: +Y.toFixed(2), h: +(a + Math.PI).toFixed(3), cap: WKS.cap, lv: W.lv, st: 0 }); return;
+    }
+  },
+  wksLoc2All(x, y) { let b = 1e9; for (const g of this.wksGeo().L) { const [X, Y] = this.wksAt(g, this.wksLoc2(g, x, y)); b = Math.min(b, dist2d(x, y, X, Y)); } return b; },
+  wksLone(i) { const d = this.works.D[i]; return !!d && !this.works.T.some(t => t.b === d.id); }, // 교통호가 없는 엄폐호인가
+  // 병사가 엄폐호를 드나드는 길. 교통호가 있으면 그 안으로, 없으면 입구 앞을 지나 곧게
+  wksIO(i, x, y, X, Y, out) { if (!this.wksLone(i)) return this.wksWay(x, y, X, Y); const d = this.works.D[i], p = [d.x + Math.cos(d.h) * WKS.door, d.y + Math.sin(d.h) * WKS.door]; return out && dist2d(x, y, d.x, d.y) > WKS.door ? [[X, Y]] : [p, [X, Y]]; },
   wksPut(m, x, y, h) { m.x = m.gx = +x.toFixed(2); m.y = m.gy = +y.toFixed(2); m.h = h; m.cv = 1; m.tk = 0; },
   // 등급 1: 분대마다 너비 30m 안에 2인호. 구덩이 하나를 두 사람의 자리로 적는다
   wksPairs(u) {
@@ -79,6 +94,10 @@ Object.assign(Sim.prototype, {
   // m.du: 1 들어가는 중, 2 안에 있음, 3 나오는 중. m.dw: 남은 길. u.sh: 쓰는 엄폐호의 번호. 분대의 자리는 참호 그대로다
   wksHide(u) {
     const t = this.t, W = this.works, hot = t - (u.b1 ?? -99) < 8; u.dk = t - (u.b1 ?? -99) < 12 && !this.wksFoe(u) ? 1 : 0; // dk: 포탄이 떨어지는 동안 구덩이와 참호의 병사는 고개를 숙인다
+    if (u.sh === undefined && this.wksHQ(u)) { // 본부와 관측반: 한 사람만 남아 지켜본다
+      if (u.b1 === undefined || t - u.b1 > 3 || t - u.b0 > WKS.two || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || this.wksFoe(u)) return; const i = W.D.findIndex((d, j) => !d.st && dist2d(d.x, d.y, u.x, u.y) < WKS.hq[1] + 1 && this.wksLone(j) && !this.units.some(e => e.sh === j)), d = W.D[i]; if (!d) return;
+      const L = u.men.filter(m => m.ok && !(m.wu > t) && !m.tr && !(m.z > .1)).sort((a, b) => dist2d(a.x, a.y, d.x, d.y) - dist2d(b.x, b.y, d.x, d.y)); let k = 0; for (const m of L.slice(0, Math.min(d.cap, L.length - 1))) { m.du = 1; m.dw = this.wksIO(i, m.x, m.y, d.x, d.y).map(q => q.map(v => +v.toFixed(2))); m.dt = +(t + k++ * .5).toFixed(2); } if (k) u.sh = i; return;
+    }
     if (u.sh === undefined) {
       if (!u.tn || u.b1 === undefined || t - u.b1 > 3 || t - u.b0 > WKS.two || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || this.D(u).heavy || this.D(u).mort || this.wksFoe(u)) return;
       const f = this.wksLoc(u.x, u.y, 3), c = f && W.T.find(q => q.k === 'comm' && q.a === (f.g.t.a || f.g.t.id)), i = c ? W.D.findIndex(d => d.id === c.b) : -1, d = W.D[i]; if (!d || d.st) return;
@@ -87,8 +106,8 @@ Object.assign(Sim.prototype, {
       let k = 0; for (const m of L.sort((a, b) => lmg(a) - lmg(b) || dist2d(a.x, a.y, ...c.p[0]) - dist2d(b.x, b.y, ...c.p[0])).slice(0, n)) { const P = this.wksWay(m.x, m.y, d.x, d.y); if (!P) continue; m.du = 1; m.dw = P.map(q => q.map(v => +v.toFixed(2))); m.dt = +(t + k++ * .5).toFixed(2); } if (k) u.sh = i; return;
     }
     const d = W.D[u.sh], go = !d || d.st || u.orders.length || u.st > ST.PANIC || t - u.b1 > WKS.calm || this.wksFoe(u, hot ? WKS.now : WKS.near); let n = 0, k = 0; for (const m of u.men) {
-      if (!m.du) continue; if (!m.ok) { if (m.du !== 2) delete m.du; delete m.dw; continue; } n++; if (!go && m.du === 3 && hot && d && m.dw && m.dw.length) { const P = this.wksWay(m.x, m.y, d.x, d.y); if (P && dist2d(m.x, m.y, d.x, d.y) < dist2d(m.x, m.y, m.gx, m.gy)) { m.du = 1; m.dt = t; m.dw = P.map(q => q.map(v => +v.toFixed(2))); } } if (!go || m.du === 3) continue; // 나오다가 다시 떨어지면 가까운 쪽으로
-      const P = this.wksWay(m.x, m.y, m.gx, m.gy); m.du = 3; m.dt = +(t + k++ * .5).toFixed(2); m.dw = (P || []).map(q => q.map(v => +v.toFixed(2))); if (!m.dw.length) { delete m.du; delete m.dw; }
+      if (!m.du) continue; if (!m.ok) { if (m.du !== 2) delete m.du; delete m.dw; continue; } n++; if (!go && m.du === 3 && hot && d && m.dw && m.dw.length) { const P = this.wksIO(u.sh, m.x, m.y, d.x, d.y); if (P && dist2d(m.x, m.y, d.x, d.y) < dist2d(m.x, m.y, m.gx, m.gy)) { m.du = 1; m.dt = t; m.dw = P.map(q => q.map(v => +v.toFixed(2))); } } if (!go || m.du === 3) continue; // 나오다가 다시 떨어지면 가까운 쪽으로
+      const P = this.wksIO(u.sh, m.x, m.y, m.gx, m.gy, 1); m.du = 3; m.dt = +(t + k++ * .5).toFixed(2); m.dw = (P || []).map(q => q.map(v => +v.toFixed(2))); if (!m.dw.length) { delete m.du; delete m.dw; }
     } if (!n) delete u.sh;
   },
   // 들어가면 안 되는 적: 자기 편이 지금 알고 있는 적. 감시병이 모두 쓰러졌으면 코앞에 와서야 안다
