@@ -142,7 +142,7 @@ class World {
   }
   // 철조망을 넘는 병사가 줄 사이를 딛는 걸음의 때(0..1). 비스듬히 넘거나 줄 간격이 3m 와 다르면 null
   wireStep(x, y, a) {
-    const S = this.sim, L = S.obs && S.obsNear(x, y); for (const g of L || []) { const o = g.o, n = o.n || 1, sp = o.w / n; if (o.k !== 'wire' || Math.abs(sp - 3) > .3) continue; const v = S.obsLoc(g, x, y).v, d = (S.obsLoc(g, x + Math.cos(a) * .2, y + Math.sin(a) * .2).v - v) / .2; if (Math.abs(v) > o.w / 2 + 2 || Math.abs(d) < .85) continue; const q = ((Math.sign(d) * v + (n - 1) / 2 * sp) * 3 / sp + .1065) / CROSS; return q - Math.floor(q); } return null;
+    const S = this.sim, L = S.obs && S.obsNear(x, y); for (const g of L || []) { const o = g.o, n = o.n || 1, sp = o.w / n; if (o.k !== 'wire' || Math.abs(sp - 3) > .3) continue; const v = S.obsLoc(g, x, y).v, d = (S.obsLoc(g, x + Math.cos(a) * .2, y + Math.sin(a) * .2).v - v) / .2; if (Math.abs(v) > o.w / 2 + 2 || Math.abs(d) < .85) continue; const q = ((Math.sign(d) * v + (n - 1) / 2 * sp) * 3 / sp + .2265) / CROSS; return q - Math.floor(q); } return null;
   }
   // 살아 있는 병사 갱신과 배치. o: 뿌리 높이를 정하는 함수, k: 갱신 간격(먼 병사는 드문드문)
   live(m, kind, x, y, a, tm, dt, w, s, hat, Q, tint, H, flat, k = 1, lock, bs) {
