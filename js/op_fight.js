@@ -224,13 +224,14 @@
       S.keep = K;
     },
     // 준비한 공격은 밤사이 낸 길이 있다: 보병은 중대마다 하나, 전차는 다섯 대에 하나. 한쪽에 OBS.most 개까지. 길을 낸 쪽은 그 지뢰밭을 안다
+    // 지난 공격 때 낸 길은 다시 쓴다
     // ready: 작전이 시작되기 전부터 준비한 공격으로 보는 [편, 이 턴까지]
     lanes(c) {
       const O = this.works()[c.id]; if (!O) return; const att = 1 - c.s, R = this.d.ready, W = this.d.lane || OBS.LANE;
       for (const k in O) {
         const [a, b] = SIDE[k], A = c.A.filter(u => u.x === c.x + a && u.y === c.y + b && (u.prep > 0 || R && att === R[0] && this.S.turn <= R[1])); if (!A.length) continue;
         const veh = sum(A, u => sum(Object.keys(u.eq).filter(q => EQ[q].v), q => u.eq[q])), t = Math.min(OBS.most, Math.ceil(veh / 5)), f = Math.min(OBS.most - t, sum(A.filter(u => u.type !== 'tank'), u => u.sz === 1 ? 1 : u.sz === 2 ? 3 : 9)), n = t + f;
-        for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } // 지난 공격 때 낸 길은 다시 쓴다 o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
+        for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
       }
     },
     // 명령서의 obs: 다투는 칸과, 옆 거점(near)이 선 칸의 것. 전장이 돌아가면 엔진이 재는 q 의 0(서쪽이나 북쪽 끝)이 반대가 될 수 있어 turnQ 로 맞춘다
