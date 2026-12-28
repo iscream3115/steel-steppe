@@ -41,6 +41,12 @@ for (const id of ['polunino', 'velikiye']) {
   u.x = 4; u.y = 8; S.own[op.i(4, 7)] = 1; for (let t = 0; t < 3; t++) op.obsDay(); if (S.obs[J]) bad('하루가 안 됐는데 철조망'); op.obsDay(); if (!S.obs[J] || S.obs[J].n.wire.n !== 1 || Object.keys(S.obs[J]).length !== 1) bad('하루 지킨 칸'); for (let t = 0; t < 12; t++) op.obsDay(); if (S.obs[J].n.wire.n !== 2 || S.obs[J].n.ap) bad('저절로 2등급이 됨');
   u.s = 1; S.own[J] = 1; for (let t = 0; t < 4; t++) op.obsDay(); if (S.obs[J].n.wire.s !== 1 || !S.obs[J].n.wire.kn) bad('새 주인'); u.moved = 1; const k = S.keep[J][1]; op.obsDay(); if (S.keep[J][1] !== k) bad('움직였는데 지킨 날이 늘어남');
 }
+{ // 진지의 등급: 있던 진지에 들어가면 그 등급, 빈 땅은 0에서 하루 뒤 1, 빼앗은 진지는 하루 동안 1
+  const D = OPS.polunino, op = new OP.Op(D, { seed: 1, me: 0 }), S = op.S, P = op.i(7, 16), E = op.i(4, 9), g = (i, s) => op.post(i, s).g; op.works(); S.turn = 13;
+  const u = S.units.find(u => u.id === 'r187'); S.units = [u]; [u.x, u.y] = [7, 16]; if (g(P, 0) !== 3 || op.post(P, 0).k.join('') !== 'new') bad('있던 진지에 들어감'); if (g(op.i(3, 4), 0) !== 2) bad('전선의 등급');
+  [u.x, u.y] = [4, 9]; op.obsDay(); if (g(E, 0) !== 0) bad('갓 온 부대'); for (let t = 0; t < 3; t++) op.obsDay(); if (g(E, 0) !== 1) bad('하루 지킨 부대'); for (let t = 0; t < 40; t++) op.obsDay(); if (g(E, 0) !== 1) bad('저절로 2등급');
+  u.s = 1; [u.x, u.y] = [7, 16]; S.own[P] = 1; op.obsDay(); if (g(P, 1) !== 1) bad('갓 빼앗은 진지'); for (let t = 0; t < 3; t++) op.obsDay(); if (g(P, 1) !== 3) bad('돌려 고친 진지 ' + g(P, 1)); u.s = 0; S.own[P] = 0; op.obsDay(); if (g(P, 0) !== 1) bad('되찾은 진지');
+}
 { // 길은 어느 쪽에서 공격해 전장이 돌아가도 같은 땅에 있어야 한다: q 의 자리를 작전 지도로 되돌려 견준다
   const D = OPS.polunino, op = new OP.Op(D, { seed: 1 }), z = 512, [x, y] = [7, 16];
   for (let rot = 0; rot < 4; rot++) { const f = op.field(x, y, rot), a = f.at(x, y); for (const k in DIR) {

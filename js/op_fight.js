@@ -204,6 +204,7 @@
     works() {
       const S = this.S; if (S.obs) return S.obs; S.obs = {}; S.keep = {};
       for (const [x, y, g, dirs, more] of this.d.works || []) { const i = this.i(x, y), s = this.d.line(x, y); if (S.own[i] === s) for (const k of dirs) this.lay(i, k, s, { ...OBS.G[g], ...more }); }
+      for (const u of S.units) { const i = this.i(u.x, u.y); if (S.fort[u.s][i] >= .3) S.keep[i] = [u.s, 4]; } // 이미 자리를 파고 있던 부대는 하루 지킨 것으로 본다
       return S.obs;
     },
     // 칸 i 의 k 쪽에 놓는다. 다리 없는 강 쪽에는 놓지 않고, 숲에는 대전차 지뢰를 놓지 않는다. 지키는 쪽만 아는 순찰로가 하나 있다
@@ -233,6 +234,13 @@
         const veh = sum(A, u => sum(Object.keys(u.eq).filter(q => EQ[q].v), q => u.eq[q])), t = Math.min(OBS.most, Math.ceil(veh / 5)), f = Math.min(OBS.most - t, sum(A.filter(u => u.type !== 'tank'), u => u.sz === 1 ? 1 : u.sz === 2 ? 3 : 9)), n = t + f;
         for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
       }
+    },
+    // 편 s 가 칸 i 를 지킬 때 쓰는 진지: { g 등급 0~3, k 막는 쪽 }. 모양은 research/strongpoints.md
+    // 2~3등급은 작전 자료(works)에 있던 진지에 들어갔을 때만이다. 새로 온 부대는 0이고, 하루 지키면 1이다. 빼앗은 진지는 하루 동안 1이다가 돌려 고치면 제 등급이 된다(장애물의 주인이 바뀌는 때와 같다)
+    post(i, s) {
+      const [x, y] = this.xy(i), w = (this.d.works || []).find(w => w[0] === x && w[1] === y), O = this.works()[i] || {}, K = this.S.keep[i], day = K && K[0] === s && K[1] >= 4;
+      if (w) { const o = Object.keys(O).length ? Object.values(Object.values(O)[0])[0].s : this.d.line(x, y); return { g: o === s || day ? w[2] : 1, k: Object.keys(SIDE).filter(k => w[3].includes(k) || O[k]) }; }
+      return { g: day ? 1 : 0, k: Object.keys(O) };
     },
     // 이 전투를 돕는 포병의 이름. 작전 자료(batt)에 사료로 확인한 부대가 있을 때만 준다. g: 이 묶음의 부대가 낀 전투, t: 이 턴부터
     battery(s, k, L) { const b = (this.d.batt || []).find(b => b.s === s && b.k.includes(k) && this.S.turn >= (b.t || 0) && L.some(u => b.g.some(g => u.g.startsWith(g)))); return b ? b.n : ''; },
