@@ -9,7 +9,7 @@ const TR_K = { // 바닥의 반폭, 깊이(엔진의 dp), 벽이 벌어지는 �
   mg: { r: 1.45, d: .42, t: .16, f: .12, b: .34 }, at: { r: 2, d: .45, t: .25, f: .14, b: .42 }, cave: { r: 1.1, d: .5, t: 1, f: 0, b: 0 } };
 const DUG = { L: 2.3, W: 2, H: [0, 0, .8, 1.05] }; // 엄폐호: 입구에서 가운데까지, 옆으로의 반폭, 등급마다 덮개의 높이(m)
 class Trench {
-  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.nx = Math.ceil(map.W / 4); this.ny = Math.ceil(map.H / 4); this.at = new Map(); this.cell = new Map(); this.tile = new Map(); this.key = ''; this.B = []; this.R.dig = null; this.R.dugs = []; this.seen = new Map(); const w = W.season === 'winter'; if (Trench.key !== w || Trench.R !== this.R) { Trench.key = w; Trench.R = this.R; const P = buildDug(w); Trench.pm = {}; for (const k in P) Trench.pm[k] = this.R.mesh(P[k]); } }
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.nx = Math.ceil(map.W / 4); this.ny = Math.ceil(map.H / 4); this.at = new Map(); this.cell = new Map(); this.tile = new Map(); this.key = ''; this.B = []; this.R.dig = null; this.R.dugs = []; this.seen = new Map(); this.L = []; const w = W.season === 'winter'; if (Trench.key !== w || Trench.R !== this.R) { Trench.key = w; Trench.R = this.R; const P = buildDug(w); Trench.pm = {}; for (const k in P) Trench.pm[k] = this.R.mesh(P[k]); } }
   // 자료 하나를 모양들로 나눈다. o(x, y): 윗모서리까지의 거리(안쪽이 음수), 옆값 u: 앞쪽으로 벗어난 거리
   shapes(q) {
     const K = TR_K[q.k], S = [];
@@ -29,24 +29,26 @@ class Trench {
       const K = S.K, e = Trench.dist(S, x, y, q); if (e < no) { no = e; H = S.r || S.ramp ? lerp(K.b, K.f, smooth(-.2, .9, S.r ? q[1] / S.r : -1)) : q[1] > 0 ? K.f : K.b; if (S.ramp) H = 0; } if (S.ramp) rp = Math.min(rp, smooth(0, 1.1, e));
       if (e < 0) { let d = K.d; if (K.step) d = lerp(d, K.step, smooth(K.sv, K.sv + .1, q[1])); if (S.ramp) d *= 1 - clamp(q[2] / S.l, 0, 1); d *= Math.min(1, -e / K.t); if (d > D || e < o) { if (d >= D) { D = d; t = K.t; } } o = Math.min(o, e); }
     }
-    const bk = .75 + .5 * vnoise(x * 1.1, y * 1.1, 5), berm = Math.max(0, H * bk) * rp * smooth(.06, .42, no) * (1 - smooth(.7, 1.75, no)), up = Math.max(berm, hill);
+    const berm = no > .06 && no < 1.75 && H * rp > 0 ? H * (.75 + .5 * vnoise(x * 1.1, y * 1.1, 5)) * rp * smooth(.06, .42, no) * (1 - smooth(.7, 1.75, no)) : 0, up = Math.max(berm, hill);
     if (o < 0) { const top = hill, k = Math.min(1, -o / t); out[0] = lerp(top, -D, Math.min(1, k)); out[1] = 1; out[2] = 1; out[3] = clamp((top - out[0]) / 1.5, 0, 1); if (D < .001) out[0] = 0; }
     else { out[0] = up; out[1] = Math.max(clamp(1.25 - no / 1.5, 0, 1), hill > .05 ? clamp(hill * 2, 0, .8) : 0); out[2] = no < .02 ? 1 : 0; out[3] = 0; }
     out[4] = no; return out;
   }
-  near(x, y) { return this.on && this.at.get(Math.floor(y / 4) * this.nx + Math.floor(x / 4)); }
+  near(x, y) { if (!this.on || !(x >= 0 && y >= 0)) return undefined; const k = (y >> 2) * this.nx + (x >> 2); return this.mask[k] ? this.at.get(k) : undefined; }
   dig(x, y) { const L = this.near(x, y); return L ? this.probe(x, y, L, Trench.o1)[0] : 0; }
+  // 화면에 보이는 것인가 (무너지는 효과)
+  knows(id) { return this.L.some(q => q.id === id || q.id === id + 'x'); }
   // 풀이 나지 않는 자리인가 (js/terrain.js 의 Turf)
   bare(x, y) { const L = this.near(x, y); return L ? this.probe(x, y, L, Trench.o1)[4] < 1.05 || this.near(x, y).some(S => S.hill) && Trench.o1[0] > .1 : false; }
   // 4m 격자 하나의 조각. 1m 안에 참호가 없으면 성기게 나눈다
   patch(ci, cj, L) {
-    const X0 = ci * 4, Y0 = cj * 4, V = [], I = [], hg = this.R.hg, o = [0, 0, 0, 0, 0], e1 = [0, 0, 0, 0, 0], id = new Map(), n0 = (x, y) => [hg(x - 3, y) - hg(x + 3, y), hg(x, y - 3) - hg(x, y + 3)];
+    const X0 = ci * 4, Y0 = cj * 4, V = [], I = [], I1 = [], hg = this.R.hg, o = [0, 0, 0, 0, 0], e1 = [0, 0, 0, 0, 0], id = new Map(), n0 = (x, y) => [hg(x - 3, y) - hg(x + 3, y), hg(x, y - 3) - hg(x, y + 3)];
     const vert = (i, j) => { const k = j * 17 + i, h = id.get(k); if (h !== undefined) return h; let x = X0 + i * .25, y = Y0 + j * .25; this.probe(x, y, L, o); const edge = i === 0 || j === 0 || i === 16 || j === 16; let w = o[4];
       if (w > -.42 && w < .13) { const gx = this.probe(x + .04, y, L, e1)[4] - this.probe(x - .04, y, L, e1)[4], gy = this.probe(x, y + .04, L, e1)[4] - this.probe(x, y - .04, L, e1)[4], g = Math.hypot(gx, gy) / .08, T = Trench.tw(L, x, y), to = w > -T / 2 ? 0 : w > -T - .13 ? -T : null; if (to !== null && g > .5) { let mx = (to - w) * gx / .08 / g / g, my = (to - w) * gy / .08 / g / g; const m = Math.hypot(mx, my); if (m > .17) { mx *= .17 / m; my *= .17 / m; } if (i === 0 || i === 16) mx = 0; if (j === 0 || j === 16) my = 0; x += mx; y += my; this.probe(x, y, L, o); if (to === 0 && !edge && Math.abs(o[4]) < .06) { o[0] = Math.max(o[0], this.probe(x + gx / .08 * .05, y + gy / .08 * .05, L, e1)[0]); o[3] *= .3; } } }
       else if (w < -.3) { const s = this.stepAt(L, x, y); if (s) { x += i === 0 || i === 16 ? 0 : s[0]; y += j === 0 || j === 16 ? 0 : s[1]; this.probe(x, y, L, o); } }
       const [a, b] = n0(x, y); let nx = a / 6, ny = b / 6; if (o[4] >= .02) { nx -= (this.probe(x + .12, y, L, e1)[0] - this.probe(x - .12, y, L, e1)[0]) / .24; ny -= (this.probe(x, y + .12, L, e1)[0] - this.probe(x, y - .12, L, e1)[0]) / .24; } const n = V3.norm([nx, 1, ny]), q = V.length / 9; V.push(x, hg(x, y) + o[0], y, n[0], n[1], n[2], o[1], o[2], o[3]); id.set(k, q); return q; };
-    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const m = this.probe(X0 + a + .5, Y0 + b + .5, L, o)[4], hl = L.some(S => S.hill), st = m < 2.7 || hl ? 1 : 4; for (let j = b * 4; j < b * 4 + 4; j += st) for (let i = a * 4; i < a * 4 + 4; i += st) { const p = vert(i, j), q = vert(i + st, j), r = vert(i, j + st), s = vert(i + st, j + st), h = v => V[v * 9 + 1]; Math.abs(h(p) - h(s)) < Math.abs(h(q) - h(r)) ? I.push(p, q, s, p, s, r) : I.push(p, q, r, r, q, s); } }
-    return { V, I };
+    for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const m = this.probe(X0 + a + .5, Y0 + b + .5, L, o)[4], hl = L.some(S => S.hill), s0 = m < 2.7 || hl ? 1 : 4; for (const [I_, st] of [[I, s0], [I1, Math.max(2, s0)]]) for (let j = b * 4; j < b * 4 + 4; j += st) for (let i = a * 4; i < a * 4 + 4; i += st) { const p = vert(i, j), q = vert(i + st, j), r = vert(i, j + st), s = vert(i + st, j + st), h = v => V[v * 9 + 1]; Math.abs(h(p) - h(s)) < Math.abs(h(q) - h(r)) ? I_.push(p, q, s, p, s, r) : I_.push(p, q, r, r, q, s); } }
+    return { V, I, I1 };
   }
   // 발판의 모서리 가까이에 있는 점을 모서리로 옮기는 값
   stepAt(L, x, y) { let b = 99, v = 0, B = null; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; v = Trench.q[1] - (S.K.sv || 0); B = S; } } if (!B || !B.K.step || Math.abs(v) > .12) return null; return [B.s * B.f * v, -B.c * B.f * v]; }
@@ -64,9 +66,9 @@ class Trench {
     return L;
   }
   update(sim, tm) {
-    const L = sim.works ? this.list(sim.works, tm) : []; this.sim = sim; let key = ''; for (const q of L) key += q.id + ','; const first = !this.made, t0 = performance.now(); this.made = 1; if (key === this.key && !this.todo) return; this.key = key; this.todo = 0; const R = this.R, at = new Map();
+    const L = sim.works ? this.list(sim.works, tm) : []; this.sim = sim; this.L = L; let key = ''; for (const q of L) key += q.id + ','; const first = !this.made, t0 = performance.now(); this.made = 1; if (key === this.key && !this.todo) return; this.key = key; this.todo = 0; const R = this.R, at = new Map();
     for (const q of L) for (const S of this.shapes(q)) { const x1 = S.x + (S.l ? S.c * S.l : 0), y1 = S.y + (S.l ? S.s * S.l : 0), m = S.m; for (let j = Math.max(0, Math.floor((Math.min(S.y, y1) - m) / 4)); j <= Math.min(this.ny - 1, (Math.max(S.y, y1) + m) / 4); j++) for (let i = Math.max(0, Math.floor((Math.min(S.x, x1) - m) / 4)); i <= Math.min(this.nx - 1, (Math.max(S.x, x1) + m) / 4); i++) { if (!S.r && !S.hill) { const cx = i * 4 + 2, cy = j * 4 + 2, u = clamp((cx - S.x) * S.c + (cy - S.y) * S.s, 0, S.l); if (Math.hypot(cx - S.x - S.c * u, cy - S.y - S.s * u) > m + 2.9) continue; } const k = j * this.nx + i; S.id = q.id; at.has(k) ? at.get(k).push(S) : at.set(k, [S]); } }
-    this.at = at; this.on = at.size > 0; R.dig = this.on ? (x, y) => this.dig(x, y) : null; const dirty = new Set(), T = k => (Math.floor(k / this.nx) >> 4) * 1024 + (k % this.nx >> 4);
+    this.at = at; this.on = at.size > 0; this.mask = new Uint8Array(this.nx * this.ny + this.nx + 1); for (const k of at.keys()) this.mask[k] = 1; R.dig = this.on ? (x, y) => this.dig(x, y) : null; const dirty = new Set(), T = k => (Math.floor(k / this.nx) >> 4) * 1024 + (k % this.nx >> 4);
     for (const [k, c] of this.cell) if (!at.has(k)) { this.cell.delete(k); this.hole(k, 0); dirty.add(T(k)); }
     // 싸우는 도중에 새로 알게 된 참호는 여러 프레임에 나눠 만든다. 화면이 멈칫하지 않게 한다
     for (const [k, S] of at) { if (!first && performance.now() - t0 > 4) { this.todo = 1; break; } const s = S.map(v => v.id).join(); let c = this.cell.get(k); if (c && c.s === s) continue; if (!c) this.hole(k, 1); c = this.patch(k % this.nx, Math.floor(k / this.nx), S); c.s = s; this.cell.set(k, c); dirty.add(T(k)); }
@@ -76,9 +78,9 @@ class Trench {
   hole(k, on) { const R = this.R, gl = R.gl, m = R.ter, i = k % this.nx, j = Math.floor(k / this.nx), n = 4 / m.G; gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bs[1]); for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = i * n + a, y = j * n + b, p = y * (m.nx + 1) + x; if (x >= m.nx || y >= m.ny) continue; gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, (y * m.nx + x) * 24, new Uint32Array(on ? 6 : [p, p + 1, p + m.nx + 1, p + m.nx + 1, p + 1, p + m.nx + 2])); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); }
   // 64m 구역의 조각들을 한 덩어리로 묶는다
   join(t, T) {
-    const gl = this.R.gl, old = this.tile.get(t); if (old) { gl.deleteVertexArray(old.vao); old.bs.forEach(b => gl.deleteBuffer(b)); this.tile.delete(t); } let nv = 0, ni = 0; const C = []; for (const [k, c] of this.cell) if (T(k) === t) { C.push(c); nv += c.V.length; ni += c.I.length; } if (!ni) return;
-    const v = new Float32Array(nv), ix = new Uint32Array(ni); let a = 0, b = 0, y0 = 1e9, y1 = -1e9; for (const c of C) { const o = a / 9; v.set(c.V, a); a += c.V.length; for (const i of c.I) ix[b++] = i + o; } for (let i = 1; i < nv; i += 9) { y0 = Math.min(y0, v[i]); y1 = Math.max(y1, v[i]); }
-    const m = this.R.vmesh(v, ix, 9), tx = t % 1024, ty = Math.floor(t / 1024); m.c = [tx * 64 + 32, (y0 + y1) / 2, ty * 64 + 32, 46 + (y1 - y0) / 2]; this.tile.set(t, m);
+    const gl = this.R.gl, old = this.tile.get(t); if (old) { gl.deleteVertexArray(old.vao); old.bs.forEach(b => gl.deleteBuffer(b)); this.tile.delete(t); } let nv = 0, ni = 0, n1 = 0; const C = []; for (const [k, c] of this.cell) if (T(k) === t) { C.push(c); nv += c.V.length; ni += c.I.length; n1 += c.I1.length; } if (!ni) return;
+    const v = new Float32Array(nv), ix = new Uint32Array(ni + n1); let a = 0, b = 0, y0 = 1e9, y1 = -1e9; for (const c of C) { const o = a / 9; v.set(c.V, a); a += c.V.length; for (const i of c.I) ix[b++] = i + o; c.o = o; } for (const c of C) for (const i of c.I1) ix[b++] = i + c.o; for (let i = 1; i < nv; i += 9) { y0 = Math.min(y0, v[i]); y1 = Math.max(y1, v[i]); }
+    const m = this.R.vmesh(v, ix, 9), tx = t % 1024, ty = Math.floor(t / 1024); m.n0 = ni; m.n1 = n1; m.c = [tx * 64 + 32, (y0 + y1) / 2, ty * 64 + 32, 46 + (y1 - y0) / 2]; this.tile.set(t, m);
   }
   // 참호 안에서 옮기는 병사는 발판 뒤의 깊은 바닥으로 걷는다. 가운데 선에서 뒤로 옮길 값
   walk(x, y) { const L = this.near(x, y); if (!L) return null; let b = 0, B = null; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; B = S; } } return B && B.K.step ? [B.s * B.f * .36, -B.c * B.f * .36] : null; }

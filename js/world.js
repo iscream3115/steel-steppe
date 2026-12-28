@@ -194,9 +194,9 @@ class World {
   hat(u, i) { const c = this.sim.cfg, q = hash2(u.id, i, 31), w = c.season === 'winter'; if (u.s === GE) return i === 0 && q < .5 && c.y > 43 ? 'm43' : q < .12 ? 'm43' : 'stahl'; return w ? (q < .65 ? 'ushanka' : 'ssh') : q < .32 ? 'pilot' : 'ssh'; }
   // 옆으로 1.2m 사이인 두 자리는 2인호 하나로 그린다 (js/works.js 의 wksPairs)
   pits(L) {
-    if (this.pt && this.pt.L === L && this.pt.n === L.length) return this.pt.P; const P = [];
+    if (this.pt && this.pt.L === L && this.pt.n === L.length && this.pt.v === this.R.dugV) return this.pt.P; const P = [];
     for (let i = 0; i < L.length; i++) { const a = L[i], b = L[i + 1]; if (b && a[3] === b[3]) { const dx = b[0] - a[0], dy = b[1] - a[1], c = Math.cos(a[3]), s = Math.sin(a[3]); if (Math.abs(dx * c + dy * s) < .06 && Math.abs(Math.abs(dy * c - dx * s) - 1.2) < .06) { P.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2], a[3], 1]); i++; continue; } } P.push(a); }
-    this.pt = { L, n: L.length, P }; return P;
+    this.pt = { L, n: L.length, v: this.R.dugV, P: P.filter(o => !this.trench.bare(o[0], o[1])) }; return this.pt.P;
   }
   mark(u, s, W, tw) { const D = this.dynB.decT, k = u.id + ':' + Math.round(s.x / .9) + ',' + Math.round(s.y / .9); if (this.mk.has(k)) return; const t = this.map.type(s.x, s.y); if ([T.WATER, T.BRIDGE, T.PAVED, T.BLDG].includes(t)) return; this.mk.add(k); if (D.n >= 5000) { D.d.copyWithin(0, 1500 * 16, D.n * 16); D.n -= 1500; } const [f, n, r] = this.basis(s.x, s.y, s.h), c = this.env.snow ? [.5, .47, .44] : [.2, .155, .11]; this.R.put(D, s.x, this.R.hf(s.x, s.y) + .05, s.y, V3.mul(f, 1.35), n, V3.mul(r, W), 1, [c[0], c[1], c[2], tw / W]); }
   // 화면 시각에 서 있는 건물. 시뮬레이션은 화면보다 앞서 있어 map.b 로는 알 수 없다
@@ -271,7 +271,7 @@ class World {
     this.trench.update(sim, tm); this.obst.update(sim, tm, this.eyeS ?? -2); for (const [x, z, r] of this.obst.pops) { const [f, n, q] = this.basis(x, z, x, 0), y = R.hf(x, z), l = this.lay({ x, y: z, r }); if (r > .6) R.put(this.dynB.crater, x, y + .06, z, f, n, q, r, W1); R.put(this.dynB.decS, x, y + l[3], z, l[0], l[1], l[2], 1, [.17, .135, .10, hash2(x | 0, z | 0, 6)]); } // 지뢰가 터진 자리
     this.felled(tm); this.ncr = 0; for (const c of sim.craters) if (tm >= c.t) { this.ncr++; const [f, n, r] = this.basis(c.x, c.y, c.x, 0), y = R.hf(c.x, c.y); R.put(this.dynB.crater, c.x, y + .12, c.y, f, n, r, c.r, W1); const q = this.lay(c); R.put(this.dynB.decS, c.x, y + q[3], c.y, q[0], q[1], q[2], 1, R.env.snow ? [.30, .27, .24, hash2(c.x | 0, c.y | 0, 6)] : [.20, .155, .11, hash2(c.x | 0, c.y | 0, 6)]); }
     if (this.fortN === undefined || (sim.tick % 50 === 0) || this.fortS !== sim.started) { this.fortS = sim.started; this.fl = []; map.fort.forEach((f, i) => { if (f) this.fl.push(i); }); this.fortN = 1; }
-    if (sim.holes && sim.holes.length) for (const o of this.pits(sim.holes)) { if (this.showFort && !this.showFort(o[2]) || this.trench.bare(o[0], o[1])) continue; R.putYaw(this.dynB[o[4] ? 'hole2' : 'hole'], o[0], R.hf(o[0], o[1]) - .05, o[1], o[3] ?? o[0], .72, W1); } else for (const i of this.fl) { const x = (i % map.nx + .5) * CELL, y = (((i / map.nx) | 0) + .5) * CELL; if (this.showFort && !this.showFort(i)) continue; for (const o of [[-1.8, -1], [1.8, 1], [.2, 2.6]]) R.putYaw(this.dynB.hole, x + o[0], R.hf(x + o[0], y + o[1]) - .05, y + o[1], i, .8, W1); }
+    if (sim.holes && sim.holes.length) for (const o of this.pits(sim.holes)) { if (this.showFort && !this.showFort(o[2])) continue; R.putYaw(this.dynB[o[4] ? 'hole2' : 'hole'], o[0], R.hf(o[0], o[1]) - .05, o[1], o[3] ?? o[0], .72, W1); } else for (const i of this.fl) { const x = (i % map.nx + .5) * CELL, y = (((i / map.nx) | 0) + .5) * CELL; if (this.showFort && !this.showFort(i)) continue; for (const o of [[-1.8, -1], [1.8, 1], [.2, 2.6]]) R.putYaw(this.dynB.hole, x + o[0], R.hf(x + o[0], y + o[1]) - .05, y + o[1], i, .8, W1); }
     for (const o of sim.objs) R.putYaw(this.dynB.flag, o.x, R.hf(o.x, o.y), o.y, Math.sin(tm * .7) * .15 + .3, 1.3, o.vo === GE ? [.45, .5, .55, 0] : o.vo === SU ? [.72, .14, .1, 0] : [.85, .83, .75, 0]);
     this.turf(map);
   }
@@ -377,6 +377,9 @@ class FX {
     else if (e.k === 'gko') { const y = hf(e.x, e.y) + .7; for (let i = 0; i < 26; i++) this.add(t, 1.4 + Math.random(), [e.x, y, e.y], [rnd(12), 3 + Math.random() * 8, rnd(12)], -9.8, .05 + Math.random() * .06, .05, [.14, .13, .12], 1, { hard: 1 }); this.sm(t, e.x, y, e.y, 14, [.2, .19, .18], 1.6, 6, 1.4, 1.8, .6); for (let i = 0; i < 12; i++) this.add(t + 1 + i * .9, 3, [e.x + rnd(.6), y, e.y + rnd(.6)], [.4, .9, rnd(.3)], 0, .15, 1.1, [.22, .21, .2], .3, { dr: .6 }); }
     else if (e.k === 'dust') this.sm(t, e.x, hf(e.x, e.y), e.y, 9, soil, .6 + e.cal / 45, 2, 2.2, 2.5, .5);
     else if (e.k === 'collapse') { this.collapseFx(e, t, sim, near(e.x, e.y)); A.collapse(e.x, 2, e.y); R.shake = Math.max(R.shake, clamp(.3 / (1 + near(e.x, e.y) / 20), 0, .3)); }
+    else if (e.k === 'dug') { // 엄폐호가 무너진다: 통나무 조각이 튀고, 내려앉은 자리에서 흙먼지가 낮게 퍼진다. 모르는 엄폐호는 알리지 않는다
+      if (W.trench.knows(e.id)) { const y = R.hg(e.x, e.y) + .5, c = [.42, .36, .29]; for (let i = 0; i < 34; i++) this.add(t, 1.2 + Math.random() * 1.1, [e.x + rnd(1.6), y, e.y + rnd(1.6)], [rnd(7), 3 + Math.random() * 7, rnd(7)], -9.8, .06 + Math.random() * .12, .06, [.24, .19, .13], 1, { hard: 1 }); this.sm(t, e.x, y, e.y, 16, c, 2.2, 3.4, 1.6, 3.2, .6); this.sm(t + .5, e.x, y - .3, e.y, 12, c, 2.8, 2.2, .7, 5, .4); this.late(t + .15, () => A.collapse(e.x, y, e.y)); R.shake = Math.max(R.shake, clamp(.25 / (1 + near(e.x, e.y) / 20), 0, .25)); }
+    }
     else if (e.k === 'mortar') { const y = hf(e.x, e.y) + (MORT[UNITS[sim.units[e.u].k].mort].cal > 60 ? 1.1 : .57); W.mot[e.u] = t; this.add(t, .1, [e.x, y, e.y], [0, 3, 0], 0, .3, .8, [1.6, 1.05, .45], .8, { glow: 1 }); this.light(t, .1, [e.x, y, e.y], 12, [9, 5, 2]); this.sm(t, e.x, y, e.y, 7, [.7, .69, .66], .9, 2.2, .7, 1.4, .4); A.mortar(e.x, y, e.y, MORT[UNITS[sim.units[e.u].k].mort].cal); }
     else if (e.k === 'txt' && see(e.u)) this.txt.push({ t, u: e.u, s: e.s, c: e.c });
   }
