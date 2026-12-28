@@ -70,7 +70,7 @@
       for (const [id, L] of B.list.slice(B.k)) {
         const [x, y] = this.xy(id), A = L.map(i => this.unit(i)).filter(Boolean); if (!A.length) continue; const s = A[0].s, D = this.at(x, y, 1 - s); if (!D.length) continue; const own = s === me ? A : D; if (!own.some(u => this.mine(u))) continue;
         const g = s === me ? this.guess(A, x, y, this.sup(B, s, id)) : null;
-        out.push({ id, x, y, att: s, own: own.map(u => u.id), foe: this.known(me).filter(e => s === me ? e.x === x && e.y === y : A.some(u => u.id === e.id)), from: s === me ? A.map(u => [u.x, u.y]) : null, r: g ? g.r : null, guns: this.sup(B, me, id), pick: B.pick.includes(id) ? 1 : 0 });
+        out.push({ id, x, y, att: s, own: own.map(u => u.id), foe: this.known(me).filter(e => s === me ? e.x === x && e.y === y : A.some(u => u.id === e.id)), from: s === me ? A.map(u => [u.x, u.y]) : null, r: g ? g.r : null, guns: this.sup(B, me, id), ...(s === me && OBS.on ? { lane: A.filter(u => this.laned(u)).map(u => u.id) } : {}), pick: B.pick.includes(id) ? 1 : 0 });
       }
       return out;
     },
@@ -225,14 +225,19 @@
         for (const k in SIDE) { const [a, b] = SIDE[k]; if (this.inn(x + a, y + b) && S.own[this.i(x + a, y + b)] !== q.s) this.lay(i, k, q.s, G); }
       }
       S.keep = K;
+      // 밤 턴 내내 한 칸에 머문 부대(옮기지도 싸우지도 않음). 그 칸에 있는 동안은 옆 칸을 칠 준비가 된 것으로 본다
+      const E = {}; for (const u of S.units) { const i = this.i(u.x, u.y); if (this.night && !u.moved && u.bat !== S.turn || S.eve && S.eve[u.id] === i) E[u.id] = i; } S.eve = E;
     },
+    // 이 부대가 지금 칸에서 바로 공격하면 밤사이 낸 길을 받는가. 받으면 까닭: first 작전 전부터 준비, plan 공격 계획, night 그 칸에서 밤을 보냄. 못 받으면 ''
+    // 두 진영, AI와 플레이어가 같다. 바뀌는 것은 길뿐이고, 자동 판정이 쓰는 prep 은 건드리지 않는다
+    laned(u) { const S = this.S, R = this.d.ready; return R && u.s === R[0] && S.turn <= R[1] ? 'first' : u.prep > 0 ? 'plan' : S.eve && S.eve[u.id] === this.i(u.x, u.y) ? 'night' : ''; },
     // 준비한 공격은 밤사이 낸 길이 있다: 보병은 중대마다 하나, 전차는 다섯 대에 하나. 한쪽에 OBS.most 개까지. 길을 낸 쪽은 그 지뢰밭을 안다
     // 지난 공격 때 낸 길은 다시 쓴다
     // ready: 작전이 시작되기 전부터 준비한 공격으로 보는 [편, 이 턴까지]
     lanes(c) {
-      const O = this.works()[c.id]; if (!O) return; const att = 1 - c.s, R = this.d.ready, W = this.d.lane || OBS.LANE;
+      const O = this.works()[c.id]; if (!O) return; const att = 1 - c.s, W = this.d.lane || OBS.LANE;
       for (const k in O) {
-        const [a, b] = SIDE[k], A = c.A.filter(u => u.x === c.x + a && u.y === c.y + b && (u.prep > 0 || R && att === R[0] && this.S.turn <= R[1])); if (!A.length) continue;
+        const [a, b] = SIDE[k], A = c.A.filter(u => u.x === c.x + a && u.y === c.y + b && this.laned(u)); if (!A.length) continue;
         const veh = sum(A, u => sum(Object.keys(u.eq).filter(q => EQ[q].v), q => u.eq[q])), t = Math.min(OBS.most, Math.ceil(veh / 5)), f = Math.min(OBS.most - t, sum(A.filter(u => u.type !== 'tank'), u => u.sz === 1 ? 1 : u.sz === 2 ? 3 : 9)), n = t + f;
         for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
       }
