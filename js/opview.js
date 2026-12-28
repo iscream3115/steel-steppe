@@ -214,7 +214,7 @@ const OpView = (() => {
   function verdict() { const s = Game.sim, o = s.cfg.order, w = s.result(...gone()).own, good = (w < 0 ? 1 - o.att : w) === o.me, at = o.att === o.me; return { t: at ? good ? TR('목표를 차지했다') : TR('목표를 차지하지 못했다') : good ? TR('목표를 지켜 냈다') : TR('목표를 빼앗겼다'), p: TR('살아남은 병사와 남은 탄약은 작전 지도로 돌아갑니다.') }; }
   // 엔진이 돌려준 결과(OPERATIONS.md 의 result)를 반영하고 결과 창을 보인 뒤 다음 전투나 보고로 간다
   function back(res) {
-    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); step(rep); return rep; } saved(null); const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
+    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); saved(null); step(rep); return rep; } /* 저장이 남으면 자동 판정 단추가 숨어 같은 전투에서 나갈 수 없다 */ saved(null); const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
   }
 
   // ---- 창 ----
