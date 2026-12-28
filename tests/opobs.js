@@ -1,0 +1,41 @@
+'use strict';
+// 작전의 방어 시설: 자료, 저장, 명령서와 결과. 엔진 없이 가짜 결과로 본다. 실행: node tests/opobs.js
+const fs = require('fs'), path = require('path');
+const src = ['util', 'op', 'op_cmd', 'op_ask', 'op_fight', 'op_ai', 'op_polunino_map', 'op_polunino', 'op_velikiye_map', 'op_velikiye'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8').replace("'use strict';", '')).join('\n');
+const { OP, OPS } = new Function(src + '\nreturn { OP, OPS };')(); let fails = 0; const bad = m => { fails++; if (fails < 30) console.log('실패:', m); };
+const DIR = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }, copy = o => JSON.parse(JSON.stringify(o));
+const sig = op => JSON.stringify([op.S.seed, op.S.units.map(u => [u.id, u.x, u.y, u.men, u.org, u.ammo, u.eq]), op.S.own, op.S.loss]);
+// 아무도 다치지 않는 결과. 장애물은 조금 상한다
+const fake = (o, own) => ({ v: 1, no: o.no, own, units: o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e => e.men ? { id: e.id, st: 'ok', men: e.men, gun: 1, ammo: { sa: e.ammo } } : { id: e.id, st: 'ok', crew: e.crew, veh: 'ok', ammo: { sa: e.ammo } }))), ...(o.obs ? { obs: o.obs.map(e => ({ id: e.id, left: e.left * .9, hit: 1, kn: 1, gap: [...e.gap, { q: .5, w: 4, s: o.att, kn: 1 }] })) } : {}) });
+const look = (op, tag) => { for (const i in op.S.obs) for (const k in op.S.obs[i]) { const [x, y] = op.xy(+i), [a, b] = DIR[k]; if (!op.inn(x + a, y + b)) bad(tag + ' 지도 밖'); for (const [t, o] of Object.entries(op.S.obs[i][k])) if (!(o.left >= 0 && o.left <= 1) || o.gap.length > 16 || o.gap.some(g => !(g.q >= 0 && g.q <= 1 && g.w > 0)) || (t === 'wire' ? !(o.n > 0 && o.n < 5) : !(o.d > 0 && o.d <= 1))) bad(tag + ' 값 ' + JSON.stringify(o)); } };
+for (const id of ['polunino', 'velikiye']) {
+  const D = OPS[id]; // 자료: 칸이 지도 안, 막는 쪽이 진짜 방향, 독일군 거점은 실제로 부대가 선 곳
+  for (const [x, y, g, k] of D.works) if (x < 0 || y < 0 || x >= D.w || y >= D.h || !OP.OBS.G[g] || !k || [...k].some(c => !DIR[c])) bad(id + ' 자료 ' + [x, y, g, k]); if (new Set(D.works.map(w => w[0] + ',' + w[1])).size !== D.works.length) bad(id + ' 같은 칸이 두 번');
+  // 끄면 상태에도 명령서에도 나타나지 않는다. 켜도 자동 판정의 결과는 같다
+  const A = []; for (const on of [0, 1]) { OP.OBS.on = on; const R = []; for (let q = 1; q <= 4; q++) { const op = new OP.Op(D, { seed: q, me: q % 2 }); while (!op.S.over) { op.advance({ auto: 1 }); if (!on && (op.S.obs || op.S.keep)) bad('껐는데 상태가 생김'); if (on) look(op, id); } R.push(sig(op)); } A.push(R.join()); } if (A[0] !== A[1]) bad(id + ': 자동 판정이 달라짐');
+  // 직접 싸우기
+  const n = { f: 0, obs: 0, lane: 0, kept: 0 }; for (let q = 1; q <= 3; q++) {
+    let op = new OP.Op(D, { seed: q, me: 1 }); for (let t = 0; t < 10 && !op.S.over; t++) {
+      let p = op.advance({ auto: 1, hand: 1 }); if (p.hold === 'pick') p = op.fightPick(p.fights.map(f => f.id).slice(0, 3));
+      while (p.hold === 'fight') {
+        const o = p.order; n.f++; if (!o.obs) { bad('obs 가 없음'); break; } if (JSON.stringify(op.brief()) !== JSON.stringify(o)) bad('명령서가 부를 때마다 다름'); op = new OP.Op(D, { load: op.save() }); if (JSON.stringify(op.brief()) !== JSON.stringify(o)) bad('저장하면 명령서가 달라짐');
+        for (const e of o.obs) { n.obs++; if (!e.front || !['wire', 'at', 'ap'].includes(e.k) || (e.k === 'wire' ? !e.n : !e.d)) bad('띠 ' + JSON.stringify(e)); const L = e.gap.filter(g => g.s === o.att); if (L.length) n.lane++; if (L.length && e.s !== o.att && !e.kn) bad('길을 냈는데 모름'); }
+        // 소련군은 동쪽에서 온다. 북쪽에서 공격하는 폴루니노도 막는 쪽이 함께 돌아가야 한다
+        const at = op.S.hold.cur, s0 = op.save(), own = q % 2, res = fake(o, own);
+        for (const f of [r => { r.obs.push({ id: 'x', left: 1, gap: [] }); }, r => { if (r.obs[0]) r.obs[0].left = 2; else r.no = 0; }, r => { if (r.obs[0]) r.obs[0].gap = [{ q: 3, w: 1, s: 0 }]; else r.no = 0; }]) { const r = copy(res); f(r); if (!op.fightDone(r).err || op.save() !== s0) bad('틀린 방어 시설을 받아들임'); }
+        p = op.fightDone(res); if (p.err) { bad(p.err); break; }
+        for (const e of o.obs) { const [i, k, t] = e.id.split('/'), w = op.S.obs[i][k][t]; if (op.S.hold && (w.left > e.left || !w.gap.some(g => g.w === 4) || !w.kn)) bad('결과가 남지 않음'); n.kept++; } look(op, id); void at;
+      }
+    }
+    // 지금의 엔진처럼 obs 를 돌려주지 않아도 받는다
+  }
+  if (!n.f || !n.obs || !n.lane || !n.kept) bad(id + ' 시험하지 못함 ' + JSON.stringify(n)); console.log(id, `직접 싸운 전투 ${n.f}번, 띠 ${n.obs}개, 길이 난 띠 ${n.lane}개`);
+}
+{ // 규칙 전의 저장: 끄고 하던 작전을 켜고 이어한다. 하루 지킨 칸, 고치기, 주인이 바뀐 칸
+  const D = OPS.polunino; OP.OBS.on = 0; const a = new OP.Op(D, { seed: 5, me: 1 }); for (let t = 0; t < 6; t++) a.advance({ auto: 1 }); OP.OBS.on = 1; const b = new OP.Op(D, { load: a.save() }); b.advance({ auto: 1 }); if (!b.S.obs) bad('옛 저장에 방어 시설이 생기지 않음');
+  const op = new OP.Op(D, { seed: 1, me: 0 }), S = op.S, u = S.units.find(u => u.id === 'r187'); S.units = [u]; op.works(); const I = op.i(7, 4), J = op.i(4, 8); u.x = 7; u.y = 4; S.turn = 5;
+  const W = S.obs[I].n.wire; W.left = .3; W.gap.push({ q: .5, w: 4, s: 1, kn: 1 }); for (let t = 0; t < 4; t++) op.obsDay(); if (W.left !== .64 || W.gap.length !== 1) bad('고치기 ' + JSON.stringify(W));
+  u.x = 4; u.y = 8; S.own[op.i(4, 7)] = 1; for (let t = 0; t < 3; t++) op.obsDay(); if (S.obs[J]) bad('하루가 안 됐는데 철조망'); op.obsDay(); if (!S.obs[J] || S.obs[J].n.wire.n !== 1 || Object.keys(S.obs[J]).length !== 1) bad('하루 지킨 칸'); for (let t = 0; t < 12; t++) op.obsDay(); if (S.obs[J].n.wire.n !== 2 || S.obs[J].n.ap) bad('저절로 2등급이 됨');
+  u.s = 1; S.own[J] = 1; for (let t = 0; t < 4; t++) op.obsDay(); if (S.obs[J].n.wire.s !== 1 || !S.obs[J].n.wire.kn) bad('새 주인'); u.moved = 1; const k = S.keep[J][1]; op.obsDay(); if (S.keep[J][1] !== k) bad('움직였는데 지킨 날이 늘어남');
+}
+console.log(fails ? `실패 ${fails}` : '작전의 방어 시설 통과'); process.exit(fails ? 1 : 0);
