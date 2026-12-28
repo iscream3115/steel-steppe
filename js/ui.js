@@ -242,6 +242,8 @@ const Dig = {
     const U = s.units.filter(u => u.s === G.side && G.v[u.id].st < ST.PANIC && u.st !== ST.OFF).map(u => G.v[u.id]), E = s.units.filter(u => u.s !== G.side && G.v[u.id].vis === 2).map(u => G.v[u.id]), sees = (x, y) => E.some(v => dist2d(v.x, v.y, x, y) < 6) || U.some(v => dist2d(v.x, v.y, x, y) < this.R), put = (k, x, y) => { if (!(K[k] <= t) && sees(x, y)) K[k] = t; };
     for (const o of W.T) if (o.s !== G.side) o.p.forEach((p, i) => put(o.k === 'fire' ? o.id : o.id + ':' + i, p[0], p[1])); for (const L of [W.N, W.D]) for (const o of L) if (o.s !== G.side) put(o.id, o.x, o.y);
   },
+  // 재생을 건너뛸 때: 보지 않고 넘긴 동안 알게 된 것도 1초마다 적는다
+  rest(G) { const s = G.sim, e = G.frames[G.frames.length - 1].t; if (!s.works || s.def === G.side || !(G.ft < e)) return; for (let t = Math.floor(G.ft) + 1; t < e; t++) { G.ft = t; G.updView(); this.look(G); } },
   // { T: [[편, 종류, 점들]], N, D }
   list(G) {
     const s = G.sim; let W = s.works; if (!W) return null; if (!s.started) { W = this.plan(G); if (!W) return null; } else this.look(G); const all = G.reveal || G.phase === 'demo', ok = (o, k) => all || o.s === G.side || W.kn && W.kn[k] <= G.ft, T = [];

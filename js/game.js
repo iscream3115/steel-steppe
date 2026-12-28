@@ -44,7 +44,7 @@ const Game = {
     else if (this.phase === 'rt') { this.paused = !this.paused; UI.turn(); }
   },
   calc() { const t = performance.now(); while (this.cn < 600 && performance.now() - t < 14) { this.sim.step(); if (++this.cn % 2 === 0) this.frames.push(this.sim.snapshot()); } if (this.cn >= 600) { this.evs = this.sim.events; this.sim.events = []; this.ei = 0; this.ft = this.frames[0].t; this.phase = 'play'; this.paused = false; UI.all(); } },
-  endPlay() { this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } else Flow.ask(); },
+  endPlay() { Dig.rest(this); this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } else Flow.ask(); },
   replay() { if (this.frames.length < 3) return; this.phase = 'play'; this.seek(this.frames[0].t); this.paused = false; UI.all(); },
   seek(t) { this.fx.clear(); this.ft = t; this.ei = this.evs.findIndex(e => e.t >= t); if (this.ei < 0) this.ei = this.evs.length; this.W.saH = {}; this.W.rubDone = {}; this.W.stRub.n = this.W.stRub0; this.W.stRub.dirty = 1; },
   autosave() { try { localStorage.setItem(this.sim.cfg.order ? OpView.fk(this.sim.cfg.order.op) : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
