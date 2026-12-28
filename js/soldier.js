@@ -49,10 +49,10 @@ const PISTOL = { p38: 1, tt33: 1 }, SHORT = { mp40: 1, ppsh: 1, ppd: 1, stg: 1 }
 const JN = { pel: 0, pu: 3, cu: 6, cf: 9, hu: 12, hf: 15, rf: 18, lf: 21, rp: 24, lp: 27, rd: 30, ld: 33, gr: 36, wd: 39, wu: 42, rh: 45, lh: 48, re: 51, le: 54, w: 57 }, JLEN = 60;
 const k01 = v => (v + 1) / 2;
 const HOLE_D = .9; // 참호 바닥 깊이 (m)
-const AIMK = { walk: 1, run: 1, stand: 1, ready: 1, kneel: 1, aimstand: 1 };
+const AIMK = { walk: 1, run: 1, stand: 1, ready: 1, kneel: 1, aimstand: 1, cross: 1 };
 // 장애물을 다루는 자세. cut 엎드려 철조망 끊기, cross 줄 넘기, probe·probek 엎드려·무릎 꿇고 지뢰 찾기, charge 엎드려 긴 폭약 밀어 넣기, lay 무릎 꿇고 폭약 상자 놓기
-// charge 와 lay 는 m.jf(0..1)로 진행을 받는다. 없으면 되풀이한다. cross 는 병사가 움직인 거리로 발을 옮긴다. 손의 도구는 J.tool 에 [이름, 위치, 틀]로 나온다 (모형은 js/infantry.js 의 buildTool)
-const LOWK = { prone: 1, crawl: 1, cut: 1, probe: 1, charge: 1 }, CROSS = 1; // CROSS: 두 걸음에 나아가는 거리 (m)
+// charge 와 lay 는 m.jf(0..1)로 진행을 받는다. 없으면 되풀이한다. cross 는 병사가 움직인 거리로 발을 옮기고, m.cp(0..1, 줄 사이를 딛는 걸음의 때)가 있으면 거기에 맞춰 간다. 손의 도구는 J.tool 에 [이름, 위치, 틀]로 나온다 (모형은 js/infantry.js 의 buildTool)
+const LOWK = { prone: 1, crawl: 1, cut: 1, probe: 1, charge: 1 }, CROSS = 6 / 7; // CROSS: 두 걸음에 나아가는 거리 (m). 철조망 한 묶음(3m)의 줄 사이가 일곱 칸이라 한 칸에 한 발씩 딛는다 (js/obst.js 의 bay)
 const jobF = (m, T) => m.jf ?? (m.it / T) % 1, layBox = f => { const e = smooth(.12, .42, f); return [lerp(.26, .4, e), lerp(.6, .075, e), 0]; }, tubeX = f => .45 + 1.7 * f; // 상자의 자리, 긴 폭약의 앞 끝
 // 속도(m/s)에 맞는 걸음: [뛰는 정도 0..1, 한 걸음 주기의 길이 m, 발이 땅에 붙은 비율]
 function gait(v) { const g = smooth(1.75, 2.6, v); return [g, lerp(.55 + .65 * Math.min(v, 2.4), .65 + .5 * Math.min(v, 6), g), lerp(.62, lerp(.43, .34, smooth(2.2, 5, v)), g)]; }
@@ -96,7 +96,7 @@ function poseAt(o, kind, m, tm0) {
   } else if (kind === 'gunner') { s('pel', -.25, .17, 0); s('cu', .16, 1, 0); s('rf', .36, BODY.ankle, .36); s('lf', .36, BODY.ankle, -.36); s('rp', .3, 1, .7); s('lp', .3, 1, -.7); s('rd', 1, .1, .4); s('ld', 1, .1, -.4); s('rh', .22, .53, .06); s('lh', .22, .53, -.08); s('w', 0, 0, 0); s('hf', 1, .02, 0); s('gr', .1, .3, .4); }
   else if (kind === 'crew') { const L = clamp((tm0 - (m.act ?? -9)) / 2.2, 0, 1), k = S(Math.min(L, 1) * Math.PI); s('pel', -.1, .46, 0); s('rf', -.43, .12, .13); s('rd', .35, -.92, .08); s('rp', .7, -1, .25); s('lf', .33, BODY.ankle, -.13); s('lp', .6, 1, -.1); s('cu', .28 - k * .1, 1, k * .15); s('rh', .36 - k * .2, .62 - k * .28 + (L > .5 && L < 1 ? S((L - .5) * TAU) * .5 : 0), .16 + k * .2); s('lh', .42, .74, -.13); s('w', 0, 0, 0); s('gr', 0, .3, .4); }
   else if (kind === 'cross') { // 한 발씩 무릎을 높이 들어 줄 너머를 딛는다. 총은 세워 들고 왼손으로 줄을 누른다
-    const ph = m.ph, st = .68, D = CROSS * st, q = S((ph + .16) * TAU), dn = Math.max(0, S(ph * TAU * 2 + 1)); for (const [f, d, z, q0] of [['rf', 'rd', 1, 0], ['lf', 'ld', -1, .5]]) { const p = (ph + q0) % 1; let x, y = BODY.ankle, pt = 0; if (p < st) x = D * (.55 - p / st); else { const t = (p - st) / (1 - st), e = smooth(.12, .88, t), u = Math.pow(S(Math.PI * t), .7); x = D * (.55 - 1 + e); y += .42 * u; pt = -.55 * u; } s(f, x, y, z * .13); s(d, C(pt), S(pt), z * .18); }
+    const ph = m.ph, st = .68, D = CROSS * st, q = S((ph + .16) * TAU), dn = Math.max(0, S(ph * TAU * 2 + 1)); for (const [f, d, z, q0] of [['rf', 'rd', 1, 0], ['lf', 'ld', -1, .5]]) { const p = (ph + q0) % 1; let x, y = BODY.ankle, pt = 0; if (p < st) x = D * (.55 - p / st); else { const t = (p - st) / (1 - st), e = smooth(.12, .88, t), u = Math.pow(S(Math.PI * t), .7) * smooth(.03, .15, m.sp); x = D * (.55 - 1 + e); y += .42 * u; pt = -.55 * u; } s(f, x, y, z * .13); s(d, C(pt), S(pt), z * .18); }
     s('rp', 1, .25, .3); s('lp', 1, .25, -.3); s('pel', .02, .85 - .02 * dn, q * .045); s('pu', .1, 1, 0); s('cu', .3 + .05 * dn, 1, q * .05); s('cf', C(.15), 0, S(.15)); s('hu', .55, 1, 0); s('hf', 1, -.75, q * .15); s('gr', .2, 1.1, .27); s('wd', .3, .95, -.12); s('wu', -.95, .3, 0); s('lh', .34, .84 - .08 * dn, -.32 + q * .04); s('le', -.4, -.5, -.9); s('w', 1, 0, 1);
   }
   else if (kind === 'cut' || kind === 'probe' || kind === 'charge') { // 엎드려 하는 일. 총은 옆에 뉘어 둔다
@@ -131,7 +131,7 @@ function poseAt(o, kind, m, tm0) {
   else if (kind === 'jump') { s('pel', -.05, .84, 0); s('cu', .28, 1, 0); s('rf', .2, .2, .15); s('lf', -.16, .3, -.15); s('rp', 1, .2, .25); s('lp', 1, .1, -.25); s('w', 1, 0, 0); s('gr', .2, 1.0, .2); s('wd', .6, .5, -.4); s('lh', .1, 1.25, -.52); s('le', -.3, -.4, -1); }
   if (m.bd === 'leg' && (kind === 'walk' || kind === 'run')) { const q = Math.max(0, C((m.ph - .15) * TAU)); o[JN.pel + 1] -= .055 * q; o[JN.cu] += .06 * q; o[JN.cu + 2] -= .13 * q; } // 절뚝임: 다친 오른발을 디딜 때 가라앉고 반대로 기운다
   if (m.af && AIMK[kind]) { // 몸이 향한 쪽과 다른 표적을 겨눈다: 다리는 그대로 두고 상체와 총만 돌린다
-    const y = clamp(m.am, -1.95, 1.95), c = C(y), q = S(y), r = (k, X, Y, Z) => s(k, X * c - Z * q, Y, X * q + Z * c), mv = (kind === 'walk' || kind === 'run') && !PISTOL[w] && w !== 'schreck' && w !== 'faust', a = PISTOL[w] ? .1 : mv ? .56 : .62, ln = kind === 'run' ? .19 : mv ? .14 : .1, l = Math.hypot(ln, 1), sx = BODY.sh[0] * ln / l - S(a) * BODY.sh[1], sz = C(a) * BODY.sh[1], px = o[0] + BODY.waist * o[3], ny = o[1] + BODY.waist + BODY.sh[0] / l;
+    if (kind === 'cross') { s('w', 1, 1, 1); s('wu', 0, 1, 0); } const y = clamp(m.am, -1.95, 1.95), c = C(y), q = S(y), r = (k, X, Y, Z) => s(k, X * c - Z * q, Y, X * q + Z * c), mv = (kind === 'walk' || kind === 'run' || kind === 'cross') && !PISTOL[w] && w !== 'schreck' && w !== 'faust', a = PISTOL[w] ? .1 : mv ? .56 : .62, ln = kind === 'run' ? .19 : mv ? .14 : .1, l = Math.hypot(ln, 1), sx = BODY.sh[0] * ln / l - S(a) * BODY.sh[1], sz = C(a) * BODY.sh[1], px = o[0] + BODY.waist * o[3], ny = o[1] + BODY.waist + BODY.sh[0] / l;
     if (mv && H.pl && w !== 'ptrd') { // 기관총은 허리춤에 끼고 쏜다: 개머리판은 오른쪽 옆구리에, 두 손은 골반 위 높이에 둔다
       const bob = S(m.ph * TAU * 2 + .6), g = kind === 'run' ? 1 : .6; r('cu', ln + .05, 1, 0); r('cf', C(.42), 0, S(.42)); r('hf', 1, -.04, 0); r('hu', .16, 1, 0); r('gr', .17, o[1] + .16 + bob * .012 * g, .225); o[JN.gr] += o[0]; r('wd', 1, .035 + bob * .02 * g + S(tm * 6 + hs * 20) * .02, -.02 + S(tm * 4.3 + hs * 5) * .024); r('wu', 0, 1, .05); r('re', -.9, -.5, .55); r('le', .1, -1, -.35); return;
     }
@@ -169,6 +169,7 @@ class Man {
       const k = 1 - Math.exp(-dt * 9), ox = this.x, oy = this.y; this.x += (x - this.x) * k; this.y += (y - this.y) * k; const vx = (this.x - ox) / dt, vy = (this.y - oy) / dt, k2 = 1 - Math.exp(-dt * 7), ax = vx - this.vx, ay = vy - this.vy; this.vx += ax * k2; this.vy += ay * k2; this.sp = Math.hypot(this.vx, this.vy); this.lean = lerp(this.lean, clamp((ax * Math.cos(this.a) + ay * Math.sin(this.a)) * .12, -.16, .2), k2); const da = angDiff(this.a, a); this.a += da * (1 - Math.exp(-dt * (Math.abs(da) > 1.5 ? 5 : 7)));
       const d = Math.hypot(this.x - ox, this.y - oy); this.ph = (this.ph + d / (kind === 'crawl' ? .8 : kind === 'wcrawl' ? .55 : kind === 'cross' ? CROSS : gait(this.sp)[1])) % 1;
     }
+    if (kind === 'cross' && this.cp != null) { const e = this.cp - this.ph; this.ph = (this.ph + (e - Math.round(e)) * (jump ? 1 : 1 - Math.exp(-dt * 2)) + 1) % 1; }
     if (lock) { this.x = x; this.y = y; this.a = a; }
     // 실제 속도에 맞는 보행으로 고친다
     if (kind === 'walk' || kind === 'run') kind = this.sp < .25 ? 'stand' : this.sp > (this.kind === 'run' ? 1.95 : 2.2) ? 'run' : 'walk'; else if (kind === 'crawl' && this.sp < .12) kind = 'prone';
