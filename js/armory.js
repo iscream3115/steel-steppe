@@ -67,7 +67,7 @@ c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = PFT(13); const w = Mat
     if (w) { const q = SA[w]; m.sh = m.rel = null; if (p === 'reload' && q) { const c = t % (q.rl + 1.6); m.rel = [t - c + .8, t - c + .8 + q.rl]; } else if (q && (p === 'kneel' || p === 'aimstand' || p === 'prone')) { const c = t % 4.5, n = q.rpm ? q.b : 1; m.sh = [t - c + .6, n, q.rpm ? 60 / q.rpm : .45]; if (t < m.sh[0]) m.sh = null; } }
     const kd = p === 'reload' || p === 'fall' ? (w === 'mg34' || w === 'mg42' || w === 'dp28' ? 'prone' : p === 'fall' ? 'stand' : 'kneel') : jb && t % (jb + 2.5) > jb + 1 ? p === 'lay' ? 'kneel' : 'prone' : p; m.jf = jb ? clamp(t % (jb + 2.5) / jb, 0, 1) : undefined;
     if (sp) { const r = 3.2, a = t * sp / r; W.live(m, kd, x + Math.cos(a) * r, y + Math.sin(a) * r, a + Math.PI / 2, t, dt, w, s, hat, 1, tint, (q, v) => Game.R.hf(q, v), 0); } else W.live(m, kd, x, y, 0, t, dt, w, s, hat, 1, tint, H, 0);
-    if (m.J && m.J.tool) for (const [k, o, F] of m.J.tool) { const q = W.wp(m, o), v = f => V3.add(V3.mul(m.B[0], f[0]), V3.add(V3.mul(m.B[1], f[1]), V3.mul(m.B[2], f[2]))); Game.R.put(W.lazy('TL' + k, () => buildTool(k)), ...q, v(F[0]), v(F[1]), v(F[2]), 1, [1, 1, 1, 7]); } // 손의 도구
+    W.tools(m); // 손의 도구
   },
   tintOf(d) { return d.s === GE ? (d.y[0] < 42.4 ? [.40, .43, .47, 0] : [.74, .63, .41, 1]) : [.37, .45, .25, 0]; },
 };

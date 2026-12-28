@@ -18,7 +18,7 @@ Object.assign(Sim.prototype, {
     const W = this.works, o = this.objs[0], s = this.def, F = [...this.from(s)].map(k => { const [a, e] = k.split(','); return [[Math.PI, 0], [-Math.PI / 2, Math.PI / 2]][a][e]; }), sq = u => u.cls === 'inf' && !this.D(u).heavy && !this.D(u).mort && !this.D(u).fo && !this.D(u).hq && !this.D(u).at && u.men.length > 5;
     for (const u of this.units) {
       if (u.s !== s || u.rk === 'open' || !this.alive(u) || u.st === ST.OFF || u.st === ST.RIDE || this.fixed(u) || u.cls === 'veh') continue;
-      if (u.cls === 'gun' || this.D(u).heavy && !this.D(u).mort) { if (!this.wksBad(u.x, u.y)) W.N.push({ id: 'n' + W.N.length, k: u.cls === 'gun' ? 'at' : 'mg', s, x: +u.x.toFixed(2), y: +u.y.toFixed(2), h: +u.h.toFixed(3) }); continue; }
+      if (u.cls === 'gun' || this.D(u).heavy && !this.D(u).mort) { if (!this.wksBad(u.x, u.y)) W.N.push({ id: 'n' + W.N.length, k: u.cls === 'gun' ? 'at' : 'mg', s, x: +u.x.toFixed(2), y: +u.y.toFixed(2), h: +u.h.toFixed(3) }); if (u.cls !== 'gun' && u.men[1]) { const [f, r] = this.crewSlot(u, 1), c = Math.cos(u.h), z = Math.sin(u.h); this.wksPut(u.men[1], u.x + c * f - z * r, u.y + z * f + c * r, u.h); } continue; }
       if (!sq(u)) continue; if (W.lv < 2) { if (!u.post2) this.wksPairs(u); continue; }
       const [x, y] = u.post2 || [u.x, u.y], a = Math.atan2(y - o.y, x - o.x), front = dist2d(x, y, o.x, o.y) > 45 && F.some(f => Math.abs(angDiff(f, a)) < 1.75); if (!front && !W.rnd) { this.wksPairs(u); continue; } // 앞쪽만인 거점의 예비는 2인호
       const T = this.wksFire(x, y, front ? u.post2 ? a : u.h : a); if (!T) { if (!u.post2) this.wksPairs(u); continue; } this.wksDug(T, o);
@@ -74,11 +74,13 @@ Object.assign(Sim.prototype, {
   // 가장 가까운 참호의 자리 { g, q 선을 따라 잰 거리, d 벗어난 거리 }
   wksLoc(x, y, r = 3) { const L = this.wksGeo().near.get(this.map.ci(x, y)); if (!L) return null; let b = null, bd = r; for (const g of L) for (const [ax, ay, cx, cy, l, q0] of g.S) { const px = x - ax, py = y - ay, e = clamp(px * cx + py * cy, 0, l), d = Math.hypot(px - cx * e, py - cy * e); if (d < bd) { bd = d; b = { g, q: q0 + e, d }; } } return b; },
   // ---- 엄폐. 참호 바닥의 병사(m.tn)는 멈춰 있든 옮기든 구덩이의 병사와 같다. 자세도 구덩이의 것으로 본다
-  eff(m) { const p = m.p; return !m.tn || p === POSE.HOLE || p === POSE.HOLED || !m.ok ? p : p === POSE.PRONE || p === POSE.CRAWL ? POSE.HOLED : POSE.HOLE; },
+  eff(m) { const p = m.p; if (m.tn > 1 && m.ok) return m.tn > 2 ? POSE.HOLED : POSE.HOLE; return !m.tn || p === POSE.HOLE || p === POSE.HOLED || !m.ok ? p : p === POSE.PRONE || p === POSE.CRAWL ? POSE.HOLED : POSE.HOLE; },
   covU(u) { const c = this.map.cover(u.x, u.y); return u.tn ? Math.max(c, .62) : c; }, // .62는 구덩이가 있는 칸의 엄폐(map.cover)
+  wksNest(x, y) { return this.works.N.find(n => n.k === 'mg' && dist2d(n.x, n.y, x, y) < 1); }, // 이 자리의 기관총 자리
   wksMen(u) {
+    const N = u.cls === 'inf' && this.D(u).heavy && !this.D(u).mort && this.wksNest(u.x, u.y), low = N && (u.st === ST.PIN || u.dk || u.supp > 45); // 기관총 자리의 조원은 엎드린 자세로 적히지만 구덩이의 병사로 셈한다. m.tn 2: 가슴 위가 나온다, 3: 눌려서 몸을 숨겼다(쏘는 동안은 아니다)
     u.tn = u.cls === 'inf' && this.wksLoc(u.x, u.y, .9) ? 1 : 0;
-    for (const m of u.men) { if (!m.ok || m.sg) { if (m.tn) m.tn = 0; continue; } if (m.tn !== undefined && m.v < .05 && (this.tick + u.id) % 10) continue; m.tn = !(m.z > .1) && this.wksLoc(m.x, m.y, .9) ? 1 : 0; }
+    for (const m of u.men) { if (!m.ok || m.sg) { if (m.tn) m.tn = 0; continue; } if (N && dist2d(m.x, m.y, N.x, N.y) < .95) { m.tn = low && this.t - (m.ft ?? -99) > 3 ? 3 : 2; continue; } if (m.tn !== undefined && m.v < .05 && (this.tick + u.id) % 10) continue; m.tn = !(m.z > .1) && this.wksLoc(m.x, m.y, .9) ? 1 : 0; }
   },
   // ---- 참호를 따라가는 길. 한 분대의 참호와 교통호는 한 갈래로 이어진다. 두 끝이 같은 갈래에 있을 때만 찾는다
   wksWay(x0, y0, x1, y1, r = 3) {

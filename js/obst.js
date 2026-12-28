@@ -31,11 +31,15 @@ function buildObst(winter) {
     b.tube([[0, -.35, 0], [0, .98, 0]], [.026, .022], 6, WD, MT.POST); b.box(.03, .84, 0, .022, .26, .6, [.80, .78, .70], 0); const q = .6 / (W.length * 6 + 1); W.forEach((c, i) => { const G = GLYPH[c]; for (let r = 0; r < 7; r++) for (let x = 0; x < 5; x++) if (G[r * 5 + x] === '1') { const y = .84 + (3 - r) * .027, z = .3 - (i * 6 + x + 1.5) * q; b.poly([[.0425, y - .0135, z - q / 2], [.0425, y + .0135, z - q / 2], [.0425, y + .0135, z + q / 2], [.0425, y - .0135, z + q / 2]], [0, y, z], [.45, .07, .05], 0); } }); });
   o.sign0 = mk(b => { wireStrip(b, [[0, -.1, 0], [0, .72, 0]], 35, .026); b.box(.03, .84, 0, .022, .26, .6, [.72, .58, .52], 0); });
   o.pen = mk(b => { b.tube([[0, -.3, 0], [0, .95, 0]], [.014, .011], 5, [.5, .42, .3], MT.POST); const n = 5, P = (u, v) => [u * .34, .93 - v * .24 * (1 - u * .55) - u * .06, Math.sin(u * 6) * .03 * u]; for (let i = 0; i < n; i++) b.poly([P(i / n, 0), P((i + 1) / n, 0), P((i + 1) / n, 1), P(i / n, 1)], [0, .8, -9], [1, 1, 1], 17); });
+  // 치운 지뢰밭: 깃발 사이의 끈(x 0..1), 캐내 길옆에 치워 둔 지뢰
+  o.tape = mk(b => { const n = 4, y = t => .62 - .22 * t * (1 - t) * 4 * .5; for (let i = 0; i < n; i++) { const a = i / n, c = (i + 1) / n, q = [[a, y(a), 0], [c, y(c), 0], [c, y(c) + .05, .012], [a, y(a) + .05, .012]]; b.poly(q, [.5, .6, -9], [1, 1, 1], 17); } });
+  o.liftA = mk(b => { for (const [x, z, a] of [[0, 0, .3], [.17, .06, 1.2], [.05, .19, 2.4]]) b.tube([[x, .05, z], [x + Math.cos(a) * .13, .055, z + Math.sin(a) * .13]], [.05, .05], 9, [.30, .32, .25], 0); });
+  o.liftT = mk(b => { for (const [x, y, z] of [[0, 0, 0], [.02, .085, .015], [.36, 0, .1]]) b.tube([[x, y - .02, z], [x, y + .06, z], [x, y + .085, z]], [.16, .16, .1], 14, [.30, .31, .24], 0); });
   return o;
 }
 class Obst {
   // wc: 줄의 색, wg: 풀밭의 줄(밝은 풀 위에서 보이게 어둡다), mw: 철조망을 친 2m 칸
-  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.ramps = []; this.pops = []; this.R.fill = null; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
+  constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.L = new Map(); this.pops = []; const w = W.season === 'winter'; if (Obst.key !== W.season || Obst.R !== this.R) { Obst.key = W.season; Obst.R = this.R; const P = buildObst(w); Obst.pm = {}; for (const k in P) Obst.pm[k] = this.R.mesh(P[k]); } this.mw = new Map(); this.wk = new Map(); this.wc = w ? [.31, .29, .275, 0] : [.43, .39, .35, 0]; this.wg = w ? this.wc : [.17, .13, .11, 0]; }
   // 꺾은선 위의 비율 q 와 옆으로 벌어진 거리 d 를 자리로 바꾼다. 꺾이는 곳에서 줄이 끊기지 않게 모서리의 방향을 섞는다
   line(p) {
     const n = p.length, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const len = S[n - 1] || 1, sg = i => V3.norm([p[i + 1][0] - p[i][0], 0, p[i + 1][1] - p[i][1]]);
@@ -63,13 +67,13 @@ class Obst {
   wet(x, y) { const t = this.map.type(x, y); return t === T.WATER || t === T.BLDG || t === T.BRIDGE || t === T.ICE; }
   // 전차에 눌린 길인가. 낸 방법(by)이 없으면 폭으로 안다: 3m 는 궤도, 1.5m 는 손, 4m 는 폭약
   static flat(g) { return g.by ? g.by === 'tank' : Math.abs(g.w - 3) < .01; }
-  // 철조망 한 토막을 다시 놓는다. A: 지금 열려 있는 길. 줄이 앞뒤로 흔들리는 폭은 15cm 다: 넘는 병사가 줄 사이(43cm)를 딛으므로 더 크면 발이 줄에 겹친다
+  // 철조망 한 토막을 다시 놓는다. A: 지금 열려 있는 길(b 가 있으면 그 비트의 줄만 끊겼다). 줄이 앞뒤로 흔들리는 폭은 15cm 다: 넘는 병사가 줄 사이(43cm)를 딛으므로 더 크면 발이 줄에 겹친다
   lay(e, q, A) {
     const R = this.R, g = e.g, W1 = [1, 1, 1, 0], hf = R.hf, wc = this.wc; for (const k in q.b) q.b[k].n = 0; for (const k of ['end', 'flat']) if (q.b[k]) q.b[k].n = 0;
     const need = k => q.b[k] || (e.B.push(q.b[k] = this.batch(k, q.c, [0, 130, 0], 0)), q.b[k]), P = (r, i) => { const w = i > 0 && i < e.nb, d = (r - (e.rows - 1) / 2) * e.st + (hash2(i, r * 5 + 1, e.seed) - .5) * .15, [x, y] = g.at(e.sq(i) + (w ? (hash2(i, r * 5 + 2, e.seed) - .5) * .66 / g.len : 0) , d); return [x, hf(x, y), y]; };
     const put = (k, a, b, s = 1) => { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1, t = this.map.type((a[0] + b[0]) / 2, (a[2] + b[2]) / 2); R.put(q.b[k] || need(k), a[0], a[1], a[2], d, [0, s, 0], [-d[2] / l, 0, d[0] / l], 1, t === T.PLOW || t === T.ROAD || t === T.PAVED || t === T.RUBBLE || t === T.DITCH ? wc : this.wg); };
     for (let r = 0; r < e.rows; r++) for (let i = q.i; i < q.j; i++) {
-      const a = P(r, i), b = P(r, i + 1), L = [e.sq(i) * g.len, e.sq(i + 1) * g.len], wa = this.wet(a[0], a[2]), wb = this.wet(b[0], b[2]), yaw = Math.atan2(b[2] - a[2], b[0] - a[0]), G = A.filter(v => v.q * g.len + v.w / 2 > L[0] && v.q * g.len - v.w / 2 < L[1]), sz = .94 + .12 * hash2(i, r * 5 + 3, e.seed);
+      const a = P(r, i), b = P(r, i + 1), L = [e.sq(i) * g.len, e.sq(i + 1) * g.len], wa = this.wet(a[0], a[2]), wb = this.wet(b[0], b[2]), yaw = Math.atan2(b[2] - a[2], b[0] - a[0]), G = A.filter(v => (v.b === undefined || v.b >> r & 1) && v.q * g.len + v.w / 2 > L[0] && v.q * g.len - v.w / 2 < L[1]), sz = .94 + .12 * hash2(i, r * 5 + 3, e.seed);
       const inA = G.some(v => Math.abs(v.q * g.len - L[0]) < v.w / 2), stake = (p, i2) => { const s = .94 + .12 * hash2(i2, r * 5 + 3, e.seed); for (const k of ['post', 'postM']) R.putYaw(q.b[k], ...p, yaw, s, W1); };
       if (e.br[i]) { if (i && !e.br[i - 1] && !wa && !inA) stake(a, i); continue; }
       if (!wa && !inA) stake(a, i); if (i === e.nb - 1 && !wb && !G.some(v => Math.abs(v.q * g.len - L[1]) < v.w / 2)) stake(b, i + 1); if (wa || wb) continue;
@@ -79,34 +83,40 @@ class Obst {
       if (lo > .06) put('end', a, mix(lo)); if (hi < .94) put('end', b, mix(hi)); for (const v of G) if (Obst.flat(v)) put('flat', mix(Math.max(0, (v.q * g.len - v.w / 2 - L[0]) / l)), mix(Math.min(1, (v.q * g.len + v.w / 2 - L[0]) / l)), hash2(i, r, 9) < .5 ? .8 : 1.2);
     }
   }
+  // 엔진은 한 턴을 먼저 다 셈하므로, 적힌 것을 그대로 그리면 미리 열려 보인다. 철조망은 엔진이 줄마다 시각을 적는다(o.sc 의 네 번째 값, o.wk 와 gap 의 ts). 시각이 없는 옛 저장은 이미 끊긴 것으로 본다
+  // 지뢰밭은 튼 깊이(f)만 있으므로 언제 얼마나 텄는지 여기서 적어 둔다. 하는 편은 w.s 이고, 모르면 모두 보기에서만 그린다
+  note(sim) {
+    for (const o of sim.obs || []) {
+      if (!o.p || o.k === 'wire' || !o.wk && !this.wk.has(o.id)) continue; let W = this.wk.get(o.id); if (!W) this.wk.set(o.id, W = []);
+      for (const w of o.wk || []) { let e = W.find(v => v.w === w); if (!e) W.push(e = { w, q: w.q, sd: w.sd, s: w.s, H: [], f: 0 }); if (w.f - e.f > .2) e.H.push([sim.t, e.f = w.f]); }
+      for (const e of W) if (e.end === undefined && !(o.wk || []).includes(e.w)) { const G = o.gap.find(v => Math.abs(v.q - e.q) < 2e-4); e.end = G ? G.t ?? 0 : sim.t; }
+    }
+  }
+  // 그 시각까지 한 만큼. 길이 다 났으면 gap 이 대신 그린다
+  done(e, tm) { if (e.end <= tm) return 0; let f = 0; for (const [t, v] of e.H) if (!(t > tm)) f = v; return f; }
   // 낸 길의 노란 깃발(위험을 알리는 붉은 깃발과 가른다). 지뢰밭은 길을 따라 5m 마다 한 쌍, 철조망은 앞뒤에 한 쌍씩
+  // 손으로 지뢰를 치운 길에는 깃발을 잇는 끈과 캐낸 지뢰를 더한다. 치우다 만 길(v0..v1)은 튼 데까지만
   flags(e, A) {
-    const R = this.R; if (e.fl) e.fl.n = 0; if (e.k !== 'wire' && e.k !== 'at' && e.k !== 'ap') return;
-    for (const v of A) { if (Obst.flat(v) || v.by === 'shell') continue; const n = e.k === 'wire' ? 1 : Math.max(1, Math.round(e.dep / 5)), D = e.dep / 2 + (e.k === 'wire' ? .3 : 0), c = [.88, .66, .08, 0];
-      if (!e.fl) { const m = e.g.at(.5); e.B.push(e.fl = this.batch('pen', [m[0], R.hf(m[0], m[1]), m[1], e.g.len / 2 + e.dep, 420], null, 1)); }
-      for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { const [x, y] = e.g.at(v.q + s * (v.w / 2 + .15) / e.g.len, lerp(-D, D, i / n)); R.putYaw(e.fl, x, R.hf(x, y), y, e.g.dir(v.q) + .6 + hash2(i, s + 3, e.seed), 1, c); } }
+    const R = this.R, g = e.g; for (const k of ['fl', 'tp', 'lm']) if (e[k]) e[k].n = 0; if (e.k !== 'wire' && e.k !== 'at' && e.k !== 'ap') return; const wire = e.k === 'wire', m = g.at(.5), C = far => [m[0], R.hf(m[0], m[1]), m[1], g.len / 2 + e.dep, far], need = (k, n, far, cast) => { if (!e[k]) { e.B.push(e[k] = this.batch(n, C(far), null, cast)); } return e[k]; };
+    for (const v of A) { if (Obst.flat(v) || v.by === 'shell' || wire && v.b !== undefined) continue; const D = e.dep / 2 + (wire ? .3 : 0), v0 = v.v0 ?? -D, v1 = v.v1 ?? D, n = wire ? 1 : Math.max(1, Math.round(Math.abs(v1 - v0) / 5)), c = [.88, .66, .08, 0], hand = !wire && v.by !== 'blast', tc = R.env.snow ? [.30, .24, .19, 0] : [.80, .77, .66, 0];
+      for (const s of [-1, 1]) { let a = null; for (let i = 0; i <= n; i++) { const [x, y] = g.at(v.q + s * (v.w / 2 + .15) / g.len, lerp(v0, v1, i / n)), b = [x, R.hf(x, y), y]; R.putYaw(need('fl', 'pen', 420, 1), ...b, g.dir(v.q) + .6 + hash2(i, s + 3, e.seed), 1, c);
+        if (hand && a) { const d = V3.sub(b, a), l = Math.hypot(d[0], d[2]) || 1; R.put(need('tp', 'tape', 160), a[0], a[1], a[2], d, [0, 1, 0], [-d[2] / l, 0, d[0] / l], 1, tc); if ((i + s) & 1) { const [X, Y] = g.at(v.q + s * (v.w / 2 + .6) / g.len, lerp(v0, v1, (i - .5) / n)); R.putYaw(need('lm', e.k === 'at' ? 'liftT' : 'liftA', 90, 1), X, R.hf(X, Y), Y, hash2(i, s, e.seed) * TAU, 1, [1, 1, 1, 0]); } } a = b; } } }
   }
-  // 폭약으로 무너뜨린 대전차호의 둑. 화면의 땅 높이(R.hf)도 함께 메워 병사와 차가 그 위로 지난다
-  ditch(e, A) {
-    const R = this.R; this.ramps = this.ramps.filter(q => q.e !== e); if (e.rb) { R.drop(e.rb); e.B.splice(e.B.indexOf(e.rb), 1); e.rb = null; } this.fill(); if (!A.length) return; const H = e.dep / 2 + 1.5, b = new MB();
-    const N = A.map(v => { const [x, y] = e.g.at(v.q), a = e.g.dir(v.q), c = Math.cos(a), s = Math.sin(a), at = (u, w) => [x + c * u - s * w, y + s * u + c * w], h = q => R.hf(...at(0, q)); return { e, x, y, c, s, H, w: v.w, h0: h(-H), h1: h(H), at }; }); this.ramps.push(...N); this.fill();
-    for (const q of N) { const U = q.w / 2 + 3, nu = 14, nw = 14, V = (i, j) => { const u = (i / nu * 2 - 1) * U, w = (j / nw * 2 - 1) * H, [x, y] = q.at(u, w), edge = Math.max(Math.abs(u) / U, Math.abs(w) / H); return [x, R.hf(x, y) + (edge > .99 ? -.06 : .05 + .05 * hash2(i, j, 5)), y]; };
-      const G = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) G.push(V(i, j)); const at = (i, j) => G[clamp(i, 0, nu) * (nw + 1) + clamp(j, 0, nw)], nr = (i, j) => { const n = V3.norm(V3.cross(V3.sub(at(i, j + 1), at(i, j - 1)), V3.sub(at(i + 1, j), at(i - 1, j)))); return n[1] < 0 ? V3.mul(n, -1) : n; }, col = R.env.snow ? [.42, .35, .28] : [.40, .27, .17];
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) b.vtx(at(i + a, j + c), nr(i + a, j + c), V3.mul(col, .85 + .3 * hash2(i + a, j + c, 8)), MT.DIRT);
-      for (let i = 0; i < 26; i++) { const u = (hash2(i, 1, 3) - .5) * 2 * (q.w / 2 + 2), w = (hash2(i, 2, 3) - .5) * 1.7 * H, [x, y] = q.at(u, w), z = .06 + .2 * hash2(i, 3, 3) ** 2; b.ell([x, R.hf(x, y) + .05 + z * .3, y], [z * 1.2, z * .7, z], 6, V3.mul(col, .8 + .3 * hash2(i, 4, 3)), MT.DIRT); } }
-    const m = e.g.at(.5), B = R.batch(R.mesh(b.v), true); B.own = 1; B.c = [m[0], R.hf(m[0], m[1]), m[1], e.g.len / 2 + H + 6, 0]; R.put(B, 0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1, [1, 1, 1, 0]); e.B.push(e.rb = B);
-  }
-  fill() { const L = this.ramps; this.R.fill = L.length ? (x, y, h) => { for (const q of L) { const dx = x - q.x, dy = y - q.y, u = Math.abs(dx * q.c + dy * q.s), w = dy * q.c - dx * q.s; if (u > q.w / 2 + 3 || Math.abs(w) > q.H) continue; const t = (w / q.H + 1) / 2, top = lerp(q.h0, q.h1, t) - .55 * Math.sin(t * Math.PI); if (top > h) h = lerp(top, h, smooth(q.w / 2, q.w / 2 + 3, u)); } return h; } : null; }
   // vs: 보는 편. -1 은 모두(시연, 모두 보기)
   update(sim, tm, vs) {
-    const L = vs === -1 ? sim.obs : sim.obsFor ? sim.obsFor(vs) : null, seen = new Set(); this.pops.length = 0; if (this.vs !== vs) { this.reset(); this.vs = vs; }
+    const L = vs === -1 ? sim.obs : sim.obsFor ? sim.obsFor(vs) : null, seen = new Set(); this.pops.length = 0; if (this.vs !== vs) { this.reset(); this.vs = vs; } if (sim.obs) this.note(sim);
     for (const o of L || []) {
       if (!o.p || o.p.length < 2 || vs !== -1 && o.s !== vs && o.kt > tm) continue; seen.add(o.id); let e = this.L.get(o.id); if (!e) this.L.set(o.id, e = this.build(o, vs, sim)); e.o = o; if (e.off) { e.off = 0; for (const B of e.B) B.hide = 0; if (e.k === 'wire') this.W.tf?.clear(); }
       if (o.pop && o.k === 'ap') for (const p of o.pop) if (!(p[2] > tm)) this.pops.push([p[0], p[1], .5]); // 대전차 지뢰의 구덩이는 엔진의 탄흔(sim.craters)이 그린다
-      const G = o.gap || []; let m = 1; if (e.lf !== o.left && e.br) { e.lf = o.left; e.br = e.br.map((_, i) => this.bare(e, sim, (e.sq(i) + e.sq(i + 1)) / 2)); e.mask = -1; for (const q of e.S) q.m = -1; } for (let i = 0; i < G.length; i++) if (!(G[i].t > tm)) m = Math.imul(m, 31) + i + 7 | 0; if (m === e.mask) continue; e.mask = m; const A = G.filter(v => !(v.t > tm));
-      for (const q of e.S) { const a = e.sq(q.i) * e.g.len, b = e.sq(q.j) * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A); if (e.k === 'ditch') this.ditch(e, A);
+      const G = o.gap || []; let m = 1; if (e.lf !== o.left && e.br) { e.lf = o.left; e.br = e.br.map((_, i) => this.bare(e, sim, (e.sq(i) + e.sq(i + 1)) / 2)); e.mask = -1; for (const q of e.S) q.m = -1; } for (let i = 0; i < G.length; i++) if (!(G[i].t > tm)) m = Math.imul(m, 31) + i + 7 | 0;
+      const wire = o.k === 'wire', P = []; if (wire && o.sc) for (let i = 0; i < o.sc.length; i++) { const c = o.sc[i]; if (c[3] > tm) continue; m = Math.imul(m, 31) + c[0] * 100 + c[2] | 0; P.push({ q: c[0] / e.g.len, w: c[1], b: c[2], by: 'shell' }); } // 포탄에 끊긴 줄은 누구에게나 보인다
+      // 가위로 끊은 줄. 하는 중이면 wk, 다 냈으면 gap 에 줄마다의 시각이 남는다. 남의 편이 하는 일은 obsFor 가 뺀다
+      if (wire) for (const w of (o.wk || []).concat(G.filter(v => v.ts && v.t > tm))) { const f = w.ts ? w.ts.filter(t => t <= tm).length : 0; if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; let b = 0; for (let i = 0; i < f; i++) b |= 1 << (w.sd > 0 ? e.rows - 1 - i : i); P.push({ q: w.q, w: 1.5, b, by: 'cut' }); }
+      else for (const w of this.wk.get(o.id) || []) { if (vs !== -1 && w.s !== vs) continue; const f = this.done(w, tm); if (!f) continue; m = Math.imul(m, 31) + f * 100 + w.q * 9999 | 0; P.push({ q: w.q, w: o.k === 'at' ? 4 : 1.5, by: 'cut', v0: w.sd * e.dep / 2, v1: w.sd * (e.dep / 2 - f) }); }
+      if (m === e.mask) continue; e.mask = m; const A = G.filter(v => !(v.t > tm)).concat(P);
+      for (const q of e.S) { const a = e.sq(q.i) * e.g.len, b = e.sq(q.j) * e.g.len, V = A.filter(v => v.q * e.g.len + v.w / 2 > a && v.q * e.g.len - v.w / 2 < b), k = V.map(v => v.q + ',' + v.w + ',' + (v.b ?? '')).join(); if (q.m !== k) { q.m = k; this.lay(e, q, V); } } this.flags(e, A);
     }
     for (const [id, e] of this.L) if (!seen.has(id) && !e.off) { e.off = 1; for (const B of e.B) B.hide = 1; if (e.k === 'wire') this.W.tf?.clear(); }
   }
-  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); if (this.mw.size) this.W.tf?.clear(); this.mw.clear(); this.ramps = []; this.R.fill = null; }
+  reset() { for (const e of this.L.values()) for (const B of e.B) { const R = this.R, i = R.stat.indexOf(B); if (i >= 0) R.stat.splice(i, 1); R.gl.deleteVertexArray(B.vao); R.gl.deleteBuffer(B.ib); if (B.own) R.gl.deleteBuffer(B.m.b); } this.L.clear(); if (this.mw.size) this.W.tf?.clear(); this.mw.clear(); }
 }

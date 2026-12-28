@@ -184,12 +184,12 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
   putYaw(B, x, y, z, a, s, t) { const c = Math.cos(a), q = Math.sin(a); this.put(B, x, y, z, [c, 0, q], [0, 1, 0], [-q, 0, c], s, t); }
 
   setMap(map, texCv, env) {
-    const gl = this.gl; this.env = env; this.map = map; this.fill = this.dig = null; this.dugs = []; this.sc = []; this.pvp = null; this.env3.reset();
+    const gl = this.gl; this.env = env; this.map = map; this.dig = null; this.dugs = []; this.sc = []; this.pvp = null; this.env3.reset();
     if (this.ter) { for (const k of ['ter', 'out', 'wat']) if (this[k]) { gl.deleteVertexArray(this[k].vao); this[k].bs.forEach(b => gl.deleteBuffer(b)); this[k] = null; } gl.deleteTexture(this.tex); }
     this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, texCv.raw || texCv); texCv.raw = null; gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    const W = map.W, H = map.H, hg = (x, y) => { const cx = clamp(x, 0, W), cy = clamp(y, 0, H), d = Math.hypot(x - cx, y - cy); const h = map.rawH(cx, cy); if (this.fill && !d) return this.fill(x, y, h); return h + (d > 0 ? smooth(0, 260, d) * (fbm(x / 170, y / 170, map.p.seed + 77) * 40 - 8) + smooth(250, 1100, d) * fbm(x / 480, y / 480, map.p.seed + 78, 2) * 55 : 0); };
+    const W = map.W, H = map.H, hg = (x, y) => { const cx = clamp(x, 0, W), cy = clamp(y, 0, H), d = Math.hypot(x - cx, y - cy); return map.rawH(cx, cy) + (d > 0 ? smooth(0, 260, d) * (fbm(x / 170, y / 170, map.p.seed + 77) * 40 - 8) + smooth(250, 1100, d) * fbm(x / 480, y / 480, map.p.seed + 78, 2) * 55 : 0); };
     const hf = (x, y) => this.dig ? hg(x, y) + this.dig(x, y) : hg(x, y); this.hf = hf; this.hg = hg; let hb = 0; // hf: 화면의 땅 높이, hg: 참호를 파기 전의 높이
      for (const v of map.vh) hb += v; this.hb = hb / map.vh.length;
     const G = map.line ? 2 : 4; this.ter = this.grid(0, 0, W / G, H / G, G, hf); Object.assign(this.ter, { G, nx: Math.round(W / G), ny: Math.round(H / G) }); const M = Terra.M; this.out = this.grid(-M, -M, (W + 2 * M) / 16, (H + 2 * M) / 16, 16, (x, y) => hf(x, y) - (x > 0 && y > 0 && x < W && y < H ? 1.2 : 0), (x, y) => x >= 16 && y >= 16 && x < W - 32 && y < H - 32);
