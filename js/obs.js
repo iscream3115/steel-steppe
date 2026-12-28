@@ -6,19 +6,19 @@ const OBS = { off: { wire: 35, ap: 45, at: 70, ditch: 90 }, deep: { ap: 20, at: 
   bare: 80, cell: 150, // 참호가 없는 칸에서 가운데부터의 거리, 옆 칸에서 진지 고리의 가장 큰 반지름(m)
   climb: [5.5, 10.5], // 한 줄을 넘는 시간(초)
   track: 1.5, foot: .2, // 지뢰를 밟는 폭(m): 전차의 두 궤도, 병사의 발과 걸리는 줄
-  see: 250, find: 12, // 철조망이 보이는 거리, 천천히 다가간 공병이 지뢰밭을 알아보는 거리(m)
+  see: 250, find: 12, gun: 500, // 철조망이 보이는 거리, 천천히 다가간 공병이 지뢰밭을 알아보는 거리, 지키는 기관총이 길과 빈틈을 맡는 거리(m)
   cost: { row: 2.5, ap: 12, at: 60, wall: 200 } }; // 길 찾기에서 아는 장애물의 값. 풀밭 한 칸이 1이다
 Object.assign(Sim.prototype, {
   obsInit(L) { this.obs = JSON.parse(JSON.stringify(L)).map((o, i) => ({ ...o, id: o.id ?? 'o' + i, n: o.n || 1, d: o.d || 0, w: o.w || (o.k === 'wire' ? (o.n || 1) * OBS.row : OBS.deep[o.k] || 8), left: o.left ?? 1, gap: o.gap || [], kn: o.kn || o.k === 'ditch' ? 1 : 0, ...(o.kn || o.k === 'ditch' ? { kt: 0 } : {}), hit: 0, pop: [] })); },
   // 막을 쪽(front)만 적힌 띠를 진지 앞에 놓는다. 전투를 시작할 때 부른다. 한 칸의 띠는 칸 둘레의 고리를 네 쪽으로 나눈 것이라 이웃한 쪽과 모퉁이에서 이어지고,
   // 종류가 다른 띠는 같은 고리를 키운 것이라 q가 같으면 한 줄로 늘어선다. q의 0은 서쪽(북·남을 막는 띠)이나 북쪽(서·동을 막는 띠) 끝이다
-  obsLay() {
-    const M = this.map, mid = [M.W / 2, M.H / 2], ring = {}; for (const o of this.obs) if (!o.p && o.front && OBS.off[o.k]) {
+  obsLay() { const ring = {}; for (const o of this.obs) if (!o.p && o.front && OBS.off[o.k]) o.p = this.obsLine(o, ring); this._og = null; this.obsDig(); },
+  // 띠 하나의 선. 배치하는 동안에는 이미 자리를 잡은 부대(put)만 보고 미리 어림한다. 아무것도 바꾸지 않는다
+  obsLine(o, ring, put) {
+    const M = this.map, mid = [M.W / 2, M.H / 2];
       const c = o.pos || mid, own = dist2d(...c, ...mid) < 60, g = own ? this.objs[0] : { x: c[0], y: c[1] }, dx = o.front[0] - c[0], dy = o.front[1] - c[1], ax = Math.abs(dx) >= Math.abs(dy), a = ax ? dx > 0 ? 0 : Math.PI : dy > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const { R, r } = ring[c + '/' + o.s] ||= this.obsRing(o.s, g, own), k = 1 + OBS.off[o.k] / r, P = []; for (let i = 0; i <= 12; i++) { const h = a + (i / 12 - .5) * Math.PI / 2, f = R(h) * k; P.push([clamp(g.x + Math.cos(h) * f, 6, M.W - 6), clamp(g.y + Math.sin(h) * f, 6, M.H - 6)].map(v => +v.toFixed(1))); }
-      if (ax ? P[0][1] > P[12][1] : P[0][0] > P[12][0]) P.reverse(); o.p = P.filter((q, i) => !i || dist2d(...q, ...P[i - 1]) > 1);
-    }
-    this._og = null; this.obsDig();
+      const { R, r } = ring[c + '/' + o.s] ||= this.obsRing(o.s, g, own, put), k = 1 + OBS.off[o.k] / r, P = []; for (let i = 0; i <= 12; i++) { const h = a + (i / 12 - .5) * Math.PI / 2, f = R(h) * k; P.push([clamp(g.x + Math.cos(h) * f, 6, M.W - 6), clamp(g.y + Math.sin(h) * f, 6, M.H - 6)].map(v => +v.toFixed(1))); }
+      if (ax ? P[0][1] > P[12][1] : P[0][0] > P[12][0]) P.reverse(); return P.filter((q, i) => !i || dist2d(...q, ...P[i - 1]) > 1);
   },
   // 대전차호는 띠를 따라 지형의 칸을 판다. 느려지고 엄폐가 되는 것과 차량이 못 지나가는 것은 지형 '대전차호' 그대로다. 난 길의 칸은 비운다. 판 칸은 저장하지 않고 불러온 뒤 다시 판다
   obsDig() {
@@ -31,8 +31,8 @@ Object.assign(Sim.prototype, {
     for (const k of W.keys()) M.t[k] = T.DITCH; // 다 고른 뒤에 판다. 비워 둘 곳을 고르는 셈이 지형을 읽는다
   },
   // 그 편이 지키는 칸이면 참호를 둘러싼 고리, 빼앗긴 칸에 남은 장애물이면 칸의 가운데에서 정한 거리. R: 방향마다의 반지름, r: 가장 짧은 반지름
-  obsRing(s, g, own) {
-    const U = this.units.filter(u => u.s === s && u.cls !== 'veh' && !u.post2 && this.alive(u) && u.st !== ST.OFF && u.st !== ST.RIDE && (own ? s === this.def && !this.fixed(u) : this.fixed(u) && dist2d(...this.groups[u.g].pos, g.x, g.y) < 60)).map(u => [u.x - g.x, u.y - g.y]);
+  obsRing(s, g, own, put) {
+    const U = this.units.filter(u => u.s === s && (!put || u.put) && u.cls !== 'veh' && !u.post2 && this.alive(u) && u.st !== ST.OFF && u.st !== ST.RIDE && (own ? s === this.def && !this.fixed(u) : this.fixed(u) && dist2d(...this.groups[u.g].pos, g.x, g.y) < 60)).map(u => [u.x - g.x, u.y - g.y]);
     const raw = h => Math.min(own ? 1e9 : OBS.cell, Math.max(40, ...U.map(([x, y]) => x * Math.cos(h) + y * Math.sin(h)))), top = Math.max(...Array.from({ length: 48 }, (_, i) => raw(i * TAU / 48))), lo = U.length ? top * .7 : OBS.bare; return { R: h => U.length ? Math.max(lo, raw(h)) : lo, r: lo };
   },
   // ---- 띠의 기하. q: 선을 따라 잰 거리(m), v: 선에서 벗어난 거리(부호는 어느 쪽인가)
@@ -46,6 +46,19 @@ Object.assign(Sim.prototype, {
     });
     return this._og = G;
   },
+  // ---- 지키는 기관총이 맡는 곳: 자기 편 철조망과 대인 지뢰밭의 길과 빈틈. 전투가 시작될 때와 10초마다 정한다. 플레이어의 기관총도 같다
+  // 적이 낸 길은 보았거나 터져서 아는 것(kn)만 맡는다. u.gp0: [x, y] 맡은 곳. 가만히 있는 기관총만 맡고, 사격구역(u.arc)이나 표적을 정해 주면 그것이 먼저다
+  obsHoles(g, s) {
+    const o = g.o, L = o.gap.filter(e => (e.s === s || e.kn) && e.w >= 1).map(e => [e.q * g.len, 3]); let a = -1; const lo = o.span ? o.span[0] * g.len : 0, hi = o.span ? o.span[1] * g.len : g.len;
+    for (let q = lo; q <= hi; q += 2) { const b = q + 2 <= hi && this.obsBare(g, q); if (b && a < 0) a = q; else if (!b && a >= 0) { if (q - a < 40) L.push([(a + q) / 2, 2]); a = -1; } } return L.length ? L : [[(lo + hi) / 2, 1]];
+  },
+  obsWatch() {
+    const s = this.def, U = this.units.filter(u => u.s === s && this.obsGun(u)); if (!U.length) return; for (const u of U) delete u.gp0; const P = []; for (const g of this.obsGeo().L) if (g.o.s === s && (g.o.k === 'wire' || g.o.k === 'ap')) for (const [q, w] of this.obsHoles(g, s)) P.push([...this.obsAt(g, q, 0), w, 0]);
+    for (const u of U) { let b = null, bs = 0; for (const p of P) { const D = dist2d(u.x, u.y, p[0], p[1]); if (D > OBS.gun) continue; const v = p[2] / (1 + p[3]) / (1 + D / 300); if (v > bs && this.losP(u, p[0], p[1], .8) > .1) { bs = v; b = p; } } if (b) { b[3]++; u.gp0 = [+b[0].toFixed(1), +b[1].toFixed(1)]; } }
+  },
+  obsGun(u) { return u.cls === 'inf' && this.alive(u) && u.st <= ST.PIN && !u.orders.length && !this.fixed(u) && PLACE(this.D(u)) === 'mg'; },
+  // 표적의 값에 곱한다: 장애물에 붙은 적, 그 가운데 맡은 곳의 적을 먼저 쏜다
+  obsPrey(u, e) { const L = this.obsNear(e.x, e.y); if (!L || !L.some(g => g.o.s === u.s && g.o.k !== 'at' && g.o.k !== 'ditch')) return 1; return dist2d(e.x, e.y, ...u.gp0) < 40 ? 2 : 1.4; },
   obsNear(x, y) { return this.obsGeo().near.get(this.map.ci(x, y)); },
   obsAt(g, q, v) { let s = g.S[0]; for (const t of g.S) if (t[5] <= q) s = t; const e = q - s[5]; return [s[0] + s[2] * e - s[3] * v, s[1] + s[3] * e + s[2] * v]; },
   obsLoc(g, x, y) { let b = null, bd = 1e9; const n = g.S.length; for (let i = 0; i < n; i++) { const [ax, ay, cx, cy, l, q0] = g.S[i], px = x - ax, py = y - ay, t = px * cx + py * cy, e = clamp(t, 0, l), v = py * cx - px * cy, d = Math.hypot(px - cx * e, py - cy * e); if (d < bd) { bd = d; b = { q: q0 + e, v: Math.sign(v || 1) * d, out: !i && t < 0 || i === n - 1 && t > l }; } } return b; },

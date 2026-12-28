@@ -139,7 +139,7 @@ class Sim {
     u.trl = []; delete u.as; u.gs = 0; if (u.men.length) { this.settle(u); for (const m of u.men) { m.x = m.gx; m.y = m.gy; m.z = bl ? u.f * 3 : 0; delete m.tr; delete m.dr; m.h = u.h; m.v = 0; } }
   }
   start() {
-    this.started = true; this.holes = []; if (this.obs) this.obsLay(); if (this.works) this.wksLay();
+    this.started = true; this.holes = []; if (this.obs) this.obsLay(); if (this.works) this.wksLay(); if (this.obs) this.obsWatch();
     for (const u of this.units) if (u.s === this.def && u.cls === 'inf' && u.rk !== 'open' && this.alive(u) && u.st !== ST.RIDE && ![T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL].includes(this.map.type(u.x, u.y))) for (const m of u.men) if (!m.cv || m.cv < (this.works ? 1 : .7)) { this.holes.push([+m.gx.toFixed(2), +m.gy.toFixed(2), this.map.ci(u.x, u.y), +u.h.toFixed(2)]); m.cv = 1; }
     for (const u of this.units) if (u.s === this.def && u.cls !== 'veh' && u.rk !== 'open' && this.alive(u) && this.map.type(u.x, u.y) !== T.BLDG) this.map.fort[this.map.ci(u.x, u.y)] = 1;
     if (this.rg >= 0) this.rangeStart();
@@ -163,7 +163,7 @@ class Sim {
     }
     this.updProj(); this.updArty(); this.updAir();
     if (tk % 20 === 0) this.updC2(); if (tk % 10 === 0 && this.pltOn()) this.pltTick();
-    if (tk % 5 === 0) this.updKnown(); if (this.obs && tk % 20 === 0) this.obsLook();
+    if (tk % 5 === 0) this.updKnown(); if (this.obs && tk % 20 === 0) { this.obsLook(); if (tk % 100 === 0) this.obsWatch(); }
     if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
   }
   arrive(u) {
@@ -679,7 +679,7 @@ class Sim {
       } else {
         if (e.st === ST.SURR) continue;
         let s = near * (e.cls === 'gun' ? 2 : 1) * (e.spd > 1.5 ? 1.5 : 1) * (e.supp > 80 ? .5 : 1) * (.4 + sp.los) * (D > rngI && !gk ? 0 : 1);
-        if (veh && this.D(e).at) s *= 1.8;
+        if (veh && this.D(e).at) s *= 1.8; if (u.gp0) s *= this.obsPrey(u, e);
         if (+id === forced) s = 9; if (+id === u.it) s *= 1.35; else if (hvy) s *= 1 - .3 * Math.abs(angDiff(u.h, Math.atan2(e.y - u.y, e.x - u.x))) / Math.PI; // 받침을 크게 돌려야 하는 표적은 뒤로 미룬다
        
         if (s > bis) { bis = s; bi = +id; }
