@@ -9,7 +9,7 @@ const OBS = { off: { wire: 35, ap: 45, at: 70 }, deep: { ap: 20, at: 20 }, row: 
   see: 250, find: 12, // 철조망이 보이는 거리, 천천히 다가간 공병이 지뢰밭을 알아보는 거리(m)
   cost: { row: 2.5, ap: 12, at: 60, wall: 200 } }; // 길 찾기에서 아는 장애물의 값. 풀밭 한 칸이 1이다
 Object.assign(Sim.prototype, {
-  obsInit(L) { this.obs = JSON.parse(JSON.stringify(L)).map((o, i) => ({ ...o, id: o.id ?? 'o' + i, n: o.n || 1, d: o.d || 0, w: o.w || (o.k === 'wire' ? (o.n || 1) * OBS.row : OBS.deep[o.k] || 8), left: o.left ?? 1, gap: o.gap || [], kn: o.kn ? 1 : 0, hit: 0, pop: [] })); },
+  obsInit(L) { this.obs = JSON.parse(JSON.stringify(L)).map((o, i) => ({ ...o, id: o.id ?? 'o' + i, n: o.n || 1, d: o.d || 0, w: o.w || (o.k === 'wire' ? (o.n || 1) * OBS.row : OBS.deep[o.k] || 8), left: o.left ?? 1, gap: o.gap || [], kn: o.kn ? 1 : 0, ...(o.kn ? { kt: 0 } : {}), hit: 0, pop: [] })); },
   // 막을 쪽(front)만 적힌 띠를 진지 앞에 놓는다. 전투를 시작할 때 부른다. 한 칸의 띠는 칸 둘레의 고리를 네 쪽으로 나눈 것이라 이웃한 쪽과 모퉁이에서 이어지고,
   // 종류가 다른 띠는 같은 고리를 키운 것이라 q가 같으면 한 줄로 늘어선다. q의 0은 서쪽(북·남을 막는 띠)이나 북쪽(서·동을 막는 띠) 끝이다
   obsLay() {
