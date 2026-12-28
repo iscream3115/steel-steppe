@@ -61,6 +61,7 @@ class Sim {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
       for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 }); for (const k of cfg.p ? cfg.p[s] : []) { const w = this.wing.find(q => q.s === s && q.k === k); w ? w.left++ : this.wing.push({ s, k, left: 1, busy: 0 }); } // 항공지원 (js/air.js)
     }
+    { const L = cfg.order ? cfg.order.obs : cfg.obs; if (L && L.length) this.obsInit(L); } // 방어 시설 (js/obs.js)
     this.value = [0, 1].map(s => this.units.filter(u => u.s === s && !this.fixed(u)).reduce((a, u) => a + this.worth(u), 0));
   }
   worth(u) { return UNITS[u.k].c * (u.f0 || 1); } // f0: 정원에 못 미친 채 시작한 부대의 몫
@@ -121,7 +122,7 @@ class Sim {
     const d = this.D(u);
     if (d.mv === 0 && !u.wk || (u.cls === 'veh' && u.immob)) return false;
     x = clamp(x, 3, this.map.W - 3); y = clamp(y, 3, this.map.H - 3);
-    const [px, py] = this.lastPt(u), path = this.map.path(px, py, x, y, this.mvKind(u), o.risk);
+    const [px, py] = this.lastPt(u), path = this.obsPath(u, px, py, this.map.path(px, py, x, y, this.mvKind(u), this.obsRisk(u, o.risk)));
     if (!path) return false;
     const e = path[path.length - 1];
     if (!u.orders.length && u.spd < .1) u.delay = this.started ? (u.c2 ? 1.5 : 5) + (4 - u.xp) * (u.c2 ? .8 : 1.8) + this.rng.range(0, 2) : 0;
@@ -136,7 +137,7 @@ class Sim {
     u.trl = []; delete u.as; u.gs = 0; if (u.men.length) { this.settle(u); for (const m of u.men) { m.x = m.gx; m.y = m.gy; m.z = bl ? u.f * 3 : 0; delete m.tr; delete m.dr; m.h = u.h; m.v = 0; } }
   }
   start() {
-    this.started = true; this.holes = [];
+    this.started = true; this.holes = []; if (this.obs) this.obsLay();
     for (const u of this.units) if (u.s === this.def && u.cls === 'inf' && u.rk !== 'open' && this.alive(u) && u.st !== ST.RIDE && ![T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL].includes(this.map.type(u.x, u.y))) for (const m of u.men) if (!m.cv || m.cv < .7) { this.holes.push([+m.gx.toFixed(2), +m.gy.toFixed(2), this.map.ci(u.x, u.y), +u.h.toFixed(2)]); m.cv = 1; }
     for (const u of this.units) if (u.s === this.def && u.cls !== 'veh' && u.rk !== 'open' && this.alive(u) && this.map.type(u.x, u.y) !== T.BLDG) this.map.fort[this.map.ci(u.x, u.y)] = 1;
     if (this.rg >= 0) this.rangeStart();
@@ -154,12 +155,13 @@ class Sim {
       this.updState(u);
       if ((tk + u.id) % 10 === 0) this.spot(u);
       if ((tk + u.id) % 5 === 0) this.pickTargets(u);
-      this.move(u); if (u.spd > .1) u.mvT = this.t; if (u.men.length) { this.moveMen(u); this.cqb(u); this.dropNade(u); if (!this.alive(u)) continue; }
+      const ob = this.obs && this.obsNear(u.x, u.y) ? [u.x, u.y, ...u.men.flatMap(m => [m.x, m.y])] : null; this.move(u); if (ob) { this.obsUnit(u, ob[0], ob[1]); if (!this.alive(u)) continue; }
+      if (u.spd > .1) u.mvT = this.t; if (u.men.length) { this.moveMen(u); if (ob) { this.obsMen(u, ob.slice(2)); if (!this.alive(u)) continue; } this.cqb(u); this.dropNade(u); if (!this.alive(u)) continue; }
       if (!u.bd) this.fire(u);
     }
     this.updProj(); this.updArty(); this.updAir();
     if (tk % 20 === 0) this.updC2(); if (tk % 10 === 0 && this.pltOn()) this.pltTick();
-    if (tk % 5 === 0) this.updKnown();
+    if (tk % 5 === 0) this.updKnown(); if (this.obs && tk % 20 === 0) this.obsLook();
     if (tk % 10 === 0) this.rg >= 0 ? this.rangeFill() : this.updObjs();
   }
   arrive(u) {
@@ -382,7 +384,7 @@ class Sim {
   }
   move(u) {
     const d = this.D(u), o = u.orders[0]; let want = 0, tx, ty;
-    const inf = u.cls !== 'veh', setT = d.heavy ? 8 : 0;
+    const inf = u.cls !== 'veh', setT = d.heavy ? 8 : 0; if (u.wz > this.t) { u.spd = u.st === ST.PIN ? 0 : .12; return; } // 철조망을 넘는 중
     if (u.bd) { u.spd = 0; return; } if (u.cls === 'veh' && u.pax.length && u.delay <= 0) { let q = 0; for (const id of u.pax) q = Math.max(q, this.units[id].bd === 1 ? 2 : this.units[id].bd ? 1 : 0); u.hb = q; } else u.hb = 0; // 타거나 내리는 동안 차는 기다려 준다
     u.lv = 0; if (u.as && !(o && o.k === 'storm' && o.b === u.as.b)) this.stormEnd(u);
     if (u.cls === 'gun') return this.gunMove(u);
@@ -448,7 +450,7 @@ class Sim {
       const nx = u.x + Math.cos(mvA) * u.spd * DT, ny = u.y + Math.sin(mvA) * u.spd * DT;
       const kd = this.mvKind(u), ck = this.map.ci(nx, ny);
       if (this.map.mv(ck, kd) || !this.map.mv(this.map.ci(u.x, u.y), kd)) { u.x = clamp(nx, 2, this.map.W - 2); u.y = clamp(ny, 2, this.map.H - 2); }
-      else { u.spd *= .5; u.stuck = (u.stuck || 0) + DT; if (u.stuck > 1) { u.stuck = 0; const p = this.map.path(u.x, u.y, o.x, o.y, kd); if (p) { o.path = p; o.i = 0; const c = this.map.ci(u.x, u.y); p.unshift([(c % this.map.nx + .5) * CELL, (((c / this.map.nx) | 0) + .5) * CELL]); } else u.orders.shift(); } }
+      else { u.spd *= .5; u.stuck = (u.stuck || 0) + DT; if (u.stuck > 1) { u.stuck = 0; const p = this.map.path(u.x, u.y, o.x, o.y, kd, this.obsRisk(u)); if (p) { o.path = p; o.i = 0; const c = this.map.ci(u.x, u.y); p.unshift([(c % this.map.nx + .5) * CELL, (((c / this.map.nx) | 0) + .5) * CELL]); } else u.orders.shift(); } }
       const bog = TT[this.map.t[ck]].bog * (this.ground === 'mud' ? 4 : this.ground === 'snow' ? 1.2 : .4) * (d.dim[2] > 2.95 ? 1.6 : 1);
       if (this.rng.chance(bog * u.spd * DT * 2.2e-5)) { u.immob = 1; u.orders = []; this.txt(u, TR('차체가 빠졌다'), 3); }
       if (D < Math.max(2.2, u.spd * .45)) this.next(u, o);
@@ -599,12 +601,14 @@ class Sim {
       const ins = M.inB(m.x, m.y), cq = t - (m.qS ?? -9) < .35, cr3 = cq && ins && m.qd < 4.5 && m.qd > 1.1 && !CQSMG[m.w] && (hs < .5 || !(m.mag > 0) || m.rlT > t) && u.supp < 60; let dg = 0; if (cr3 && !m.tr) { tx = m.qx; ty = m.qy; win = null; } // 소총수는 총검을 겨누고 달려든다
  if (OB.length && !ins && !m.tr) { const r = this.round(OB, m, tx, ty, !mv && m.cv === 1 && m.v < .3); if (r) { tx = r[0]; ty = r[1]; dg = r[2] ? 2 : 1; } } // 차량, 잔해, 포를 비킨다
       if (!mv && !as && !cq && !dg && !win && !m.tr && !(ins && m.wi >= 0) && !gun && !hv && m.v < .3 && (this.tick + i) % 10 === 0) this.near4(m, (q, id) => { const d = Math.hypot(m.x - q.x, m.y - q.y); if (d < .7 && q.v < .3 && (id < u.id || id === u.id && u.men.indexOf(q) < i)) { const a = d > .02 ? Math.atan2(m.y - q.y, m.x - q.x) : hs * TAU, x = q.x + Math.cos(a) * 1.3, y = q.y + Math.sin(a) * 1.3; if ((ins ? M.inB(x, y) === ins : !M.bldAt(x, y)) && M.mv(M.ci(x, y), kd) && x > 1 && y > 1 && x < M.W - 1 && y < M.H - 1) { m.gx = x; m.gy = y; if (m.cv === 1) m.cv = .5; } } }); // 겹쳐 앉았으면 한 걸음 물러난다
+      let ow = 0; if (this.obs && !win && !m.tr && !ins) { const r = this.obsMan(u, m, tx, ty); if (r) { [tx, ty] = r; ow = 1; } } const wz = m.wz > t; // 철조망을 넘는 동안에는 한 걸음씩 옮기고(3m에 8초), 엎드리지 못한다
       let dx = tx - m.x, dy = ty - m.y, D = Math.hypot(dx, dy), go = D > (fd ? .1 : dg ? .15 : nv ? .2 : mv ? .5 : win ? .75 : .28), ov = 0;
       if (win && !go && D > .01 && m.v < .3) { const k = Math.min(1, .9 * DT / D); m.x += dx * k; m.y += dy * k; } // 창가에서 옆으로 조금씩 옮겨 선다
       if (mv && !fd && !m.tr && dg < 2) { if (t - (u.mt0 || 0) < (k ? .3 + T0 * .5 + hs * 1.9 : 0)) go = false; else if (con && n > 3) { const g = nt > 1 ? T0 : i & 1, N = nt > 1 ? nt : 2; if ((Math.floor(t / 6.5 + u.id * .37) % N) === g && D < 17) { go = false; ov = 1; } } if (m.wt && D < 3.2 && !ov) go = false; m.wt = !go && !ov; }
+      if (ow) { go = D > .2; ov = 0; m.wt = false; } // 좁은 길 앞에서는 자리를 잡지 않고 차례로 지난다
       const pin = as && as.ph > 2 || cr3 ? false : u.st === ST.PIN || (fd ? u.supp >= 60 : mv && !gun ? !!u.cr || t - (u.crT ?? -9) < hs * 1.6 : u.supp > 45 + (hs - .5) * 24), base = Math.max(u.spd, as ? 3.3 : blg && !mv ? 1.7 : con || u.supp > 12 ? 3.4 : 1.9);
       let vt = !go ? 0 : (gun ? Math.max(u.spd * 1.35, 1.2) : D < 1.6 ? Math.min(base, .5 + D * 1.6) : D < 5 ? base * 1.12 : Math.min(5.6, base * 1.35 + (D - 5) * .22)) * (.91 + .16 * hs + .05 * Math.sin(t * (.5 + hs * .4) + i * 2.1)); if (dg > 1) vt = 3.6; else if (pin || slow) vt = Math.min(vt, CRAWL_V * (.9 + .25 * hs)); vt = Math.min(vt, 5.8); if (m.tr && go) vt = m.tr[2] ? .85 : Math.max(1.2, Math.min(vt, 2.4));
-      const hurt = m.wu > t; if (hurt) { go = false; vt = 0; } else if (m.wl === 'leg') vt = Math.min(vt * .75, 2.8);
+      const hurt = m.wu > t; if (hurt) { go = false; vt = 0; } else if (wz) vt = Math.min(vt, .38); else if (m.wl === 'leg') vt = Math.min(vt * .75, 2.8);
       const want = go ? Math.atan2(dy, dx) : 0, tv = this.turnV(u, m, hs), off = go ? Math.abs(angDiff(m.h, want)) : 0; if (off > .7 && !m.tr) vt = Math.min(vt, off > 1.9 ? .35 : off > 1.2 ? .9 : 1.7); // 크게 돌 때는 먼저 늦추고 돌아선다. 경상: 잠시 멈춰 상처를 누르고, 다리를 다치면 절뚝인다
       m.v += clamp(vt - m.v, -7 * DT, (3.4 + 1.6 * hash2(u.id, i, 9)) * DT); if (!go && m.v < .3) m.v = 0; if (m.v > .1) m.mvT = t;
       if (go && m.v > 0) {
@@ -622,7 +626,7 @@ class Sim {
       }
       const mov = m.v > .25, atk = atu && k === 0 ? this.units[u.vt] : null; let ha = mov ? m.a ?? u.h : atk && !win ? Math.atan2(atk.y - m.y, atk.x - m.x) : go && D > .3 ? want : t - (m.aT ?? -9) < 1 ? m.aa : win ? win[2] : shoot && !hv ? Math.atan2(tg.y - m.y, tg.x - m.x) : hv ? u.h + u.tur : gun || mv ? u.h : blg ? Math.atan2(m.y - blg.y, m.x - blg.x) : u.h + clamp(((m.gx - u.x) * -Math.sin(u.h) + (m.gy - u.y) * Math.cos(u.h)) * .035, -.6, .6) + (hs - .5) * .5;
       m.h += clamp(angDiff(m.h, ha), -tv * DT, tv * DT); const sup = u.supp > 18 + (hs - .5) * 10, hole = !mv && !mov && m.cv === 1, lmg = m.w === 'mg34' || m.w === 'mg42' || m.w === 'dp28';
-      const p = u.st === ST.SURR ? POSE.STAND : cq && !mov && !hurt && ins ? (u.supp > 70 || hs < .3 ? POSE.KNEEL : POSE.AIMST) : as && !mov && !hurt && !pin && !(m.wi >= 0) ? (as.ph > 2 ? hs < .35 ? POSE.KNEEL : POSE.AIMST : POSE.STAND) : hurt && !mov ? (hole ? POSE.HOLED : pin ? POSE.PRONE : POSE.WCL) : mov ? (pin || slow ? POSE.CRAWL : m.v > 2.35 ? POSE.RUN : POSE.WALK) : hole ? (sup || pin || u.hide ? POSE.HOLED : POSE.HOLE) : pin || slow ? POSE.PRONE : ov ? (sup || lmg ? POSE.PRONE : POSE.KNEEL) : mv ? POSE.READY : gun || hv && !win ? (hv && this.D(u).mort || gun ? POSE.KNEEL : POSE.PRONE)
+      const p = u.st === ST.SURR ? POSE.STAND : wz ? mov ? POSE.WALK : POSE.KNEEL : cq && !mov && !hurt && ins ? (u.supp > 70 || hs < .3 ? POSE.KNEEL : POSE.AIMST) : as && !mov && !hurt && !pin && !(m.wi >= 0) ? (as.ph > 2 ? hs < .35 ? POSE.KNEEL : POSE.AIMST : POSE.STAND) : hurt && !mov ? (hole ? POSE.HOLED : pin ? POSE.PRONE : POSE.WCL) : mov ? (pin || slow ? POSE.CRAWL : m.v > 2.35 ? POSE.RUN : POSE.WALK) : hole ? (sup || pin || u.hide ? POSE.HOLED : POSE.HOLE) : pin || slow ? POSE.PRONE : ov ? (sup || lmg ? POSE.PRONE : POSE.KNEEL) : mv ? POSE.READY : gun || hv && !win ? (hv && this.D(u).mort || gun ? POSE.KNEEL : POSE.PRONE)
         : blg ? (win && (!sup || heavy && !k) ? POSE.WIN : POSE.READY) : u.hide || sup || lmg || (cov < .2 && t - u.hitT < 60) ? POSE.PRONE : shoot || atk ? (m.tk && hs > .45 ? POSE.AIMST : POSE.KNEEL) : hs < .25 && cov < .3 ? POSE.PRONE : POSE.READY;
       if (p === m.p) m.pt = 0; else if (mov || m.p === undefined || (m.pt = (m.pt || 0) + DT) > .1 + hs * .7) { m.p = p; m.pt = 0; }
     }
@@ -1162,7 +1166,7 @@ class Sim {
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp', 'halt']) if (this[k] !== undefined) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp', 'halt', 'obs']) if (this[k] !== undefined) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }

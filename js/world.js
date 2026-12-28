@@ -68,7 +68,7 @@ class World {
     { const M = Terra.M - 40, st2 = 11; for (let j = 0, q = 0; j < (map.H + 2 * M) / st2; j++) for (let i = 0; i < (map.W + 2 * M) / st2; i++, q++) { const x = (i + hash2(q, 1, s)) * st2 - M, y = (j + hash2(q, 2, s)) * st2 - M, od = Math.max(-x, -y, x - map.W, y - map.H); if (od < 6 || hash2(q, 3, s) < od / 2200) continue; if (od > 24 ? Terra.wood(c, x, y) : fbm(x / 120, y / 120, s + 100) > .6) tree(x, y, q + 1e5, od); else if (hash2(q, 4, s) < .006) tree(x, y, q + 1e5, od); } }
     for (const b of map.bld) if (b.kind === 'wood' && hash2(b.id, 1, s) < .8) for (let e = 0; e < 4; e++) if (hash2(b.id, e + 2, s) < .5) { const a = e * Math.PI / 2, x = b.x + Math.cos(a) * (b.w * 4 + 4), y = b.y + Math.sin(a) * (b.h * 4 + 4); if (map.type(x, y) === T.GRASS || map.type(x, y) === T.TALL) R.putYaw(st('fence', x, y), x, R.hf(x, y), y, a + Math.PI / 2, 1, tint(b.id, e)); }
     if (c.range) for (const d of RANGE.M) for (let y = 12; y < map.H; y += 58) { const x = map.rx(d); if (map.type(x, y) !== T.BLDG) R.putYaw(st('mark', x, y), x, R.hf(x, y), y, 0, 1, [1, 1, 1, 5]); }
-    this.houses = new Houses(R, map, s);
+    this.houses = new Houses(R, map, s); this.obst = new Obst(this, map);
     for (const [k, t] of fm) map.t[k] = t;
     this.stRub = R.batch(this.pm.rubble, true); this.rubDone = {}; this.stRub0 = 0;
     for (const k of new Set(sim.units.filter(u => u.cls === 'veh').map(u => u.k))) { this.vehicle(k, 0); this.vehicle(k, 1); Ext.get(k, R); }
@@ -262,6 +262,7 @@ class World {
     }
     this.houses.update(tm, occ, CUT, b => { if (this.rubDone[b.id]) return; this.rubDone[b.id] = 1; for (let j = b.j; j < b.j + b.h; j++) for (let i = b.i; i < b.i + b.w; i++) R.putYaw(this.stRub, (i + .5) * CELL, b.z, (j + .5) * CELL, hash2(i, j, 3) * TAU, 1.05, [1, 1, 1, 5]); });
     if (this.fr % 40 === 0 && this.A) { let n = 0, q = 0; const A = this.A; A.hf = R.hf; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const t = map.type(R.cam.x + i * 12, R.cam.y + j * 12); q++; if (t === T.BLDG) n += 2.2; else if (t === T.FOREST) n += 1; else if (t === T.RUBBLE) n += .8; } A.space = .22 + .6 * Math.min(1, n / q); }
+    this.obst.update(sim, tm, this.eyeS ?? -2); for (const [x, z, r] of this.obst.pops) { const [f, n, q] = this.basis(x, z, x, 0), y = R.hf(x, z), l = this.lay({ x, y: z, r }); if (r > .6) R.put(this.dynB.crater, x, y + .06, z, f, n, q, r, W1); R.put(this.dynB.decS, x, y + l[3], z, l[0], l[1], l[2], 1, [.17, .135, .10, hash2(x | 0, z | 0, 6)]); } // 지뢰가 터진 자리
     this.felled(tm); this.ncr = 0; for (const c of sim.craters) if (tm >= c.t) { this.ncr++; const [f, n, r] = this.basis(c.x, c.y, c.x, 0), y = R.hf(c.x, c.y); R.put(this.dynB.crater, c.x, y + .12, c.y, f, n, r, c.r, W1); const q = this.lay(c); R.put(this.dynB.decS, c.x, y + q[3], c.y, q[0], q[1], q[2], 1, R.env.snow ? [.30, .27, .24, hash2(c.x | 0, c.y | 0, 6)] : [.20, .155, .11, hash2(c.x | 0, c.y | 0, 6)]); }
     if (this.fortN === undefined || (sim.tick % 50 === 0) || this.fortS !== sim.started) { this.fortS = sim.started; this.fl = []; map.fort.forEach((f, i) => { if (f) this.fl.push(i); }); this.fortN = 1; }
     if (sim.holes && sim.holes.length) for (const o of sim.holes) { if (this.showFort && !this.showFort(o[2])) continue; R.putYaw(this.dynB.hole, o[0], R.hf(o[0], o[1]) - .05, o[1], o[3] ?? o[0], .72, W1); } else for (const i of this.fl) { const x = (i % map.nx + .5) * CELL, y = (((i / map.nx) | 0) + .5) * CELL; if (this.showFort && !this.showFort(i)) continue; for (const o of [[-1.8, -1], [1.8, 1], [.2, 2.6]]) R.putYaw(this.dynB.hole, x + o[0], R.hf(x + o[0], y + o[1]) - .05, y + o[1], i, .8, W1); }
@@ -357,7 +358,12 @@ class FX {
       const D = dist2d(x, z, e.x1, e.y1), b = e.b || bal(e.g, 'ap'); this.tr.push({ t, d: Math.max(.05, balT(b, D)), bl: b, L: Math.max(1, D), a: [x, y, z], b: [e.x1, e.z1, e.y1], c: g.heat ? [1.4, .8, .4] : u.s === GE ? [1.6, 1.0, .5] : [1.6, .7, .35], l: g.heat ? 2 : 16, w: 1.5 + s, smk: g.heat });
       if (see(e.u) || g.cal > 30) this.gunFx(t, [x, y, z], ca, sa, vv, s, g, u, soil, u.cls !== 'inf');
       if (g.heat) { this.sm(t, e.x - ca * 2, y, e.y - sa * 2, 8, [.78, .77, .74], 1.4, 2.4, 2.5, .4, .45); this.add(t, .1, [e.x - ca * 1.2, y, e.y - sa * 1.2], [-ca * 8, 0, -sa * 8], 0, .3, .9, [1.6, .9, .35], .9, { glow: 1 }); } A.gun(g.cal, x, y, z, [e.x1, e.z1, e.y1], g.vel, g.heat); R.shake = Math.max(R.shake, clamp(.07 * s / (1 + near(x, z) / 9), 0, .12)); });
+    } else if (e.k === 'mine') { // 지뢰. 땅속에서 터져 불빛은 짧고 흙이 좁고 높게 솟는다
+      this.mn = e; const at = e.at, he = at ? 5 : .3, nr = near(e.x, e.y), y = hf(e.x, e.y), rn = Math.random, sn = R.env.snow; W.shock(t, e.x, e.y, he); this.boomFx({ x: e.x, y: e.y, he: at ? 2.6 : .22 }, t, sim, nr, soil); const d = sn ? [.42, .40, .38] : [.27, .21, .155];
+      for (let i = 0; i < (at ? 9 : 5); i++) { const a = rn() * TAU, l = i < 3 ? .1 : .3; this.jet(t + .02 + rn() * .03, (at ? 1.3 : .8) + rn() * .5, [e.x, y - .1, e.y], V3.norm([Math.cos(a) * l, 1, Math.sin(a) * l]), (at ? 13 : 4.6) * (.7 + rn() * .5), V3.mul(d, .85 + rn() * .4), .9, .8); }
+      A.boom(he, e.x, y, e.y); R.shake = Math.max(R.shake, clamp(.32 * Math.pow(he, .36) / (1 + nr / 16), 0, .4));
     } else if (e.k === 'boom') {
+      if (this.mn && this.mn.t === t && this.mn.x === e.x && this.mn.y === e.y) return; // 지뢰의 폭발은 mine 이 이미 그렸다
       W.shock(t, e.x, e.y, e.he);
       const s = Math.pow(e.he, .36), nr = near(e.x, e.y); this.boomFx(e, t, sim, nr, soil); A.boom(e.he, e.x, hf(e.x, e.y), e.y); R.shake = Math.max(R.shake, clamp(.32 * s / (1 + nr / 16), 0, .4));
     } else if (e.k === 'hit') this.hitFx(e, t, sim);
