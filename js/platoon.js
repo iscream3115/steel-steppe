@@ -6,7 +6,7 @@ const PLT = { of: new Set(['s_hq', 's_sq41', 's_sq41a', 's_sq43', 's_mil', 's_nk
 Object.assign(Sim.prototype, {
   pltOn() { return !!this.cfg.order; },
   // 건물에 돌입한 분대: 안에 있거나 건물로 가는 동안은 따로 명령받는다. 밖으로 나가라는 명령을 받으면 소대로 돌아온다
-  apart(u) { return !!u.sb && (!!u.as || u.orders.some(o => o.k === 'storm') || !!this.map.bldAt(...this.lastPt(u))); },
+  apart(u) { return !!u.sb && (!!u.as || u.orders.some(o => o.k === 'storm' || o.k === 'breach') || !!this.map.bldAt(...this.lastPt(u))); },
   // 소대 gi에서 함께 움직이는 부대. 이끄는 부대가 먼저다. 공황에 빠진 분대도 남지만 명령은 받지 않는다
   squads(gi) {
     const g = this.groups[gi]; if (!this.pltOn() || g.s !== SU || g.sq) return [];
@@ -17,7 +17,7 @@ Object.assign(Sim.prototype, {
   unbind(gi, on) { const d = this.cfg.order && this.cfg.order.date; if (!d || d.y * 1e4 + d.m * 100 + d.d < PLT.book) return 'book'; const g = this.groups[gi]; if (on) { g.sq = 1; this.coyOut(gi); } else delete g.sq; return ''; },
   // 소대 이동. 성공하면 '', 아니면 까닭 (state, path, kind)
   boundOrder(u, k, x, y, o = {}) {
-    if (!MOVE[k] || k === 'storm' || k === 'mount') return 'kind'; if (!this.bound(u)) return 'state';
+    if (!MOVE[k] || k === 'storm' || k === 'mount' || k === 'breach') return 'kind'; if (!this.bound(u)) return 'state';
     const e = this.pltMarch(u.g, k, x, y, o); if (!e) this.coyOut(u.g); return e;
   },
   // 분대마다의 자리: 처음 명령할 때의 간격을 지킨다. 너무 붙었으면 벌리고 너무 퍼졌으면 좁힌다
