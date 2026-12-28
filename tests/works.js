@@ -37,6 +37,10 @@ for (const side of [DF, 1 - DF]) for (const works of [2, 3]) { // 본부의 대�
   const L = G.Sim.load(s.save()); for (let k = 0; k < 100; k++) L.step(); tick(100); ok('저장해도 같다', JSON.stringify(L.units[u.id].men) === JSON.stringify(u.men));
   if (works === 2) { tick(600); ok('그치면 돌아온다', u.men.every(m => !m.du && dist(m.x, m.y, m.gx, m.gy) < 1.5) && u.sh === undefined && live(u) === n); } else { s.blast(d.x, d.y, 1, 82, -1, -1, 1); ok('82mm 직격을 견딘다', !d.st && inn(u) === n - 1); s.blast(d.x, d.y, 6.8, 152, -1, -1, 1); ok('152mm에 무너진다', d.st === 1); }
 }
+{ // 기관총 자리: 두 사람이 구덩이 안에 있고, 자리를 다시 잡아도 구덩이의 병사로 셈한다
+  const [s] = mk(2), n = s.works.N.find(n => n.k === 'mg'), u = s.units.find(u => u.s === DF && s.active(u) && dist(u.x, u.y, n.x, n.y) < .1), m = u.men, inn = () => m.slice(0, 2).every(e => dist(e.x, e.y, n.x, n.y) < .95); for (const e of s.units) if (e !== u) e.st = ST.GONE; s.waves = s.updObjs = () => {}; s.missions = []; for (let i = 0; i < 50; i++) s.step();
+  ok('사수와 부사수가 지름 1.5m 안에 있다', inn()); ok('가슴 위가 나온 병사로 셈한다', m.slice(0, 2).every(e => s.eff(e) === POSE.HOLE)); u.h += 1.2; u.gs = 0; for (let i = 0; i < 100; i++) s.step(); ok('총을 크게 돌려도 그대로', inn() && m.slice(0, 2).every(e => s.eff(e) === POSE.HOLE)); u.supp = 80; u.hitT = s.t; for (let i = 0; i < 12; i++) { u.supp = 80; s.step(); } ok('눌리면 몸을 숨긴다', m.slice(0, 2).every(e => s.eff(e) === POSE.HOLED)); m[1].ft = s.t; u.supp = 80; for (let i = 0; i < 5; i++) s.step(); ok('쏘는 동안은 드러난다', s.eff(m[1]) === POSE.HOLE);
+}
 { // 폐허와 본 참호
   const [s] = mk(2), [x, y] = s.works.T[0].p[2]; ok('폐허가 아닌 자리에 있다', !s.wksBad(x, y)); s.map.t[s.map.ci(x, y)] = 12; ok('폐허에는 놓지 않는다', s.wksBad(x, y)); s.works.kn['t0:1'] = 12.5; ok('본 참호를 저장에 남긴다', G.Sim.load(s.save()).works.kn['t0:1'] === 12.5);
 }
