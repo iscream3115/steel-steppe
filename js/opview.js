@@ -209,12 +209,18 @@ const OpView = (() => {
   function fight(o) { const q = saved(); store.set(op.save()); hide(); q ? Game.resume(q) : Game.begin(Sim.fromOrder(o), o.me, 'wego'); }
   // 전장에서 돌아온다. res 가 없으면 싸우다 저장했거나 아직 시작하지 않은 것이라 명령서로 간다
   function home(res) { Game.quit(); show(); if (res) back(res); else resume(); }
+  // 끝난 전투를 들고 작전 지도로 간다. 전투 화면의 '작전 지도로' 단추가 부른다
+  function done() { Game.reveal = 0; home(made()); }
+  const made = () => { try { return Game.sim.result(...gone()); } catch (e) { console.error(e); return {}; } }; // 오류가 나도 보고서와 단추는 살아 있어야 한다
   const gone = () => Game.sim.cfg.out ? [Game.sim.cfg.order.me] : [];
   // 보고서의 제목. 가리지 못한 땅은 막던 쪽이 지킨 것이다
-  function verdict() { const s = Game.sim, o = s.cfg.order, w = s.result(...gone()).own, good = (w < 0 ? 1 - o.att : w) === o.me, at = o.att === o.me; return { t: at ? good ? TR('목표를 차지했다') : TR('목표를 차지하지 못했다') : good ? TR('목표를 지켜 냈다') : TR('목표를 빼앗겼다'), p: TR('살아남은 병사와 남은 탄약은 작전 지도로 돌아갑니다.') }; }
+  function verdict() { const s = Game.sim, o = s.cfg.order, w = made().own ?? -1, good = (w < 0 ? 1 - o.att : w) === o.me, at = o.att === o.me; return { t: at ? good ? TR('목표를 차지했다') : TR('목표를 차지하지 못했다') : good ? TR('목표를 지켜 냈다') : TR('목표를 빼앗겼다'), p: TR('살아남은 병사와 남은 탄약은 작전 지도로 돌아갑니다.') }; }
   // 엔진이 돌려준 결과(OPERATIONS.md 의 result)를 반영하고 결과 창을 보인 뒤 다음 전투나 보고로 간다
   function back(res) {
-    const no = op.S.hold.cur.no, rep0 = op.S.hold.rep, k = rep0.fights.length, rep = op.fightDone(res); if (rep.err) { console.error(no, rep.err); saved(null); step(rep); return rep; } /* 저장이 남으면 자동 판정 단추가 숨어 같은 전투에서 나갈 수 없다 */ saved(null); const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
+    const B = op.S.hold, rep0 = B && B.rep, k = rep0 && rep0.fights.length; let rep; try { rep = op.fightDone(res); } catch (e) { rep = { err: e.stack || e }; }
+    // 결과를 옮기지 못하면 전투 앞의 작전으로 되돌리고 명령서를 다시 연다. 싸우던 전투의 저장을 남기면 자동 판정 단추가 숨어 나갈 수 없다
+    if (rep.err) { console.error(B && B.cur && B.cur.no, rep.err); saved(null); const v = store.get(); if (v) op = new OP.Op(D, { load: v }); note = TR('전투 결과를 작전에 옮기지 못했습니다. 다시 싸우거나 자동 판정으로 넘기세요.'); all(); resume(); return rep; }
+    saved(null); const f = rep0.fights[k]; settle(rep); all(); outcome({ ...f, t: rep0.t }, resume); return rep;
   }
 
   // ---- 창 ----
@@ -262,8 +268,8 @@ const OpView = (() => {
   // ---- 전투 명령서: 직접 싸우기로 한 전투의 시작 화면. o.units 에는 적의 전부가 있으므로 적은 o.seen 에 있는 것만 보인다
   function orders(o) {
     const me = o.me, at = o.att === me, sv = saved(), W = WEATHER[o.weather], num = L => L.reduce((a, g) => a + g.u.length, 0), men = L => L.reduce((a, g) => a + g.u.reduce((b, e) => b + (e.men ? e.men.length : e.crew), 0), 0), us = o.units.filter(u => u.s === me), G = us.filter(u => !u.late && !u.near).flatMap(u => u.groups), rest = num(G.filter(g => g.w)), kn = op.known(me).filter(e => o.seen.some(q => q.id === e.id)), ar = o.arty.filter(a => a.s === me);
-    dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${esc(o.goal.n || place(...op.xy(op.S.hold.cur.id)))}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${soil(o.mud)} · ${TR`제한 시간 ${o.turns}분`}</p>
-      <div class="ob"><div><canvas id="ob-map"></canvas><small class="dim">${TR`가로세로 ${(o.field.w / 1000).toFixed(1)}km. 붉은 원이 목표입니다.`}</small></div><div class="sc"><h2>${TR('아군')}</h2><table>${us.map(u => `<tr><td>${esc(u.n)}<br><small class="dim">${KIND[u.type]} · ${TR`조직력 ${u.org}`}${u.near ? ` · ${TR('옆 거점, 사격으로만 도움')}` : u.late ? ` · ${TR`${u.late}분에 도착`}` : ''}</small></td><td class="n">${TR`${men(u.groups)}명`}</td><td class="n">${TR`${num(u.groups)}개 반`}</td></tr>`).join('')}</table>${rest ? `<p class="note">${TR`처음에는 ${num(G) - rest}개 반이 싸우고, 나머지 ${rest}개 반은 예비로 남습니다.`}</p>` : ''}<p>${ar.length ? TR`포병 지원: ${ar.map(a => ARTY[a.k].n).join(', ')}` : TR('포병 지원 없음')}</p>${Bar.text(o).length ? `<h2>${TR('방어 시설')}</h2>${Bar.text(o).map(t => `<div>${t}</div>`).join('')}` : ''}<h2>${TR('알려진 적')}</h2>${kn.length ? kn.map(e => `<div>${esc(foeT(e))}</div>`).join('') : `<p class="dim">${TR('아직 모름')}</p>`}</div></div>
+    dlg(`<div class="hd"><span>${TR('전투 명령서')}</span><span>${dm(o.date, o.date.p)}</span></div><h1>${esc(o.goal.n || place(...op.xy(op.S.hold.cur.id)))}</h1><p>${at ? TR('이곳을 차지하고 지켜라.') : TR('이곳을 지켜라.')} ${W.n}, ${soil(o.mud)} · ${TR`제한 시간 ${o.turns}분`}</p>${note ? `<p class="note" role="status">${note}</p>` : ''}
+      <div class="ob"><div><canvas id="ob-map"></canvas><small class="dim">${TR`가로세로 ${(o.field.w / 1000).toFixed(1)}km. 붉은 원이 목표입니다.`}</small></div><div class="sc"><h2>${TR('아군')}</h2><table>${us.map(u => `<tr><td>${esc(u.n)}<br><small class="dim">${KIND[u.type]} · ${TR`조직력 ${u.org}`}${u.near ? ` · ${TR('옆 거점, 사격으로만 도움')}` : u.late ? ` · ${TR`${u.late}분에 도착`}` : ''}</small></td><td class="n">${TR`${men(u.groups)}명`}</td><td class="n">${TR`${num(u.groups)}개 반`}</td></tr>`).join('')}</table>${rest ? `<p class="note">${TR`처음에는 ${num(G) - rest}개 반이 싸우고, 나머지 ${rest}개 반은 예비로 남습니다.`}</p>` : ''}${Fire.brief(ar)}${Bar.text(o).length ? `<h2>${TR('방어 시설')}</h2>${Bar.text(o).map(t => `<div>${t}</div>`).join('')}` : ''}<h2>${TR('알려진 적')}</h2>${kn.length ? kn.map(e => `<div>${esc(foeT(e))}</div>`).join('') : `<p class="dim">${TR('아직 모름')}</p>`}</div></div>
       <div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button>${sv ? `<span class="dim">${TR('싸우던 전투가 저장되어 있습니다.')}</span>` : `<button class="slipb" id="ob-auto">${TR('자동 판정으로 넘기기')}</button>`}<button class="stamp" id="ob-go">${sv ? TR('이어서 싸우기') : TR('전투 개시')}</button></div>`, 1);
     field($('#ob-map'), o, kn); if (!sv) $('#ob-auto').onclick = () => { dlg(''); step(op.fightAuto()); };
     $('#ob-go').onclick = e => { const b = e.currentTarget; b.disabled = true; b.textContent = TR('전장을 만드는 중'); setTimeout(() => fight(o), 40); };
@@ -336,6 +342,6 @@ const OpView = (() => {
     all(); size(); const B = op.S.hold, u = op.S.units.find(q => op.mine(q)); if (B && B.cur) look(...op.xy(B.cur.id)); else if (u) look(u.x, u.y);
   }
   function quit() { if (op && (op.S.turn || !store.get())) store.set(op.save()); /* 방금 연 새 작전이 예전 저장을 지우지 않게 한다 */ hide(); $('#menu').hidden = false; Menu.show('op'); }
-  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, fk, cell: (d, x, y) => spot(cells(d).get(y * d.w + x)), page, open, quit, back, home, gone, verdict };
+  return { get side() { return side; }, get on() { return on; }, get op() { return op; }, fk, cell: (d, x, y) => spot(cells(d).get(y * d.w + x)), page, open, quit, back, home, done, gone, verdict };
 })();
 if (new URLSearchParams(location.search).has('op') && Menu.tab) Menu.show('op'); // 예전 주소 op.html
