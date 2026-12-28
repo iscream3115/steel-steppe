@@ -51,3 +51,16 @@ for (const me of [0, 1]) for (const how of ['가만히', '마구 공격']) {
   }
   console.log(`물러날 칸의 수마다 전투: ${JSON.stringify(cnt)}, 틀림 ${bad}`); if (bad) process.exitCode = 1;
 }
+// 돌격대의 공병: 소총분대 하나를 대신한다. 병력과 화기와 부대 수는 그대로이고, 잃으면 다시 생기지 않는다
+{
+  let bad = 0, seen = 0; const S0 = D.units.filter(u => u.sap), men = D.units.filter(u => u.g.startsWith('257/')).reduce((a, u) => a + u.men, 0); if (S0.length !== 5 || men !== 3045) bad++;
+  const op = new OP.Op(D, { seed: 3, me: 1 }), nr = new OP.Op({ ...D, units: D.units.map(u => ({ ...u, sap: 0 })) }, { seed: 3, me: 1 }), of = u => u.ro.L.filter(e => e.k === 's_sap');
+  for (const q of S0) {
+    const u = op.unit(q.id), v = nr.unit(q.id), all = r => r.rear + r.L.reduce((a, e) => a + (e.m ? e.m.length : e.c), 0); op.enlist(u); nr.enlist(v);
+    if (of(u).length !== 1 || of(v).length || u.ro.L.length !== v.ro.L.length || u.men !== 330 || all(u.ro) !== 330 || JSON.stringify(u.eq) !== JSON.stringify(v.eq) || !of(u)[0].m.some(m => m[1] === 'dp28') || op.groups(u).find(g => g.k === 'rifle').u[1].k !== 's_sap') bad++;
+    u.eq.dp -= 3; op.enlist(u); if (of(u).length !== 1) bad++; // 화기를 잃어도 소총분대부터 없어진다
+    u.ro.L.splice(u.ro.L.indexOf(of(u)[0]), 1); u.ro.rear += 9; op.enlist(u); if (of(u).length) bad++;
+  }
+  for (let q = 1; q <= 6; q++) { const op = new OP.Op(D, { seed: q, me: 1 }); while (!op.S.over) { let p = op.advance({ hand: 1, auto: 1 }); if (p.hold === 'pick') p = op.fightPick(p.fights.map(f => f.id)); while (p.hold === 'fight') { const n = p.order.units.reduce((a, u) => a + u.groups.reduce((b, g) => b + g.u.filter(e => e.k === 's_sap').length, 0), 0); if (n && p.order.obs.length) seen++; if (n > 5) bad++; p = op.fightAuto(); } } }
+  console.log(`돌격대의 공병: 공병과 장애물이 함께 나온 전투 ${seen}번, 틀림 ${bad}`); if (bad || !seen) process.exitCode = 1;
+}

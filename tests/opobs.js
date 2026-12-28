@@ -51,6 +51,14 @@ for (const id of ['polunino', 'velikiye']) {
   const w = (x, y, A) => op.posts({ id: op.i(x, y), x, y, s: 0, A: A.map(([x, y]) => ({ x, y })) }, [.6, 0]); let r = w(3, 4, [[3, 3]]); if (r.works !== 2 || r.round || r.dig[0] !== 1) bad('앞에서 온 공격'); r = w(3, 4, [[2, 4]]); if (r.works !== 1 || r.dig[0] !== .6) bad('옆에서 온 공격'); r = w(3, 4, [[2, 4], [3, 3]]); if (r.works !== 2) bad('두 쪽에서 온 공격');
   S.obs[P].n.wire.s = 0; for (const k of ['at', 'ap']) S.obs[P].n[k].s = 0; r = w(7, 16, [[7, 17]]); if (r.works !== 3 || r.round !== 1) bad('사방 방어 ' + JSON.stringify(r));
 }
+{ // 밤을 보낸 공격에만 길: 두 진영이 같고, 옮기거나 싸운 밤은 세지 않는다. 밤을 보낸 부대의 쪽과 병력만 센다
+  const D = OPS.polunino, op = new OP.Op(D, { seed: 1, me: 0 }), S = op.S, P = op.i(7, 16), n = k => op.S.obs[P][k].wire.gap.filter(g => g.s === 1).length; op.works(); S.turn = 11;
+  const [a, b] = S.units.filter(u => u.s === 1 && u.type === 'inf' && !u.ai), g = S.units.find(u => u.id === 'r187'); S.units = [a, b, g]; const at = (u, x, y) => { [u.x, u.y] = [x, y]; }, c = { id: P, x: 7, y: 16, s: 0, A: [a, b] };
+  at(a, 7, 15); at(b, 8, 16); at(g, 4, 9); a.moved = 0; b.moved = 1; a.prep = b.prep = 0; op.obsDay(); S.turn = 12; if (op.laned(a) !== 'night' || op.laned(b)) bad('밤을 보낸 부대'); if (op.laned(g) !== 'night') bad('독일군도 같다');
+  const old = JSON.stringify([a, b]); op.lanes(c); if (n('n') !== 3 || n('e') !== 0) bad('밤을 보낸 쪽만 길 ' + [n('n'), n('e')]); if (JSON.stringify([a, b]) !== old) bad('부대가 바뀜');
+  b.moved = 0; op.obsDay(); if (op.laned(b)) bad('낮은 밤이 아니다'); S.turn = 15; b.bat = 15; op.obsDay(); if (op.laned(b)) bad('밤에 싸운 부대'); if (op.laned(a) !== 'night') bad('머문 부대');
+  at(a, 7, 14); if (op.laned(a)) bad('칸을 떠난 부대'); op.obsDay(); at(a, 7, 15); a.moved = 1; S.turn = 16; op.obsDay(); if (op.laned(a)) bad('돌아온 부대'); const t = new OP.Op(D, { load: op.save() }); if (t.laned(t.unit(g.id)) !== 'night') bad('저장'); delete S.eve; if (op.laned(g)) bad('옛 저장');
+}
 { // 길은 어느 쪽에서 공격해 전장이 돌아가도 같은 땅에 있어야 한다: q 의 자리를 작전 지도로 되돌려 견준다
   const D = OPS.polunino, op = new OP.Op(D, { seed: 1 }), z = 512, [x, y] = [7, 16];
   for (let rot = 0; rot < 4; rot++) { const f = op.field(x, y, rot), a = f.at(x, y); for (const k in DIR) {
