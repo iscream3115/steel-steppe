@@ -1,0 +1,351 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 886" font-family="sans-serif"><rect width="100%" height="100%" fill="#fff"/><rect x="10" y="10" width="330" height="400" fill="#eef0e2" stroke="#999"/>
+<text x="20" y="30" font-size="14" fill="#222" text-anchor="start">0등급: 갓 차지한 자리</text>
+<text x="328" y="30" font-size="10" fill="#a33" text-anchor="end">▲ 적이 오는 쪽</text>
+<circle cx="49" cy="177" r="2.4" fill="#5a4630"/>
+<circle cx="78" cy="194" r="2.4" fill="#5a4630"/>
+<circle cx="107" cy="211" r="2.4" fill="#5a4630"/>
+<circle cx="56" cy="190" r="2.4" fill="#5a4630"/>
+<circle cx="85" cy="207" r="2.4" fill="#5a4630"/>
+<circle cx="114" cy="186" r="2.4" fill="#5a4630"/>
+<circle cx="63" cy="203" r="2.4" fill="#5a4630"/>
+<circle cx="92" cy="182" r="2.4" fill="#5a4630"/>
+<circle cx="121" cy="199" r="2.4" fill="#5a4630"/>
+<circle cx="137" cy="165" r="2.4" fill="#5a4630"/>
+<circle cx="166" cy="182" r="2.4" fill="#5a4630"/>
+<circle cx="195" cy="199" r="2.4" fill="#5a4630"/>
+<circle cx="144" cy="178" r="2.4" fill="#5a4630"/>
+<circle cx="173" cy="195" r="2.4" fill="#5a4630"/>
+<circle cx="202" cy="174" r="2.4" fill="#5a4630"/>
+<circle cx="151" cy="191" r="2.4" fill="#5a4630"/>
+<circle cx="180" cy="170" r="2.4" fill="#5a4630"/>
+<circle cx="209" cy="187" r="2.4" fill="#5a4630"/>
+<circle cx="225" cy="177" r="2.4" fill="#5a4630"/>
+<circle cx="254" cy="194" r="2.4" fill="#5a4630"/>
+<circle cx="283" cy="211" r="2.4" fill="#5a4630"/>
+<circle cx="232" cy="190" r="2.4" fill="#5a4630"/>
+<circle cx="261" cy="207" r="2.4" fill="#5a4630"/>
+<circle cx="290" cy="186" r="2.4" fill="#5a4630"/>
+<circle cx="239" cy="203" r="2.4" fill="#5a4630"/>
+<circle cx="268" cy="182" r="2.4" fill="#5a4630"/>
+<circle cx="297" cy="199" r="2.4" fill="#5a4630"/>
+<rect x="356" y="10" width="330" height="400" fill="#eef0e2" stroke="#999"/>
+<text x="366" y="30" font-size="14" fill="#222" text-anchor="start">1등급: 하루 이틀</text>
+<text x="674" y="30" font-size="10" fill="#a33" text-anchor="end">▲ 적이 오는 쪽</text>
+<polyline points="371.0,132.0 671.0,132.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<text x="371" y="141" font-size="9" fill="#555" text-anchor="start">철조망 (35m 앞)</text>
+<circle cx="411" cy="191" r="2.8" fill="#3d2d1c"/>
+<circle cx="420" cy="196" r="2.8" fill="#3d2d1c"/>
+<circle cx="429" cy="187" r="2.8" fill="#3d2d1c"/>
+<circle cx="438" cy="197" r="2.8" fill="#3d2d1c"/>
+<circle cx="447" cy="188" r="2.8" fill="#3d2d1c"/>
+<circle cx="456" cy="195" r="0" fill="#3d2d1c"/>
+<circle cx="456" cy="195" r="4" fill="#c22"/>
+<circle cx="499" cy="179" r="0" fill="#3d2d1c"/>
+<circle cx="508" cy="184" r="2.8" fill="#3d2d1c"/>
+<circle cx="517" cy="175" r="2.8" fill="#3d2d1c"/>
+<circle cx="526" cy="185" r="2.8" fill="#3d2d1c"/>
+<circle cx="535" cy="176" r="2.8" fill="#3d2d1c"/>
+<circle cx="544" cy="183" r="2.8" fill="#3d2d1c"/>
+<circle cx="499" cy="179" r="4" fill="#c22"/>
+<circle cx="587" cy="191" r="0" fill="#3d2d1c"/>
+<circle cx="596" cy="196" r="2.8" fill="#3d2d1c"/>
+<circle cx="605" cy="187" r="2.8" fill="#3d2d1c"/>
+<circle cx="614" cy="197" r="2.8" fill="#3d2d1c"/>
+<circle cx="623" cy="188" r="2.8" fill="#3d2d1c"/>
+<circle cx="632" cy="195" r="2.8" fill="#3d2d1c"/>
+<circle cx="587" cy="191" r="4" fill="#c22"/>
+<circle cx="565" cy="219" r="5" fill="#26c"/>
+<rect x="10" y="426" width="330" height="400" fill="#eef0e2" stroke="#999"/>
+<text x="20" y="446" font-size="14" fill="#222" text-anchor="start">2등급: 몇 주</text>
+<text x="328" y="446" font-size="10" fill="#a33" text-anchor="end">▲ 적이 오는 쪽</text>
+<polyline points="25.0,548.0 325.0,548.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<polyline points="25.0,543.0 325.0,543.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<text x="25" y="557" font-size="9" fill="#555" text-anchor="start">철조망 (35m 앞)</text>
+<circle cx="28" cy="523" r="1.4" fill="#b33"/>
+<circle cx="48" cy="493" r="2" fill="#744"/>
+<circle cx="75" cy="516" r="1.4" fill="#b33"/>
+<circle cx="109" cy="482" r="2" fill="#744"/>
+<circle cx="122" cy="509" r="1.4" fill="#b33"/>
+<circle cx="170" cy="493" r="2" fill="#744"/>
+<circle cx="169" cy="522" r="1.4" fill="#b33"/>
+<circle cx="231" cy="482" r="2" fill="#744"/>
+<circle cx="216" cy="515" r="1.4" fill="#b33"/>
+<circle cx="292" cy="493" r="2" fill="#744"/>
+<circle cx="263" cy="508" r="1.4" fill="#b33"/>
+<circle cx="59" cy="482" r="2" fill="#744"/>
+<circle cx="310" cy="521" r="1.4" fill="#b33"/>
+<circle cx="120" cy="493" r="2" fill="#744"/>
+<circle cx="63" cy="514" r="1.4" fill="#b33"/>
+<circle cx="181" cy="482" r="2" fill="#744"/>
+<circle cx="110" cy="507" r="1.4" fill="#b33"/>
+<circle cx="242" cy="493" r="2" fill="#744"/>
+<circle cx="157" cy="520" r="1.4" fill="#b33"/>
+<circle cx="303" cy="482" r="2" fill="#744"/>
+<circle cx="204" cy="513" r="1.4" fill="#b33"/>
+<circle cx="70" cy="493" r="2" fill="#744"/>
+<circle cx="251" cy="506" r="1.4" fill="#b33"/>
+<circle cx="131" cy="482" r="2" fill="#744"/>
+<circle cx="298" cy="519" r="1.4" fill="#b33"/>
+<circle cx="192" cy="493" r="2" fill="#744"/>
+<circle cx="51" cy="512" r="1.4" fill="#b33"/>
+<circle cx="253" cy="482" r="2" fill="#744"/>
+<circle cx="98" cy="505" r="1.4" fill="#b33"/>
+<circle cx="314" cy="493" r="2" fill="#744"/>
+<circle cx="145" cy="518" r="1.4" fill="#b33"/>
+<circle cx="81" cy="482" r="2" fill="#744"/>
+<circle cx="192" cy="511" r="1.4" fill="#b33"/>
+<circle cx="142" cy="493" r="2" fill="#744"/>
+<circle cx="239" cy="504" r="1.4" fill="#b33"/>
+<circle cx="203" cy="482" r="2" fill="#744"/>
+<circle cx="286" cy="517" r="1.4" fill="#b33"/>
+<circle cx="264" cy="493" r="2" fill="#744"/>
+<circle cx="39" cy="510" r="1.4" fill="#b33"/>
+<circle cx="31" cy="482" r="2" fill="#744"/>
+<circle cx="86" cy="523" r="1.4" fill="#b33"/>
+<circle cx="92" cy="493" r="2" fill="#744"/>
+<circle cx="133" cy="516" r="1.4" fill="#b33"/>
+<circle cx="153" cy="482" r="2" fill="#744"/>
+<circle cx="180" cy="509" r="1.4" fill="#b33"/>
+<circle cx="214" cy="493" r="2" fill="#744"/>
+<circle cx="227" cy="522" r="1.4" fill="#b33"/>
+<circle cx="275" cy="482" r="2" fill="#744"/>
+<circle cx="274" cy="515" r="1.4" fill="#b33"/>
+<circle cx="42" cy="493" r="2" fill="#744"/>
+<circle cx="321" cy="508" r="1.4" fill="#b33"/>
+<circle cx="103" cy="482" r="2" fill="#744"/>
+<circle cx="74" cy="521" r="1.4" fill="#b33"/>
+<circle cx="164" cy="493" r="2" fill="#744"/>
+<circle cx="121" cy="514" r="1.4" fill="#b33"/>
+<circle cx="225" cy="482" r="2" fill="#744"/>
+<circle cx="168" cy="507" r="1.4" fill="#b33"/>
+<circle cx="286" cy="493" r="2" fill="#744"/>
+<circle cx="215" cy="520" r="1.4" fill="#b33"/>
+<circle cx="53" cy="482" r="2" fill="#744"/>
+<circle cx="262" cy="513" r="1.4" fill="#b33"/>
+<circle cx="114" cy="493" r="2" fill="#744"/>
+<circle cx="309" cy="506" r="1.4" fill="#b33"/>
+<circle cx="175" cy="482" r="2" fill="#744"/>
+<text x="25" y="468" font-size="9" fill="#844" text-anchor="start">지뢰밭 (대인 45m, 대전차 70m 앞)</text>
+<polyline points="65.0,607.0 74.0,612.0 83.0,603.0 92.0,613.0 101.0,604.0 110.0,611.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="65" cy="607" r="2.8" fill="#3d2d1c"/>
+<circle cx="74" cy="612" r="2.8" fill="#3d2d1c"/>
+<circle cx="83" cy="603" r="2.8" fill="#3d2d1c"/>
+<circle cx="92" cy="613" r="2.8" fill="#3d2d1c"/>
+<circle cx="101" cy="604" r="2.8" fill="#3d2d1c"/>
+<circle cx="110" cy="611" r="0" fill="#3d2d1c"/>
+<circle cx="110" cy="611" r="4" fill="#c22"/>
+<polyline points="92.0,609.0 100.0,633.0 89.0,659.0 97.0,689.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="85" y="691" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="153.0,595.0 162.0,600.0 171.0,591.0 180.0,601.0 189.0,592.0 198.0,599.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="153" cy="595" r="0" fill="#3d2d1c"/>
+<circle cx="162" cy="600" r="2.8" fill="#3d2d1c"/>
+<circle cx="171" cy="591" r="2.8" fill="#3d2d1c"/>
+<circle cx="180" cy="601" r="2.8" fill="#3d2d1c"/>
+<circle cx="189" cy="592" r="2.8" fill="#3d2d1c"/>
+<circle cx="198" cy="599" r="2.8" fill="#3d2d1c"/>
+<circle cx="153" cy="595" r="4" fill="#c22"/>
+<polyline points="180.0,597.0 188.0,621.0 177.0,647.0 185.0,677.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="173" y="679" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="241.0,607.0 250.0,612.0 259.0,603.0 268.0,613.0 277.0,604.0 286.0,611.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="241" cy="607" r="0" fill="#3d2d1c"/>
+<circle cx="250" cy="612" r="2.8" fill="#3d2d1c"/>
+<circle cx="259" cy="603" r="2.8" fill="#3d2d1c"/>
+<circle cx="268" cy="613" r="2.8" fill="#3d2d1c"/>
+<circle cx="277" cy="604" r="2.8" fill="#3d2d1c"/>
+<circle cx="286" cy="611" r="2.8" fill="#3d2d1c"/>
+<circle cx="241" cy="607" r="4" fill="#c22"/>
+<polyline points="268.0,609.0 276.0,633.0 265.0,659.0 273.0,689.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="261" y="691" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="111.0,609.0 153.0,597.0" fill="none" stroke="#b39a72" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+<polyline points="199.0,597.0 241.0,609.0" fill="none" stroke="#b39a72" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+<circle cx="219" cy="635" r="5" fill="#26c"/>
+<rect x="356" y="426" width="330" height="400" fill="#eef0e2" stroke="#999"/>
+<text x="366" y="446" font-size="14" fill="#222" text-anchor="start">3등급: 이름난 거점</text>
+<text x="674" y="446" font-size="10" fill="#a33" text-anchor="end">▲ 적이 오는 쪽</text>
+<polyline points="371.0,548.0 671.0,548.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<polyline points="371.0,543.0 671.0,543.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<polyline points="371.0,538.0 671.0,538.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 2" stroke-linejoin="round"/>
+<text x="371" y="557" font-size="9" fill="#555" text-anchor="start">철조망 (35m 앞)</text>
+<circle cx="374" cy="523" r="1.4" fill="#b33"/>
+<circle cx="394" cy="493" r="2" fill="#744"/>
+<circle cx="421" cy="516" r="1.4" fill="#b33"/>
+<circle cx="455" cy="482" r="2" fill="#744"/>
+<circle cx="468" cy="509" r="1.4" fill="#b33"/>
+<circle cx="516" cy="493" r="2" fill="#744"/>
+<circle cx="515" cy="522" r="1.4" fill="#b33"/>
+<circle cx="577" cy="482" r="2" fill="#744"/>
+<circle cx="562" cy="515" r="1.4" fill="#b33"/>
+<circle cx="638" cy="493" r="2" fill="#744"/>
+<circle cx="609" cy="508" r="1.4" fill="#b33"/>
+<circle cx="405" cy="482" r="2" fill="#744"/>
+<circle cx="656" cy="521" r="1.4" fill="#b33"/>
+<circle cx="466" cy="493" r="2" fill="#744"/>
+<circle cx="409" cy="514" r="1.4" fill="#b33"/>
+<circle cx="527" cy="482" r="2" fill="#744"/>
+<circle cx="456" cy="507" r="1.4" fill="#b33"/>
+<circle cx="588" cy="493" r="2" fill="#744"/>
+<circle cx="503" cy="520" r="1.4" fill="#b33"/>
+<circle cx="649" cy="482" r="2" fill="#744"/>
+<circle cx="550" cy="513" r="1.4" fill="#b33"/>
+<circle cx="416" cy="493" r="2" fill="#744"/>
+<circle cx="597" cy="506" r="1.4" fill="#b33"/>
+<circle cx="477" cy="482" r="2" fill="#744"/>
+<circle cx="644" cy="519" r="1.4" fill="#b33"/>
+<circle cx="538" cy="493" r="2" fill="#744"/>
+<circle cx="397" cy="512" r="1.4" fill="#b33"/>
+<circle cx="599" cy="482" r="2" fill="#744"/>
+<circle cx="444" cy="505" r="1.4" fill="#b33"/>
+<circle cx="660" cy="493" r="2" fill="#744"/>
+<circle cx="491" cy="518" r="1.4" fill="#b33"/>
+<circle cx="427" cy="482" r="2" fill="#744"/>
+<circle cx="538" cy="511" r="1.4" fill="#b33"/>
+<circle cx="488" cy="493" r="2" fill="#744"/>
+<circle cx="585" cy="504" r="1.4" fill="#b33"/>
+<circle cx="549" cy="482" r="2" fill="#744"/>
+<circle cx="632" cy="517" r="1.4" fill="#b33"/>
+<circle cx="610" cy="493" r="2" fill="#744"/>
+<circle cx="385" cy="510" r="1.4" fill="#b33"/>
+<circle cx="377" cy="482" r="2" fill="#744"/>
+<circle cx="432" cy="523" r="1.4" fill="#b33"/>
+<circle cx="438" cy="493" r="2" fill="#744"/>
+<circle cx="479" cy="516" r="1.4" fill="#b33"/>
+<circle cx="499" cy="482" r="2" fill="#744"/>
+<circle cx="526" cy="509" r="1.4" fill="#b33"/>
+<circle cx="560" cy="493" r="2" fill="#744"/>
+<circle cx="573" cy="522" r="1.4" fill="#b33"/>
+<circle cx="621" cy="482" r="2" fill="#744"/>
+<circle cx="620" cy="515" r="1.4" fill="#b33"/>
+<circle cx="388" cy="493" r="2" fill="#744"/>
+<circle cx="667" cy="508" r="1.4" fill="#b33"/>
+<circle cx="449" cy="482" r="2" fill="#744"/>
+<circle cx="420" cy="521" r="1.4" fill="#b33"/>
+<circle cx="510" cy="493" r="2" fill="#744"/>
+<circle cx="467" cy="514" r="1.4" fill="#b33"/>
+<circle cx="571" cy="482" r="2" fill="#744"/>
+<circle cx="514" cy="507" r="1.4" fill="#b33"/>
+<circle cx="632" cy="493" r="2" fill="#744"/>
+<circle cx="561" cy="520" r="1.4" fill="#b33"/>
+<circle cx="399" cy="482" r="2" fill="#744"/>
+<circle cx="608" cy="513" r="1.4" fill="#b33"/>
+<circle cx="460" cy="493" r="2" fill="#744"/>
+<circle cx="655" cy="506" r="1.4" fill="#b33"/>
+<circle cx="521" cy="482" r="2" fill="#744"/>
+<circle cx="408" cy="519" r="1.4" fill="#b33"/>
+<circle cx="582" cy="493" r="2" fill="#744"/>
+<circle cx="455" cy="512" r="1.4" fill="#b33"/>
+<circle cx="643" cy="482" r="2" fill="#744"/>
+<circle cx="502" cy="505" r="1.4" fill="#b33"/>
+<circle cx="410" cy="493" r="2" fill="#744"/>
+<circle cx="549" cy="518" r="1.4" fill="#b33"/>
+<circle cx="471" cy="482" r="2" fill="#744"/>
+<circle cx="596" cy="511" r="1.4" fill="#b33"/>
+<circle cx="532" cy="493" r="2" fill="#744"/>
+<circle cx="643" cy="504" r="1.4" fill="#b33"/>
+<circle cx="593" cy="482" r="2" fill="#744"/>
+<circle cx="396" cy="517" r="1.4" fill="#b33"/>
+<circle cx="654" cy="493" r="2" fill="#744"/>
+<circle cx="443" cy="510" r="1.4" fill="#b33"/>
+<circle cx="421" cy="482" r="2" fill="#744"/>
+<circle cx="490" cy="523" r="1.4" fill="#b33"/>
+<circle cx="482" cy="493" r="2" fill="#744"/>
+<circle cx="537" cy="516" r="1.4" fill="#b33"/>
+<circle cx="543" cy="482" r="2" fill="#744"/>
+<circle cx="584" cy="509" r="1.4" fill="#b33"/>
+<circle cx="604" cy="493" r="2" fill="#744"/>
+<circle cx="631" cy="522" r="1.4" fill="#b33"/>
+<circle cx="665" cy="482" r="2" fill="#744"/>
+<circle cx="384" cy="515" r="1.4" fill="#b33"/>
+<circle cx="432" cy="493" r="2" fill="#744"/>
+<circle cx="431" cy="508" r="1.4" fill="#b33"/>
+<circle cx="493" cy="482" r="2" fill="#744"/>
+<circle cx="478" cy="521" r="1.4" fill="#b33"/>
+<circle cx="554" cy="493" r="2" fill="#744"/>
+<circle cx="525" cy="514" r="1.4" fill="#b33"/>
+<circle cx="615" cy="482" r="2" fill="#744"/>
+<circle cx="572" cy="507" r="1.4" fill="#b33"/>
+<circle cx="382" cy="493" r="2" fill="#744"/>
+<circle cx="619" cy="520" r="1.4" fill="#b33"/>
+<circle cx="443" cy="482" r="2" fill="#744"/>
+<circle cx="666" cy="513" r="1.4" fill="#b33"/>
+<circle cx="504" cy="493" r="2" fill="#744"/>
+<circle cx="419" cy="506" r="1.4" fill="#b33"/>
+<circle cx="565" cy="482" r="2" fill="#744"/>
+<circle cx="466" cy="519" r="1.4" fill="#b33"/>
+<circle cx="626" cy="493" r="2" fill="#744"/>
+<circle cx="513" cy="512" r="1.4" fill="#b33"/>
+<circle cx="393" cy="482" r="2" fill="#744"/>
+<circle cx="560" cy="505" r="1.4" fill="#b33"/>
+<circle cx="454" cy="493" r="2" fill="#744"/>
+<circle cx="607" cy="518" r="1.4" fill="#b33"/>
+<circle cx="515" cy="482" r="2" fill="#744"/>
+<circle cx="654" cy="511" r="1.4" fill="#b33"/>
+<circle cx="576" cy="493" r="2" fill="#744"/>
+<circle cx="407" cy="504" r="1.4" fill="#b33"/>
+<circle cx="637" cy="482" r="2" fill="#744"/>
+<circle cx="454" cy="517" r="1.4" fill="#b33"/>
+<circle cx="404" cy="493" r="2" fill="#744"/>
+<circle cx="501" cy="510" r="1.4" fill="#b33"/>
+<circle cx="465" cy="482" r="2" fill="#744"/>
+<circle cx="548" cy="523" r="1.4" fill="#b33"/>
+<circle cx="526" cy="493" r="2" fill="#744"/>
+<circle cx="595" cy="516" r="1.4" fill="#b33"/>
+<circle cx="587" cy="482" r="2" fill="#744"/>
+<circle cx="642" cy="509" r="1.4" fill="#b33"/>
+<circle cx="648" cy="493" r="2" fill="#744"/>
+<circle cx="395" cy="522" r="1.4" fill="#b33"/>
+<circle cx="415" cy="482" r="2" fill="#744"/>
+<text x="371" y="468" font-size="9" fill="#844" text-anchor="start">지뢰밭 (대인 45m, 대전차 70m 앞)</text>
+<polyline points="411.0,607.0 420.0,612.0 429.0,603.0 438.0,613.0 447.0,604.0 456.0,611.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="411" cy="607" r="2.8" fill="#3d2d1c"/>
+<circle cx="420" cy="612" r="2.8" fill="#3d2d1c"/>
+<circle cx="429" cy="603" r="2.8" fill="#3d2d1c"/>
+<circle cx="438" cy="613" r="2.8" fill="#3d2d1c"/>
+<circle cx="447" cy="604" r="2.8" fill="#3d2d1c"/>
+<circle cx="456" cy="611" r="0" fill="#3d2d1c"/>
+<circle cx="456" cy="611" r="4" fill="#c22"/>
+<polyline points="438.0,609.0 446.0,633.0 435.0,659.0 443.0,689.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="431" y="691" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="499.0,595.0 508.0,600.0 517.0,591.0 526.0,601.0 535.0,592.0 544.0,599.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="499" cy="595" r="0" fill="#3d2d1c"/>
+<circle cx="508" cy="600" r="2.8" fill="#3d2d1c"/>
+<circle cx="517" cy="591" r="2.8" fill="#3d2d1c"/>
+<circle cx="526" cy="601" r="2.8" fill="#3d2d1c"/>
+<circle cx="535" cy="592" r="2.8" fill="#3d2d1c"/>
+<circle cx="544" cy="599" r="2.8" fill="#3d2d1c"/>
+<circle cx="499" cy="595" r="4" fill="#c22"/>
+<polyline points="526.0,597.0 534.0,621.0 523.0,647.0 531.0,677.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="519" y="679" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="587.0,607.0 596.0,612.0 605.0,603.0 614.0,613.0 623.0,604.0 632.0,611.0" fill="none" stroke="#7a5c38" stroke-width="5"  stroke-linejoin="round"/>
+<circle cx="587" cy="607" r="0" fill="#3d2d1c"/>
+<circle cx="596" cy="612" r="2.8" fill="#3d2d1c"/>
+<circle cx="605" cy="603" r="2.8" fill="#3d2d1c"/>
+<circle cx="614" cy="613" r="2.8" fill="#3d2d1c"/>
+<circle cx="623" cy="604" r="2.8" fill="#3d2d1c"/>
+<circle cx="632" cy="611" r="2.8" fill="#3d2d1c"/>
+<circle cx="587" cy="607" r="4" fill="#c22"/>
+<polyline points="614.0,609.0 622.0,633.0 611.0,659.0 619.0,689.0" fill="none" stroke="#7a5c38" stroke-width="3"  stroke-linejoin="round"/>
+<rect x="607" y="691" width="20" height="12" fill="#5b7a4a" stroke="#333" stroke-width=".7"/>
+<polyline points="457.0,609.0 499.0,597.0" fill="none" stroke="#b39a72" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+<polyline points="545.0,597.0 587.0,609.0" fill="none" stroke="#b39a72" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+<circle cx="565" cy="635" r="5" fill="#26c"/>
+<rect x="455.5" y="580.5" width="11" height="9" fill="#444" stroke="#333" stroke-width=".7"/>
+<rect x="573.5" y="580.5" width="11" height="9" fill="#444" stroke="#333" stroke-width=".7"/>
+<rect x="515.5" y="738.5" width="11" height="9" fill="#444" stroke="#333" stroke-width=".7"/>
+<polyline points="461.0,729.0 478.0,734.0 495.0,725.0 512.0,735.0 529.0,726.0 546.0,733.0 563.0,729.0 580.0,734.0" fill="none" stroke="#7a5c38" stroke-width="4"  stroke-linejoin="round"/>
+<polyline points="386.0,631.0 380.0,659.0 387.0,685.0" fill="none" stroke="#7a5c38" stroke-width="4"  stroke-linejoin="round"/>
+<polyline points="656.0,631.0 662.0,659.0 655.0,685.0" fill="none" stroke="#7a5c38" stroke-width="4"  stroke-linejoin="round"/>
+<text x="521" y="766" font-size="9" fill="#555" text-anchor="middle">옆과 뒤의 예비 자리 (평소에는 비어 있음)</text>
+<circle cx="16" cy="850" r="4.5" fill="#3d2d1c"/>
+<text x="25" y="854" font-size="10" fill="#222" text-anchor="start">2인호</text>
+<circle cx="128" cy="850" r="4.5" fill="#c22"/>
+<text x="137" y="854" font-size="10" fill="#222" text-anchor="start">기관총 자리</text>
+<circle cx="240" cy="850" r="4.5" fill="#26c"/>
+<text x="249" y="854" font-size="10" fill="#222" text-anchor="start">대전차포</text>
+<circle cx="352" cy="850" r="4.5" fill="#7a5c38"/>
+<text x="361" y="854" font-size="10" fill="#222" text-anchor="start">참호</text>
+<circle cx="464" cy="850" r="4.5" fill="#5b7a4a"/>
+<text x="473" y="854" font-size="10" fill="#222" text-anchor="start">엄폐호 (50~100m 뒤)</text>
+<circle cx="576" cy="850" r="4.5" fill="#444"/>
+<text x="585" y="854" font-size="10" fill="#222" text-anchor="start">통나무 토치카</text>
+<polyline points="16.0,870.0 91.0,870.0" fill="none" stroke="#222" stroke-width="2"  stroke-linejoin="round"/>
+<text x="98" y="874" font-size="10" fill="#222" text-anchor="start">50m. 소대 하나(분대 셋)의 앞쪽 진지다. 치수는 사료를 따랐고, 배열은 우리가 그린 예시다</text></svg>

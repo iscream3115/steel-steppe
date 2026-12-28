@@ -145,6 +145,9 @@ const OpView = (() => {
     }
     h += `<div class="tr">${bar(TR('신임'), t, t, t <= 35)}<small class="dim">${TR`이번 배분: 포격 ${sg(k)}회, 보급 ${sg(v)}%`}</small></div>`; if (O.some(a => op.canTalk(a)) && op.worn()) h += `<p class="dim">${TR('부대가 지쳐 있어 상급이 사정을 받아들입니다.')}</p>`; setH($('#o-ask'), lock(h));
   }
+  // 적의 땅에 맞닿은 아군이 길을 낼 준비가 되었으면 그 까닭. 적 부대의 것은 플레이어가 알 수 없으므로 묻지 않는다
+  const LANED = { night: TR('이 칸에서 밤을 보냄'), plan: TR('공격 계획'), first: TR('작전 전부터') };
+  const laned = u => { const S = op.S; if (!OP.OBS.on || u.s !== S.me || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => op.inn(u.x + a, u.y + b) && S.own[op.i(u.x + a, u.y + b)] !== u.s)) return ''; const k = op.laned(u); return k && `<br><span class="ok" title="${TR('이 칸에서 바로 공격하면 적의 철조망과 지뢰밭에 미리 낸 길을 쓴다. 칸을 떠나면 없어진다.')}">${TR('길 준비됨')}: ${LANED[k]}</span>`; };
   // 멈춘 동안에는 명령을 받지 않는다. 부대를 눌러 살펴볼 수는 있다
   const lock = h => op.S.hold ? h.replace(/<(button|select)(?! class="u")/g, '<$1 disabled') : h;
   function side1() {
@@ -153,7 +156,7 @@ const OpView = (() => {
     const L = cell ? op.at(cell[0], cell[1], me) : []; let h = `<h2>${TR('고른 부대')}</h2>`; if (!L.length) h += `<p class="dim">${TR('지도에서 아군 말을 누르세요. 붉은 점은 아직 명령이 없는 부대입니다.')}</p>`;
     for (const u of L) {
       const eq = Object.entries(u.eq).filter(([k, v]) => v && OP.EQ[k].n).map(([k, v]) => `${OP.EQ[k].n} ×${v}`).join(', '), br = Object.values(u.broke).reduce((a, b) => a + b, 0), T = [`${KIND[u.type]} ${SIZE[u.sz]}`, !op.mine(u) && TR('AI가 지휘'), u.res && TR('예비'), u.s === 1 && op.planOf(u) && TR('공격 계획에 있음'), u.est && (guess(u.s) ? TR('병력과 자리는 추정') : TR('추정 편성'))].filter(Boolean).join(' · ');
-      h += `<button class="u" data-u="${u.id}" ${dis(op.mine(u))} aria-pressed="${sel.has(u.id)}"><span class="h"><span>${esc(u.n)}</span><span>${TR`${u.men}명`}</span></span><small>${T}${u.sup === 0 ? ` · <span class="late">${TR('보급이 끊김')}</span>` : ''}<br>${eq}${br ? `<br>${TR`고장 차량 ${br}대`}` : ''}</small>${bar(TR('조직력'), u.org, Math.round(u.org), u.org <= OP.FIT)}${bar(TR('탄약'), u.ammo / 1.5 * 100, u.ammo.toFixed(2), u.ammo < .3)}</button>`;
+      h += `<button class="u" data-u="${u.id}" ${dis(op.mine(u))} aria-pressed="${sel.has(u.id)}"><span class="h"><span>${esc(u.n)}</span><span>${TR`${u.men}명`}</span></span><small>${T}${u.sup === 0 ? ` · <span class="late">${TR('보급이 끊김')}</span>` : ''}<br>${eq}${br ? `<br>${TR`고장 차량 ${br}대`}` : ''}${laned(u)}</small>${bar(TR('조직력'), u.org, Math.round(u.org), u.org <= OP.FIT)}${bar(TR('탄약'), u.ammo / 1.5 * 100, u.ammo.toFixed(2), u.ammo < .3)}</button>`;
     }
     if (note) h += `<p class="note" role="status">${note}</p>`; if (sel.size) h += `<div class="acts"><button id="a-halt">${TR('명령 취소')}</button><button id="a-none">${TR('고르기 해제')}</button></div>`;
     h += `<div class="acts"><button id="a-gun" aria-pressed="${gun}" ${dis(k)}>${TR`포격 지점 고르기 (${left}회 남음)`}</button></div>` + groupUI() + planUI(); setH($('#o-sel'), lock(h));
@@ -238,6 +241,7 @@ const OpView = (() => {
       [TR('턴 진행 (Space)'), TR('양쪽이 동시에 움직인다. 하루는 새벽, 낮, 저녁, 밤의 4턴이다.')],
       [TR('조직력'), TR`싸우면 떨어지고 쉬면 돌아온다. ${OP.FIT} 아래면 공격하지 못한다.`],
       [TR('보급'), TR('길을 따라 자동으로 온다. 왼쪽 종이에서 어느 연대가 먼저 받을지 정한다.')],
+      ...(OP.OBS.on ? [[TR('길 준비'), TR('공격할 칸의 바로 앞 칸에서 밤을 보낸 부대는 적의 철조망과 지뢰밭에 미리 길을 내고 공격한다. 밤에 옮기거나 싸운 부대는 다음 밤에야 준비되고, 칸을 떠나면 준비가 없어진다.')]] : []),
       [TR('포격'), TR('고른 칸의 적을 누른다. 공격할 칸에 함께 쏘면 수비 화력이 준다.')],
       [TR('한 칸'), TR('대대 3개까지 들어간다.')]].map(q => `<li><b>${q[0]}</b>: ${q[1]}</li>`).join('')}</ul><div class="go"><button class="stamp" data-close>${TR('닫기')}</button></div>`);
   }
@@ -248,12 +252,12 @@ const OpView = (() => {
   // ---- 교전 선택: 맞붙은 전투마다 직접 싸울지 맡길지 고른다
   // L: op.fights() 의 전투들, done(직접 싸울 전투의 번호들)
   function clash(L, done) {
-    const me = op.S.me, line = u => `<div>${esc(u.n)} <small class="dim">${TR`${u.men}명`} · ${TR`조직력 ${Math.round(u.org)}`}</small></div>`; L.forEach(f => { if (f.pick) own.add(f.id); });
+    const me = op.S.me, line = (u, f) => `<div>${esc(u.n)} <small class="dim">${TR`${u.men}명`} · ${TR`조직력 ${Math.round(u.org)}`}</small>${f.lane && f.lane.includes(u.id) ? ` <small class="ok" style="white-space:nowrap">${TR('길 준비됨')}</small>` : ''}</div>`; L.forEach(f => { if (f.pick) own.add(f.id); });
     const show = () => {
       const top = $('#opd .sc') ? $('#opd .sc').scrollTop : 0, n = L.filter(f => own.has(f.id)).length;
       dlg(`<div class="hd"><span>${TR('교전 보고')}</span><span>${day(op.S.turn)}</span></div><h1>${TR`${L.length}곳에서 맞붙었습니다`}</h1><p>${TR('직접 싸울 전투를 고르세요. 나머지는 자동으로 판정합니다.')}</p><div class="sc">${L.map((f, i) => {
         const at = f.att === me, k = f.guns, o = own.has(f.id);
-        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${f.r === null ? '' : ` · ${TR`예상: ${odds(f.r)}`}`}${k ? ` · ${TR`포격 ${k}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${f.own.map(q => op.unit(q)).filter(Boolean).map(line).join('')}</div><div><h4 class="e">${TR('알려진 적')}</h4>${f.foe.length ? f.foe.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${o ? 'on' : ''}" aria-pressed="${o}">${TR('직접 싸우기')}</button><button data-auto="${i}" class="${o ? '' : 'on'}" aria-pressed="${!o}">${TR('자동 판정')}</button></span></div>`;
+        return `<div class="cl"><canvas data-c="${i}"></canvas><div><h3>${esc(place(f.x, f.y))}</h3><p>${at ? TR('아군 공격') : TR('적의 공격')}${f.r === null ? '' : ` · ${TR`예상: ${odds(f.r)}`}`}${k ? ` · ${TR`포격 ${k}회`}` : ''}</p><div class="two2"><div><h4>${TR('아군')}</h4>${f.own.map(q => op.unit(q)).filter(Boolean).map(u => line(u, f)).join('')}${at && f.lane ? `<small class="dim">${f.lane.length ? TR('철조망과 지뢰밭이 있으면 미리 낸 길을 씁니다.') : TR('준비한 부대가 없어 새로 낸 길이 없습니다.')}</small>` : ''}</div><div><h4 class="e">${TR('알려진 적')}</h4>${f.foe.length ? f.foe.map(q => `<div>${esc(foeT(q))}</div>`).join('') : TR('아직 모름')}</div></div></div><span class="pick"><button data-own="${i}" class="${o ? 'on' : ''}" aria-pressed="${o}">${TR('직접 싸우기')}</button><button data-auto="${i}" class="${o ? '' : 'on'}" aria-pressed="${!o}">${TR('자동 판정')}</button></span></div>`;
       }).join('')}</div><div class="go"><button class="slipb" data-close>${TR('지도 보기')}</button><span class="dim">${n ? TR`직접 ${n}곳, 자동 ${L.length - n}곳` : TR('모두 자동 판정')}</span><button class="stamp" id="cl-go">${n ? TR('전장으로') : TR('판정')}</button></div>`, 1);
       $('#opd .sc').scrollTop = top; $('#opd').querySelectorAll('[data-c]').forEach(e => crop(e, L[e.dataset.c]));
       $('#opd').querySelectorAll('[data-own],[data-auto]').forEach(b => b.onclick = () => { const o = b.dataset.own !== undefined, f = L[o ? b.dataset.own : b.dataset.auto]; o ? own.add(f.id) : own.delete(f.id); show(); }); $('#cl-go').onclick = () => { dlg(''); done(L.filter(f => own.has(f.id)).map(f => f.id)); };

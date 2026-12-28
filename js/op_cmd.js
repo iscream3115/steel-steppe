@@ -23,7 +23,7 @@
     canSplit(u) { return !this.S.hold && this.cmd(u.s) === 'kg' && u.sz === 2 && u.men >= 210 && this.room(u.x, u.y, u.s, 1); },
     split(u) {
       if (!this.canSplit(u)) return null; const S = this.S, ro = this.rolled(u), m = Math.round(u.men / 3), eq = {}; S.nid = (S.nid || 0) + 1; for (const k in u.eq) { const n = Math.floor(u.eq[k] / 3); if (n) { eq[k] = n; u.eq[k] -= n; } }
-      const v = { ...u, id: 'n' + S.nid, cut: S.nid, sz: 1, men: m, men0: m, eq, broke: {}, path: [], atk: 0, res: 0, dug: 0 }; v.n = this.name(v); delete v.ro; if (ro) this.hand(u, v, m, eq); u.men -= m; u.sz = size(u.men); S.units.push(v); return v;
+      const v = { ...u, id: 'n' + S.nid, cut: S.nid, sz: 1, men: m, men0: m, eq, broke: {}, path: [], atk: 0, res: 0, dug: 0 }; v.n = this.name(v); delete v.ro; if (S.eve && S.eve[u.id] !== undefined) S.eve[v.id] = S.eve[u.id]; if (ro) this.hand(u, v, m, eq); u.men -= m; u.sz = size(u.men); S.units.push(v); return v;
     },
     canMerge(a, b) { return !this.S.hold && this.cmd(a.s) === 'kg' && a !== b && a.s === b.s && a.x === b.x && a.y === b.y && a.men + b.men <= 900; },
     merge(a, b) { if (!this.canMerge(a, b)) return false; if (this.rolled(a, b)) this.pool(a, b); this.blend(b, a, b.men); if (b.got) a.got = Math.max(b.got, a.got || 0); a.men += b.men; for (const k in b.eq) a.eq[k] = (a.eq[k] || 0) + b.eq[k]; for (const k in b.broke) a.broke[k] = (a.broke[k] || 0) + b.broke[k]; a.sz = size(a.men); if (b.type === 'eng') a.type = 'eng'; if (a.cut && !b.cut) { a.src = b.src; a.cut = 0; a.n = this.name(a); } this.S.units = this.S.units.filter(u => u !== b); return true; },

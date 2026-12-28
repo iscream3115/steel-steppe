@@ -44,7 +44,7 @@ Object.assign(Sim.prototype, {
   // span: 쪽의 일부만 막는 띠. 철조망은 3m 마디로 끊어진다. 물, 건물에는 없고 길 위의 철조망은 치워 둔다. 화면도 이것으로 그릴 마디를 고른다
   obsBare(g, q) { const o = g.o; if (o.span && (q < o.span[0] * g.len || q > o.span[1] * g.len)) return true; if (o.k === 'wire' && o.left < 1 && hash2(g.i, Math.floor(q / 3), 77) >= o.left) return true; const t = this.map.type(...this.obsAt(g, q, 0)); return t === T.WATER || t === T.BRIDGE || t === T.ICE || t === T.BLDG || t === T.MARSH || o.k === 'wire' && (t === T.ROAD || t === T.PAVED || t === T.RAIL); },
   // 그 편이 아는 장애물. 화면은 이것만 그린다
-  obsFor(s) { return (this.obs || []).filter(o => o.s === s || o.kn).map(o => ({ ...o, gap: o.gap.filter(e => e.s === s || e.kn) })); },
+  obsFor(s) { return (this.obs || []).filter(o => o.s === s || o.kn).map(o => ({ ...o, gap: o.gap.filter(e => e.s === s || e.kn), ...(o.wk ? { wk: o.wk.filter(e => e.s === s) } : {}) })); },
   // ---- 길 찾기: 아는 것만 비싸게 셈하고, 아는 길은 비워 둔다. 모르는 지뢰밭은 셈하지 않는다(길이 휘면 드러난다)
   obsRisk(u, risk) {
     if (!this.obs) return risk; const kd = this.mvKind(u), G = this.obsGeo(), key = u.s + kd + (u.cls === 'gun' ? 'g' : ''), M = this.map; let R = G.R[key];
