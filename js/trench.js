@@ -4,9 +4,9 @@
 // 엔진의 높이(map.hAt)는 바꾸지 않는다. 화면의 높이만 R.dig 로 내린다. 차량과 넓은 것은 파이지 않은 높이(R.hg)를 쓴다
 // 자료는 엔진의 sim.works(STRONGPOINTS.md). list() 가 보이는 것만 골라 [{ id, k, p, f }](참호, f 앞쪽이 +1 오른쪽 -1 왼쪽)와 [{ id, k, x, y, h }](mg, at, bunk) 로 바꾼다
 const TR_K = { // 바닥의 반폭, 깊이(엔진의 dp), 벽이 벌어지는 폭, 앞과 뒤 둔덕의 높이(m). step: 앞쪽 발판의 깊이, sv: 발판이 시작하는 자리(병사는 가운데 선에 선다), o: 바닥을 뒤로 넓힌 폭. 병사의 HOLE 자세는 발이 90cm 아래다
-// 기관총 자리는 사료(깊이 1.5m)보다 얕고 넓게 그린다. 지금의 사수는 앉은 자세라 깊이 파면 총이 땅에 묻힌다
+// 기관총 자리: 사수와 부사수가 서서 쏜다(js/world.js 의 nest). 총은 앞턱의 땅에 놓여 총열이 52cm 위라, 사료의 1.5m 바닥에 서면 어깨가 닿지 않는다. 그래서 발 딛는 턱의 깊이로 판다. 앞 둔덕이 없는 것은 삼각대의 자리다
   fire: { a: .56, o: .06, d: 1.5, t: .16, f: .3, b: .2, step: .9, sv: -.16 }, comm: { a: .4, d: 1.5, t: .16, f: .2, b: .2 },
-  mg: { r: 1.45, d: .42, t: .16, f: .12, b: .34 }, at: { r: 2, d: .45, t: .25, f: .14, b: .42 }, cave: { r: 1.1, d: .5, t: 1, f: 0, b: 0 } };
+  mg: { r: .75, d: .92, t: .16, f: 0, b: .3 }, at: { r: 2, d: .45, t: .25, f: .14, b: .42 }, cave: { r: 1.1, d: .5, t: 1, f: 0, b: 0 } };
 const DUG = { L: 2.3, W: 2, H: [0, 0, .8, 1.05] }; // 엄폐호: 입구에서 가운데까지, 옆으로의 반폭, 등급마다 덮개의 높이(m)
 class Trench {
   constructor(W, map) { this.W = W; this.R = W.R; this.map = map; this.nx = Math.ceil(map.W / 4); this.ny = Math.ceil(map.H / 4); this.at = new Map(); this.cell = new Map(); this.tile = new Map(); this.key = ''; this.B = []; this.R.dig = null; this.R.dugs = []; this.seen = new Map(); this.L = []; const w = W.season === 'winter'; if (Trench.key !== w || Trench.R !== this.R) { Trench.key = w; Trench.R = this.R; const P = buildDug(w); Trench.pm = {}; for (const k in P) Trench.pm[k] = this.R.mesh(P[k]); } }
