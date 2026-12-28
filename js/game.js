@@ -2,10 +2,10 @@
 // 게임 진행과 입력. 화면은 js/ui.js
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const CMDS = [
-  [TR('이동'), [['move', TR('이동'), '1'], ['quick', TR('급속'), '2'], ['fast', TR('질주'), '3'], ['slow', TR('포복'), '4'], ['hunt', TR('수색전진'), '5'], ['storm', TR('돌입'), '7'], ['rev', TR('후진'), '6'], ['mount', TR('탑승'), 'M'], ['unmount', TR('하차'), 'U'], ['wait', TR('대기 +10초'), 'P'], ['floor', TR('층 선택'), 'K']]],
+  [TR('이동'), [['move', TR('이동'), '1'], ['quick', TR('급속'), '2'], ['fast', TR('질주'), '3'], ['slow', TR('포복'), '4'], ['hunt', TR('수색전진'), '5'], ['storm', TR('돌입'), '7'], ['rev', TR('후진'), '6'], ['breach', TR('길 내기'), '8'], ['mount', TR('탑승'), 'M'], ['unmount', TR('하차'), 'U'], ['wait', TR('대기 +10초'), 'P'], ['floor', TR('층 선택'), 'K']]],
   [TR('전투'), [['target', TR('사격'), 'F'], ['light', TR('경사격'), 'G'], ['smoke', TR('연막'), 'B'], ['arc', TR('사격구역'), 'C'], ['face', TR('방향'), 'V'], ['hide', TR('은폐'), 'H'], ['hatch', TR('해치'), 'O'], ['los', TR('시야확인'), 'L'], ['undo', TR('지점취소'), 'Backspace', '⌫'], ['stop', TR('정지'), 'Delete', 'Del']]],
 ];
-const HINT = { target: TR('표적 유닛이나 지면을 클릭'), light: TR('주포 없이 기관총·소총만 쏠 표적을 클릭'), smoke: TR('연막탄을 쏠 지점을 클릭'), arc: TR('방향과 거리를 정할 지점을 클릭 (Ctrl: 전방위)'), face: TR('바라볼 방향을 클릭'), los: TR('마우스로 시야와 거리를 확인. 우클릭으로 종료'), mount: TR('탑승할 아군 차량을 클릭'), storm: TR('쳐들어갈 건물을 클릭. 문 옆에 붙어 수류탄을 던진 뒤 조별로 들어간다'), arty: TR('포격 중심점을 클릭'), air: '' };
+const HINT = { breach: TR('길을 낼 철조망이나 지뢰밭을 클릭'), target: TR('표적 유닛이나 지면을 클릭'), light: TR('주포 없이 기관총·소총만 쏠 표적을 클릭'), smoke: TR('연막탄을 쏠 지점을 클릭'), arc: TR('방향과 거리를 정할 지점을 클릭 (Ctrl: 전방위)'), face: TR('바라볼 방향을 클릭'), los: TR('마우스로 시야와 거리를 확인. 우클릭으로 종료'), mount: TR('탑승할 아군 차량을 클릭'), storm: TR('쳐들어갈 건물을 클릭. 문 옆에 붙어 수류탄을 던진 뒤 조별로 들어간다'), arty: TR('포격 중심점을 클릭'), air: '' };
 
 const ZOOM = [1, 1.5, 2, 3, 4, 6, 8, 10]; // 카메라 배율
 const VIEWH = [[12, .07], [32, .2], [65, .32], [120, .42], [190, .52], [290, .64], [430, .8], [620, 1.05], [880, 1.45]]; // 높이 단축키: 거리, 기울기
@@ -114,8 +114,8 @@ const Game = {
   unitAt(mx, my) { let b = null, bd = 26; for (const u of this.sim.units) { const p = Overlay.pos[u.id]; if (!p) continue; const d = Math.min(Math.hypot(p[0] - mx, p[1] - my), Math.hypot(p[2] - mx, p[3] - my) * .9); if (d < bd) { bd = d; b = u; } } return b; },
   selU() { return this.sel.map(i => this.sim.units[i]).filter(u => this.sim.active(u)); },
   // one: 준 그대로 고른다. 아니면 묶인 소대는 통째로 고른다 (js/pltview.js)
-  select(ids, one) { if (this.mode === 'coy' || this.mode === 'who') { this.mode = null; UI.hint(); } this.sel = one ? ids : [...new Set(ids.flatMap(i => Plt.ids(i)))]; Plt.picked(); UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
-  setMode(m) { this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
+  select(ids, one) { if (Lane.asking()) UI.floors([]); if (this.mode === 'coy' || this.mode === 'who') { this.mode = null; UI.hint(); } this.sel = one ? ids : [...new Set(ids.flatMap(i => Plt.ids(i)))]; Plt.picked(); UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
+  setMode(m) { UI.floors([]); this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
   spotter() { return this.selU().find(u => this.sim.D(u).fo || this.sim.D(u).hq); },
   instant(k) {
     const sim = this.sim; if (!this.canOrder()) return; if (k === 'stop' || k === 'undo') { if (Plt.stopCoy(this.selU()) && k === 'undo') { this.refresh(); this.A.ui(480); return; } } for (const u of k === 'wait' || k === 'unmount' ? Flow.free(this.selU()) : this.selU()) {
@@ -130,6 +130,7 @@ const Game = {
     if (m === 'coy') { if (g && this.canOrder()) Plt.point(g); return; } if (m === 'who') { if (hit && hit.s === this.side && (this.sel.includes(hit.id) || Plt.apart().has(hit.id))) Plt.one(hit.id); return; }
     if (!m) { if (hit && (hit.s === this.side || this.v[hit.id].vis)) { const B = Plt.ids(hit.id); if (ev.shiftKey && hit.s === this.side) this.select(this.sel.includes(hit.id) ? this.sel.filter(i => !B.includes(i)) : [...this.sel.filter(i => sim.units[i].s === this.side), hit.id]); else this.select([hit.id]); } else if (!ev.shiftKey) this.select([]); return; }
     if (!g || !this.canOrder()) return; const us = this.selU().filter(u => u.s === this.side); if (!us.length) return;
+    if (m === 'breach') return Lane.click(us, g[0], g[1], mx, my);
     if (MOVE[m]) { this.moveTo(us, m, g, hit); UI.floors(us, mx, my, g); }
     else if (m === 'target' || m === 'light' || m === 'smoke') { const e = hit && hit.s !== this.side && this.v[hit.id].vis === 2 && m !== 'smoke' ? hit : null; for (const u of us) this.setTarget(u, e, g, m); this.mode = null; }
     else if (m === 'arc') { for (const u of us) { const D = Math.max(20, dist2d(u.x, u.y, g[0], g[1])); u.arc = { a: Math.atan2(g[1] - u.y, g[0] - u.x), w: ev.ctrlKey ? Math.PI : .55, r: D }; if (!ev.ctrlKey && u.cls !== 'veh' && !u.orders.length) u.face = u.arc.a; } this.mode = null; }
@@ -165,7 +166,7 @@ const Game = {
     if (bad) this.toast(bad === us.length ? TR('갈 수 없는 곳이거나 움직일 수 없는 유닛입니다') : TR`${bad}개 유닛은 갈 수 없습니다`);
   },
   rclick(mx, my, ev) {
-    if (this.mode) { Plt.q = Plt.then = null; if (this.mode === 'who') { this.mode = null; UI.card(); } this.mode = null; UI.cmds(); UI.hint(); return; } if (!this.canOrder()) return; let us = this.selU().filter(u => u.s === this.side); if (!us.length) return; const hit = this.unitAt(mx, my), g = this.R.pick(mx, my), sim = this.sim; if (!g) return;
+    if (this.mode) { UI.floors([]); Plt.q = Plt.then = null; if (this.mode === 'who') { this.mode = null; UI.card(); } this.mode = null; UI.cmds(); UI.hint(); return; } if (!this.canOrder()) return; let us = this.selU().filter(u => u.s === this.side); if (!us.length) return; const hit = this.unitAt(mx, my), g = this.R.pick(mx, my), sim = this.sim; if (!g) return;
     if (!(hit && hit.s !== this.side && this.v[hit.id].vis === 2)) { us = Flow.free(us); if (!us.length) return; }
     if (this.phase === 'setup') { const z = Commander.zone(sim, this.side); if (g[0] < z[0] || g[0] > z[1]) return this.toast(TR('배치 구역 밖입니다')); const cx = us.reduce((a, u) => a + u.x, 0) / us.length, cy = us.reduce((a, u) => a + u.y, 0) / us.length; let bad = 0; const fit = this.fits(us, g); for (const u of us) { const q = fit.has(u.id) ? 0 : 1, x = clamp(g[0] + (u.x - cx) * q, z[0] + 2, z[1] - 2), y = clamp(g[1] + (u.y - cy) * q, 3, sim.map.H - 3); if (u.st === ST.RIDE || !sim.map.mv(sim.map.ci(x, y), sim.mvKind(u))) { bad++; continue; } sim.clear(u); sim.place(u, x, y); } if (bad) this.toast(TR('그 지형에는 둘 수 없습니다')); }
     else if (Plt.solo(us) && !(hit && hit.s === this.side && hit.cls === 'veh' && sim.paxCap(hit)) && !(sim.map.bldAt(g[0], g[1]) && this.held(sim.map.bldAt(g[0], g[1])))) return this.toast(TR('소대에 속한 분대는 따로 움직일 수 없습니다. 소대를 고르세요'));
@@ -192,7 +193,7 @@ const Input = {
     addEventListener('keyup', e => { G.keys[e.code] = 0; });
     addEventListener('keydown', e => {
       if (/SELECT|INPUT/.test(e.target.tagName) && e.target.type !== 'range') return; if (e.key === 'F1') { e.preventDefault(); return UI.help(); } if (e.key === 'F2' && !$('#hud').hidden) { e.preventDefault(); if (!e.repeat) UI.hud(1); return; } if (!$('#modal').hidden) { if (e.key === 'Escape') { $('#modal').hidden = true; UI.bk = 0; } return; } if (G.phase === 'demo' || e.ctrlKey && e.code !== 'ControlLeft' || e.altKey) return; G.keys[e.code] = 1; if (e.repeat) return;
-      if (e.code === 'Space') { e.preventDefault(); if (G.phase === 'play' || G.phase === 'rt') { G.paused = !G.paused; UI.turn(); } } else if (e.code === 'Enter') { e.preventDefault(); G.mode === 'coy' ? Plt.go() : G.go(); } else if (e.code === 'Escape') { if (G.mode === 'coy' || G.mode === 'who') Plt.stop(); else if (G.mode) { G.mode = null; UI.cmds(); UI.hint(); } else G.select([]); } else if (e.code === 'Tab') { e.preventDefault(); G.follow = G.follow ? 0 : 1; if (G.sel.length) G.toast(G.follow ? TR('카메라가 유닛을 따라갑니다') : TR('카메라 추적 해제'), 2); } else if (e.code === 'KeyN') UI.oob(1); else if (e.code === 'KeyJ') Plt.start(); else if (e.code === 'KeyI') Plt.free(); else if (e.code === 'KeyY') { G.R.noTree = G.R.noTree ? 0 : 1; G.toast(G.R.noTree ? TR('나뭇잎 숨김') : TR('나뭇잎 표시'), 2); } else if (e.key === ',' || e.key === '.') G.cycle(e.key === '.' ? 1 : -1);
+      if (e.code === 'Space') { e.preventDefault(); if (G.phase === 'play' || G.phase === 'rt') { G.paused = !G.paused; UI.turn(); } } else if (e.code === 'Enter') { e.preventDefault(); G.mode === 'coy' ? Plt.go() : G.go(); } else if (e.code === 'Escape') { if (G.mode === 'coy' || G.mode === 'who') Plt.stop(); else if (G.mode) { UI.floors([]); G.mode = null; UI.cmds(); UI.hint(); } else G.select([]); } else if (e.code === 'Tab') { e.preventDefault(); G.follow = G.follow ? 0 : 1; if (G.sel.length) G.toast(G.follow ? TR('카메라가 유닛을 따라갑니다') : TR('카메라 추적 해제'), 2); } else if (e.code === 'KeyN') UI.oob(1); else if (e.code === 'KeyJ') Plt.start(); else if (e.code === 'KeyI') Plt.free(); else if (e.code === 'KeyY') { G.R.noTree = G.R.noTree ? 0 : 1; G.toast(G.R.noTree ? TR('나뭇잎 숨김') : TR('나뭇잎 표시'), 2); } else if (e.key === ',' || e.key === '.') G.cycle(e.key === '.' ? 1 : -1);
       else if (e.code === 'KeyX' || e.code === 'KeyZ') G.zoom(e.code === 'KeyX' ? 1 : -1);
       else if (/^Digit[1-9]$/.test(e.code) && (e.shiftKey || !G.sel.length)) G.height(+e.code[5]);
       else { const k = e.code.replace(/^(Key|Digit)/, ''); for (const g of CMDS) for (const c of g[1]) if (c[2] === k && G.sel.length && G.canOrder()) UI.cmd(c[0]); }
