@@ -359,10 +359,11 @@ class FX {
       if (see(e.u) || g.cal > 30) this.gunFx(t, [x, y, z], ca, sa, vv, s, g, u, soil, u.cls !== 'inf');
       if (g.heat) { this.sm(t, e.x - ca * 2, y, e.y - sa * 2, 8, [.78, .77, .74], 1.4, 2.4, 2.5, .4, .45); this.add(t, .1, [e.x - ca * 1.2, y, e.y - sa * 1.2], [-ca * 8, 0, -sa * 8], 0, .3, .9, [1.6, .9, .35], .9, { glow: 1 }); } A.gun(g.cal, x, y, z, [e.x1, e.z1, e.y1], g.vel, g.heat); R.shake = Math.max(R.shake, clamp(.07 * s / (1 + near(x, z) / 9), 0, .12)); });
     } else if (e.k === 'mine') { // 지뢰. 땅속에서 터져 불빛은 짧고 흙이 좁고 높게 솟는다
-      const at = e.at, he = at ? 5 : .3, nr = near(e.x, e.y), y = hf(e.x, e.y), rn = Math.random, sn = R.env.snow; W.shock(t, e.x, e.y, he); this.boomFx({ x: e.x, y: e.y, he: at ? 2.6 : .22 }, t, sim, nr, soil); const d = sn ? [.42, .40, .38] : [.27, .21, .155];
+      this.mn = e; const at = e.at, he = at ? 5 : .3, nr = near(e.x, e.y), y = hf(e.x, e.y), rn = Math.random, sn = R.env.snow; W.shock(t, e.x, e.y, he); this.boomFx({ x: e.x, y: e.y, he: at ? 2.6 : .22 }, t, sim, nr, soil); const d = sn ? [.42, .40, .38] : [.27, .21, .155];
       for (let i = 0; i < (at ? 9 : 5); i++) { const a = rn() * TAU, l = i < 3 ? .1 : .3; this.jet(t + .02 + rn() * .03, (at ? 1.3 : .8) + rn() * .5, [e.x, y - .1, e.y], V3.norm([Math.cos(a) * l, 1, Math.sin(a) * l]), (at ? 13 : 4.6) * (.7 + rn() * .5), V3.mul(d, .85 + rn() * .4), .9, .8); }
       A.boom(he, e.x, y, e.y); R.shake = Math.max(R.shake, clamp(.32 * Math.pow(he, .36) / (1 + nr / 16), 0, .4));
     } else if (e.k === 'boom') {
+      if (this.mn && this.mn.t === t && this.mn.x === e.x && this.mn.y === e.y) return; // 지뢰의 폭발은 mine 이 이미 그렸다
       W.shock(t, e.x, e.y, e.he);
       const s = Math.pow(e.he, .36), nr = near(e.x, e.y); this.boomFx(e, t, sim, nr, soil); A.boom(e.he, e.x, hf(e.x, e.y), e.y); R.shake = Math.max(R.shake, clamp(.32 * s / (1 + nr / 16), 0, .4));
     } else if (e.k === 'hit') this.hitFx(e, t, sim);
