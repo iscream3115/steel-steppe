@@ -1,5 +1,6 @@
 'use strict';
 // 지휘관 AI: 초기 배치와 매 분(실시간은 20초) 명령. 자기 편이 실제로 발견한 적 정보만 사용한다.
+const LANE = { far: 170, share: 80, stand: 60, wait: 180, tank: 200, sap: 300, long: 480, near: 150, cost: 10 }; // 장애물이 이만큼 가까우면 길을 낸다(m), 한 길을 함께 쓰는 폭, 나머지가 띠에서 떨어져 기다리는 거리, 이보다 오래 걸리면 기다리지 않고 간다(초), 일을 맡길 전차와 공병까지의 거리, 이보다 오래 걸리면 내지 않는다(초), 길이 이만큼 가까우면 그리로 돈다, 그 옆으로 넘는 값
 class Commander {
   constructor(sim, side) { this.sim = sim; this.s = side; this.r = new RNG(sim.cfg.seed * 13 + side * 7 + (sim.cfg.rs || 1)); if (!sim.ai) sim.ai = [{}, {}]; this.mem = sim.ai[side]; }
   mine() { return this.sim.units.filter(u => u.s === this.s && this.sim.alive(u)); }
@@ -111,7 +112,7 @@ class Commander {
     const risk = DG ? k => .9 * (1 - TT[m.t[k]].con) + 1.1 * Math.min(4, DG[(((k / m.nx) | 0) >> 2) * BW + ((k % m.nx) >> 2)]) : k => .9 * (1 - TT[m.t[k]].con);
     if (sim.cfg.order && defend && (sim.wd || this.lost())) { yield* this.pullOut(risk); return; }
     if (defend) { this.led = new Set(); yield* this.guard(risk, dir); return; }
-    this.lift(); this.want = []; this.led = new Set(); // led: 이번에 명령을 정한 소대
+    this.lanes(risk); this.lift(); this.want = []; this.led = new Set(); // led: 이번에 명령을 정한 소대
     for (const gk in this.mem.goal) {
       const g = sim.groups[gk], us = g.u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (!us.length) continue;
       let o = sim.objs[this.mem.goal[gk]];
@@ -149,6 +150,7 @@ class Commander {
     if (u.bd) return; if (u.rw > sim.t && !(u.fe === 2 && !u.lt || u.cls === 'inf')) { if (u.pax.length ? !u.pax.some(i => sim.units[i].bd) : !sim.units.some(q => q.s === u.s && sim.alive(q) && q.orders[0] && q.orders[0].k === 'mount' && q.orders[0].tid === u.id)) u.rw = 0; else if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 300)) return; } else if (u.rw > sim.t && !E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380)) return;
     if (u.orders[0] && u.orders[0].k === 'mount') { const c = sim.units[u.orders[0].tid]; if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380) && c && sim.alive(c) && c.spd < 2) return; sim.clear(u); }
     if (u.supp > 45 && u.cls === 'inf' && !hold && !u.as && u.st < ST.PANIC && !u.keep && u.orders[0] && ['quick', 'fast'].includes(u.orders[0].k) && D > 60) sim.clear(u); // 사격 속으로 기어가지 않는다. 엎드려 맞서 쏘고, 뜸해지면 다시 나아간다
+    if (this.ln && !hold && this.ln.J.some(j => j.u === u.id)) { if (u.cls === 'inf') { this.eyeing(u, E); this.prep(u, E, D); } return; } // 길을 내는 부대는 그대로 두고, 앞을 내다보는 적을 누른다
     if (u.supp > 45 || u.immob || u.keep) return;
     if (u.tf && u.tf.exp && sim.t > u.tf.exp) u.tf = null;
     const seen = Object.keys(u.spots).filter(id => sim.valid(u, +id)).map(id => sim.units[id]);
@@ -182,7 +184,11 @@ class Commander {
         st = D > 480 ? Math.max(D - r.range(170, 260), wait, 45) : Math.max(stand, Math.min(wait, D));
       }
       const a = Math.atan2(u.y - o.y, u.x - o.x) + r.range(-.45, .45) * (sim.cfg.big && st > 300 ? .4 : 1);
-      const p = this.bestPos(o.x + Math.cos(a) * st, o.y + Math.sin(a) * st, 45, (x, y) => this.view(x, y, 2, [[o.x, o.y]]) + m.conceal(x, y) * .5 - (this.dg && !hold && D > 420 ? this.dg(x, y) * .45 : 0) - (m.type(x, y) === T.FOREST ? 1 : 0) - (m.type(x, y) === T.MARSH ? 2 : 0), sim.mvKind(u), 0, 26);
+      let p = this.bestPos(o.x + Math.cos(a) * st, o.y + Math.sin(a) * st, 45, (x, y) => this.view(x, y, 2, [[o.x, o.y]]) + m.conceal(x, y) * .5 - (this.dg && !hold && D > 420 ? this.dg(x, y) * .45 : 0) - (m.type(x, y) === T.FOREST ? 1 : 0) - (m.type(x, y) === T.MARSH ? 2 : 0), sim.mvKind(u), 0, 26);
+      if (p && this.ln && this.ln.V.length && inf) { // 아는 지뢰밭과 대전차호 앞에서 멈춰 받쳐 쏜다. 함께 갈 보병이 없으면 그냥 간다
+        const P = m.path(u.x, u.y, p[0], p[1], sim.mvKind(u), sim.obsRisk(u, risk)), W = P || [p], c = this.crossing(u, W, this.ln.V); if (c && c.d < 45) return;
+        if (c) { let q = c.d - 30, x = u.x, y = u.y; for (const w of W) { const l = dist2d(x, y, w[0], w[1]); if (l >= q) { p = [lerp(x, w[0], q / l), lerp(y, w[1], q / l)]; break; } q -= l; [x, y] = w; } }
+      }
       if (p) { sim.clear(u); sim.order(u, D > 380 && !E.length ? 'quick' : 'hunt', p[0], p[1], this.dg ? { risk } : undefined); } return;
     }
     // 보병: 교대 전진
@@ -193,8 +199,8 @@ class Commander {
     if (!counter && this.halt(u, i, us, near, D) || !counter && this.prep(u, E, D)) return;
     if (!B && d.hq && i === 0 && us.length > 1 && D < 90) return;
     if (u.fat > 65) return;
-    const step = near > 600 && sim.cfg.big ? 300 : near > 350 ? 170 : near > 140 ? 85 : 48;
-    let tx, ty;
+    if (this.ln) risk = this.ln.rk; let step = near > 600 && sim.cfg.big ? 300 : near > 350 ? 170 : near > 140 ? 85 : 48;
+    let tx, ty; if (this.ln && this.ln.J.length) { const a = this.await(u, m.path(u.x, u.y, o.x, o.y, 'inf', sim.obsRisk(u, risk))); if (a < 15) { if (m.cover(u.x, u.y) < .15 && !u.orders.length) sim.seekCover(u, 25); return; } step = Math.min(step, a); }
     if (D <= step + 15) { const p = this.bestPos(o.x, o.y, 28, (x, y) => m.cover(x, y) + r.range(0, .3), 'inf', 0, 20); if (!p) return; [tx, ty] = p; }
     else {
       const full = m.path(u.x, u.y, o.x, o.y, 'inf', sim.obsRisk(u, risk)); if (!full) return; let q = step, px = u.x, py = u.y; tx = o.x; ty = o.y;
@@ -203,6 +209,44 @@ class Commander {
     }
     const k = near < 70 || near > 260 ? 'quick' : r.chance(.3) ? 'fast' : 'quick'; if (B) { sim.boundOrder(u, k, tx, ty, { risk, calm: 1 }); return; }
     sim.clear(u); sim.order(u, k, tx, ty, { risk });
+  }
+  // ---- 길 내기: 아는 장애물이 앞을 막으면 가까운 곳에 길을 하나 내고, 나머지는 잠시 기다렸다가 그 길로 간다. 자기 편이 아는 장애물만 본다
+  // mem.lane: [{ id 장애물, q 자리(m), u 일하는 부대, t 시작한 때, end 그만둘 때, wait 나머지가 기다려 주는 때 }]
+  lanes(risk) {
+    const sim = this.sim, m = sim.map, t = sim.t; this.ln = null; if (!sim.obs) return; const G = sim.obsGeo().L.filter(g => g.o.s !== this.s && g.o.kn); if (!G.length) return;
+    const F = G.filter(g => g.o.k === 'wire' || g.o.k === 'ap'), V = G.filter(g => g.o.k === 'at' || g.o.k === 'ditch'), way = (g, q, r) => g.o.gap.some(e => (e.s === this.s || e.kn) && e.w >= (V.includes(g) ? 2.5 : 1) && Math.abs(e.q * g.len - q) < r), J = this.mem.lane = (this.mem.lane || []).filter(j => {
+      const u = sim.units[j.u], g = G.find(g => g.o.id === j.id), o = u.orders[0], on = sim.alive(u) && u.st < ST.PANIC && o && (j.tk || o.k === 'breach' && o.ob === j.id); if (on && g && t < j.end && !way(g, j.q, 3)) return true; if (on && !j.tk) sim.clear(u); return false; });
+    // 난 길이 가까우면 그 옆으로 넘는 것을 비싸게 셈한다
+    let X = null; for (const g of F) { const W = g.o.gap.filter(e => (e.s === this.s || e.kn) && e.w >= 1).map(e => e.q * g.len); if (!W.length) continue; if (!X) X = new Float32Array(m.nx * m.ny); const free = new Set(W.map(q => m.ci(...sim.obsAt(g, q, 0)))); let p = null; for (let q = 0; q <= g.len; q += 2) { if (sim.obsBare(g, q) || !W.some(e => Math.abs(e - q) < LANE.near)) { p = null; continue; } const k = m.ci(...sim.obsAt(g, q, 0)), i = k % m.nx, j = k / m.nx | 0; for (const c of p && i !== p[0] && j !== p[1] ? [k, p[1] * m.nx + i] : [k]) if (!free.has(c)) X[c] = LANE.cost; p = [i, j]; } }
+    this.ln = { F, V, J, rk: X ? k => risk(k) + X[k] : risk }; const mine = this.mine(), busy = new Set(J.map(j => j.u)), ok = u => !busy.has(u.id) && u.st === ST.OK && u.supp < 35 && !u.as && !u.bd && !u.keep && !(u.vt >= 0), P = u => [u.x, u.y];
+    for (const gk in this.mem.goal) {
+      const o = sim.objs[this.mem.goal[gk]], us = sim.groups[gk].u.map(i => sim.units[i]).filter(u => sim.alive(u) && u.st < ST.PANIC); if (o.own === this.s || !us.length) continue; const inf = us.filter(u => u.cls === 'inf' && !sim.D(u).sup && !sim.D(u).fo && u.st !== ST.RIDE), veh = us.filter(u => u.cls === 'veh' && !u.immob && sim.D(u).gun);
+      const lead = L => L.sort((a, b) => dist2d(...P(a), o.x, o.y) - dist2d(...P(b), o.x, o.y))[0], u = lead(inf), v = lead(veh);
+      if (F.length && u && F.some(g => Math.abs(sim.obsLoc(g, u.x, u.y).v) < LANE.far)) { const c = this.crossing(u, m.path(u.x, u.y, o.x, o.y, 'inf', sim.obsRisk(u, this.ln.rk)), F); if (c && c.d < LANE.far && !(c.g.o.k === 'wire' && c.g.o.n < 2)) this.lane(c, mine, inf, ok, busy); }
+      const D = V.filter(g => g.o.k === 'ditch'); if (v && D.some(g => Math.abs(sim.obsLoc(g, v.x, v.y).v) < 500)) { const c = this.crossing(v, [[o.x, o.y]], D); if (c && !way(c.g, c.q, 150)) this.lane(c, mine, [], ok, busy); }
+    }
+  }
+  // 전차, 공병, 소총분대의 차례로 일을 맡길 부대를 찾는다
+  lane({ g, q }, mine, inf, ok, busy) {
+    const sim = this.sim, J = this.ln.J, t = sim.t, id = g.o.id, k = g.o.k, [x, y] = sim.obsAt(g, q, 0), D = u => dist2d(u.x, u.y, x, y), by = (a, b) => D(a) - D(b); if (J.some(j => j.id === id && Math.abs(j.q - q) < LANE.share)) return;
+    const put = (u, s, tk) => { busy.add(u.id); J.push({ id, q, u: u.id, t, end: t + s + 150, wait: s < LANE.wait ? t + s + 30 : 0, ...(tk ? { tk } : {}) }); };
+    if (k === 'wire') for (const u of mine.filter(u => u.cls === 'veh' && sim.mvKind(u) !== 'whl' && sim.D(u).hs[0] >= 14 && !u.immob && !u.pax.length && ok(u) && D(u) < LANE.tank).sort(by)) {
+      if (Object.keys(u.spots).some(i => sim.valid(u, +i) && sim.units[i].cls !== 'inf')) continue; const s = Math.sign(sim.obsLoc(g, u.x, u.y).v) || 1, was = [u.orders, u.delay], A = sim.obsAt(g, q, s * (g.o.w / 2 + 9)), B = sim.obsAt(g, q, -s * (g.o.w / 2 + 5)); sim.clear(u);
+      if (sim.order(u, 'quick', ...A) && sim.order(u, 'quick', ...B) && !this.crossing(u, u.orders.flatMap(o => o.path), this.ln.V)) { put(u, D(u) / 4 + 10, 1); return; } [u.orders, u.delay] = was;
+    }
+    const est = u => { const n = u.sat || 0; return D(u) / 1.6 + (k === 'wire' ? n ? 25 : g.o.n * (sim.D(u).sat ? BRCH.sap : BRCH.cut) : k === 'ditch' ? n > 1 ? 60 : 1e9 : (c => c * 25 + Math.max(0, g.o.w - c * BRCH.deep) * BRCH.probe)(Math.min(n, Math.ceil(g.o.w / BRCH.deep)))); };
+    const L = mine.filter(u => sim.D(u).sat && u.cls === 'inf' && D(u) < LANE.sap).sort(by).concat(k === 'wire' ? inf.filter(u => !sim.D(u).hq && !sim.D(u).sat && D(u) < LANE.far).sort(by) : []);
+    for (const u of L) { if (!ok(u) || sim.nOK(u) < 5 || !sim.canBreach(u, id)) continue; const s = est(u), was = [u.orders, u.delay]; if (s > LANE.long) continue; sim.clear(u); if (sim.order(u, 'breach', x, y, { ob: id, risk: this.ln.rk })) { put(u, s); return; } [u.orders, u.delay] = was; }
+  }
+  // 이 길이 처음으로 들어서는, 아직 트이지 않은 띠. d: 거기까지의 거리(m)
+  crossing(u, P, G) {
+    if (!P || !G.length) return null; const sim = this.sim, w = u.cls === 'inf' ? 1 : 2.5; let x = u.x, y = u.y, d = 0; const A = G.map(g => sim.obsLoc(g, x, y));
+    for (const p of P) { const l = dist2d(x, y, p[0], p[1]), n = Math.max(1, Math.ceil(l / 4)); for (let i = 1; i <= n; i++) { const X = lerp(x, p[0], i / n), Y = lerp(y, p[1], i / n); for (const [j, g] of G.entries()) { const b = sim.obsLoc(g, X, Y), a = A[j]; A[j] = b; const h = Math.max(3, g.o.w / 2); if (a.out || b.out || Math.abs(b.v) > h || Math.abs(a.v) <= h || sim.obsBare(g, b.q) || g.o.gap.some(e => (e.s === this.s || e.kn) && e.w >= w && Math.abs(e.q * g.len - b.q) < e.w / 2 + 6)) continue; return { g, q: b.q, d: d + l * i / n, x: X, y: Y }; } } d += l; [x, y] = p; }
+    return null;
+  }
+  // 앞의 띠에 길을 내는 중이면 멀찍이 선다. 돌려주는 값: 나아가도 되는 거리(m)
+  await(u, P) {
+    const sim = this.sim, L = this.ln, J = L && L.J.filter(j => sim.t < j.wait && j.u !== u.id); if (!J || !J.length) return 1e9; const c = this.crossing(u, P, L.F); if (!c || c.d < 25 || !J.some(j => j.id === c.g.o.id && Math.abs(j.q - c.q) < LANE.share)) return 1e9; return Math.max(0, c.d - LANE.stand);
   }
   // 공격 중지: 소대가 병력의 45%를 잃으면 멈춰 받쳐 쏜다. 4분 뒤 앞이 잠잠하면 다시 나아간다. 보병 전체가 40% 아래로 줄면 공격을 거둔다
   halt(u, i, us, near, D) {
