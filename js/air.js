@@ -106,15 +106,15 @@ Object.assign(Sim.prototype, {
     for (let i = 0; i < 8; i++) {
       const [x, y] = this.airHit(p, S, i < 2 ? 2.6 : 3.4, off); L.push(+x.toFixed(1), +y.toFixed(1)); if (x < 0 || y < 0 || x > M.W || y > M.H) continue; let stop = 0;
       for (const u of this.units) {
-        if (!this.alive(u) && !this.ext(u) || dist2d(u.x, u.y, x, y) > 45) continue;
+        if (!this.alive(u) && !this.ext(u) || dist2d(u.x, u.y, x, y) > (u.sh === undefined ? 45 : 135)) continue;
         if (u.cls === 'veh') { // 땅에 닿기 전에 차체에 걸리는가
           const dx = x - u.x, dy = y - u.y, f = dx * c + dy * s, lt = -dx * s + dy * c; if (i > 1 || stop || Math.abs(lt) > 4 || f < -5 || f > 12) continue;
           if (this.impact({ src: -1, s: 1 - u.s, g: 'vya23', am: i ? 'he' : 'ap', a: p.a, sl: -tn, dz: f * tn, lt, d: S, x0: p.x, y0: p.y, x1: x, y1: y }, GUN.vya23, u)) stop = 1; continue;
         }
         if (dist2d(u.x, u.y, x, y) < 16) this.addSupp(u, .8);
         for (let j = 0; j < u.men.length; j++) {
-          const m = u.men[j]; if (!m.ok || stop) continue; const dx = m.x - x, dy = m.y - y, B = MBODY[m.p] || MBODY[0], z = -(dx * c + dy * s) * tn; if (Math.abs(-dx * s + dy * c) > B[0] || z < B[1] - .3 || z > B[2]) continue;
-          if (M.inB(m.x, m.y) && !r.chance(.12) || m.cv === 1 && m.v < .3 && r.chance(.5) || M.type(m.x, m.y) === T.FOREST && r.chance(.3)) continue; this.shotAt(u, j, -1, 1, p.a + Math.PI); if (!this.active(u)) break;
+          const m = u.men[j]; if (!m.ok || stop || m.du === 2) continue; const dx = m.x - x, dy = m.y - y, B = MBODY[this.eff(m)] || MBODY[0], z = -(dx * c + dy * s) * tn; if (Math.abs(-dx * s + dy * c) > B[0] || z < B[1] - .3 || z > B[2]) continue;
+          if (M.inB(m.x, m.y) && !r.chance(.12) || (m.tn || m.cv === 1 && m.v < .3) && r.chance(.5) || M.type(m.x, m.y) === T.FOREST && r.chance(.3)) continue; this.shotAt(u, j, -1, 1, p.a + Math.PI); if (!this.active(u)) break;
         }
       }
       if (i === 1 && !stop) this.blast(x, y, GUN.vya23.he, 23, -1);
