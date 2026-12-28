@@ -14,7 +14,7 @@ for (const id of ['polunino', 'velikiye']) {
   // 끄면 상태에도 명령서에도 나타나지 않는다. 켜도 자동 판정의 결과는 같다
   const A = []; for (const on of [0, 1]) { OP.OBS.on = on; const R = []; for (let q = 1; q <= 4; q++) { const op = new OP.Op(D, { seed: q, me: q % 2 }); while (!op.S.over) { op.advance({ auto: 1 }); if (!on && (op.S.obs || op.S.keep)) bad('껐는데 상태가 생김'); if (on) look(op, id); } R.push(sig(op)); } A.push(R.join()); } if (A[0] !== A[1]) bad(id + ': 자동 판정이 달라짐');
   // 직접 싸우기
-  const n = { near: 0, f: 0, obs: 0, lane: 0, kept: 0 }; for (let q = 1; q <= 3; q++) {
+  const n = { named: 0, near: 0, f: 0, obs: 0, lane: 0, kept: 0 }; for (let q = 1; q <= 3; q++) {
     let op = new OP.Op(D, { seed: q, me: 1 }); for (let t = 0; t < 10 && !op.S.over; t++) {
       let p = op.advance({ auto: 1, hand: 1 }); if (p.hold === 'pick') p = op.fightPick(p.fights.map(f => f.id).slice(0, 3));
       while (p.hold === 'fight') {
@@ -22,6 +22,8 @@ for (const id of ['polunino', 'velikiye']) {
         for (const e of o.obs) { n.obs++; if (!e.front || !['wire', 'at', 'ap'].includes(e.k) || (e.k === 'wire' ? !e.n : !e.d)) bad('띠 ' + JSON.stringify(e)); const L = e.gap.filter(g => g.s === o.att); if (L.length) n.lane++; if (new Set(L.map(g => g.q + '/' + g.w)).size < L.filter(g => g.w !== 4).length) bad('같은 자리에 길을 두 번 냄'); if (L.length && e.s !== o.att && !e.kn) bad('길을 냈는데 모름'); }
         // 막는 쪽은 자기 칸에서 한 칸(512m) 떨어진 이웃이다. 다투는 칸이 아니면 옆 거점이 선 칸이어야 한다
         for (const e of o.obs) { const d = [e.front[0] - e.pos[0], e.front[1] - e.pos[1]]; if (Math.abs(d[0]) + Math.abs(d[1]) !== 512 || d[0] && d[1]) bad('막는 쪽 ' + d); const i = +e.id.split('/')[0]; if (i !== op.S.hold.cur.id) { n.near++; if (!o.units.some(u => u.near && u.pos.join() === e.pos.join())) bad('옆 거점이 없는 칸의 장애물'); } }
+        // 포병의 이름은 확인한 부대만, 그 부대가 돕는 묶음의 전투에만 붙는다. 스스로 가진 120mm 박격포는 전투에 나온 부대의 이름이다
+        for (const a of o.arty) { const L = o.units.filter(u => u.s === a.s && !u.near && !u.late); if (a.n === '') bad('빈 포병 이름'); if (a.n) n.named++; if (a.n && !L.some(u => u.n === a.n) && !D.batt.some(b => b.n === a.n && b.s === a.s && b.k.includes(a.k) && op.S.turn >= (b.t || 0) && L.some(u => b.g.some(g => op.unit(u.id).g.startsWith(g))))) bad('포병 이름 ' + a.n); }
         const s0 = op.save(), own = q % 2, res = fake(o, own);
         for (const f of [r => { r.obs.push({ id: 'x', left: 1, gap: [] }); }, r => { if (r.obs[0]) r.obs[0].left = 2; else r.no = 0; }, r => { if (r.obs[0]) r.obs[0].gap = [{ q: 3, w: 1, s: 0 }]; else r.no = 0; }]) { const r = copy(res); f(r); if (!op.fightDone(r).err || op.save() !== s0) bad('틀린 방어 시설을 받아들임'); }
         p = op.fightDone(res); if (p.err) { bad(p.err); break; }
@@ -30,7 +32,7 @@ for (const id of ['polunino', 'velikiye']) {
     }
     // 지금의 엔진처럼 obs 를 돌려주지 않아도 받는다
   }
-  if (!n.f || !n.obs || !n.lane || !n.kept || !n.near) bad(id + ' 시험하지 못함 ' + JSON.stringify(n)); console.log(id, `직접 싸운 전투 ${n.f}번, 띠 ${n.obs}개, 길이 난 띠 ${n.lane}개, 옆 거점의 띠 ${n.near}개`);
+  if (!n.f || !n.obs || !n.lane || !n.kept || !n.near || !n.named) bad(id + ' 시험하지 못함 ' + JSON.stringify(n)); console.log(id, `직접 싸운 전투 ${n.f}번, 띠 ${n.obs}개, 길이 난 띠 ${n.lane}개, 옆 거점의 띠 ${n.near}개, 이름을 아는 포병 ${n.named}개`);
 }
 { // 규칙 전의 저장: 끄고 하던 작전을 켜고 이어한다. 하루 지킨 칸, 고치기, 주인이 바뀐 칸
   const D = OPS.polunino; OP.OBS.on = 0; const a = new OP.Op(D, { seed: 5, me: 1 }); for (let t = 0; t < 6; t++) a.advance({ auto: 1 }); OP.OBS.on = 1; const b = new OP.Op(D, { load: a.save() }); b.advance({ auto: 1 }); if (!b.S.obs) bad('옛 저장에 방어 시설이 생기지 않음');

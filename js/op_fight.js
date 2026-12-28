@@ -94,8 +94,8 @@
     // ---- 넘기는 자료. 상태를 바꾸지 않으므로 몇 번을 불러도 같다 ----
     brief() {
       const B = this.S.hold; if (!B || !B.cur) return null; const S = this.S, c = this.again(B), { x, y, s } = c, att = 1 - s, d = this.date(), sup = this.sup(B, att, c.id), f = this.field(x, y, this.turned(c)), now = this.phase;
-      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) o.push({ s, k: (this.d.guns || GUNS)[s][i] }); return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))], T = c.N.map(u => ({ ...form(u, s), near: 1 }));
-      const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120' }] : []; };
+      const guns = (s, n) => { const o = []; for (let i = 0; i < Math.min(3, n); i++) { const k = (this.d.guns || GUNS)[s][i], b = this.battery(s, k, s === att ? c.A : c.D); o.push({ s, k, ...(b ? { n: b } : {}) }); } return o; }, form = (u, s) => ({ id: u.id, n: u.n, s, type: u.type, org: Math.round(u.org), pos: f.at(u.x, u.y), groups: this.groups(u) }), U = [...c.A.map(u => form(u, att)), ...c.D.map(u => form(u, s))], T = c.N.map(u => ({ ...form(u, s), near: 1 }));
+      const own = L => { const s = L[0].s, n = Math.floor(sum(L, u => u.eq.mor12 || 0) / 4); return s && n ? [{ s, k: 'b_120', n: L.slice().sort((a, b) => (b.eq.mor12 || 0) - (a.eq.mor12 || 0))[0].n }] : []; }; // 부대가 스스로 가진 박격포라 그 부대의 이름을 붙인다
       this.waves(U, this.trim(T)); if (c.R) { const u = { ...form(c.R, s), late: LATE }; for (const g of u.groups) g.w = 1; U.push(u); } U.push(...T.filter(u => u.groups.length)); const digs = [0, 1].map(q => q === s ? +S.fort[s][c.id].toFixed(2) : 0);
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
@@ -234,6 +234,8 @@
         for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
       }
     },
+    // 이 전투를 돕는 포병의 이름. 작전 자료(batt)에 사료로 확인한 부대가 있을 때만 준다. g: 이 묶음의 부대가 낀 전투, t: 이 턴부터
+    battery(s, k, L) { const b = (this.d.batt || []).find(b => b.s === s && b.k.includes(k) && this.S.turn >= (b.t || 0) && L.some(u => b.g.some(g => u.g.startsWith(g)))); return b ? b.n : ''; },
     // 명령서의 obs: 다투는 칸과, 옆 거점(near)이 선 칸의 것. 전장이 돌아가면 엔진이 재는 q 의 0(서쪽이나 북쪽 끝)이 반대가 될 수 있어 turnQ 로 맞춘다
     obsOut(c, f, T) {
       const L = [], pos = f.at(c.x, c.y), ids = new Set([c.id, ...c.N.filter(u => T.some(q => q.id === u.id && q.groups.length)).map(u => this.i(u.x, u.y))]);
