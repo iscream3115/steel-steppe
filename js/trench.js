@@ -14,13 +14,13 @@ class Trench {
   shapes(q) {
     const K = TR_K[q.k], S = [];
     if (q.p) for (let i = 0; i + 1 < q.p.length; i++) { const [x, y] = q.p[i], dx = q.p[i + 1][0] - x, dy = q.p[i + 1][1] - y, l = Math.hypot(dx, dy); if (l > .05) S.push({ K, x, y, c: dx / l, s: dy / l, l, f: q.f || 1, m: K.a + K.t + 2 }); }
-    else if (q.k === 'bunk') { const c = Math.cos(q.h), s = Math.sin(q.h); S.push({ K: TR_K.comm, x: q.x + c * DUG.L, y: q.y + s * DUG.L, c, s, l: 1.7, f: 1, m: 2.6 }, { hill: DUG.H[q.lv] * (q.dead ? .6 : 1), x: q.x, y: q.y, c, s, m: 6 }); if (q.dead) S.push({ K: TR_K.cave, x: q.x - c * .3, y: q.y - s * .3, c, s, r: TR_K.cave.r, m: 4 }); }
+    else if (q.k === 'bunk') { const c = Math.cos(q.h), s = Math.sin(q.h); S.push({ K: TR_K.comm, x: q.x + c * DUG.L, y: q.y + s * DUG.L, c, s, l: q.lone ? .4 : 1.7, f: 1, m: 2.6 }, { hill: DUG.H[q.lv] * (q.dead ? .6 : 1), x: q.x, y: q.y, c, s, m: 6 }); if (q.lone) S.push({ K: TR_K.comm, ramp: 1, fan: 1, x: q.x + c * (DUG.L + .8), y: q.y + s * (DUG.L + .8), c, s, l: 2, m: 3.6 }); /* 교통호가 없으면 맨땅에서 내려간다. 비스듬히 오는 병사가 벽에 걸리지 않게 밖으로 벌어진다 */ if (q.dead) S.push({ K: TR_K.cave, x: q.x - c * .3, y: q.y - s * .3, c, s, r: TR_K.cave.r, m: 4 }); }
     else { S.push({ K, x: q.x, y: q.y, c: Math.cos(q.h), s: Math.sin(q.h), r: q.r || K.r, m: (q.r || K.r) + K.t + 2 }); if (q.k === 'at') S.push({ K, ramp: 3.2, x: q.x - Math.cos(q.h) * 1.2, y: q.y - Math.sin(q.h) * 1.2, c: -Math.cos(q.h), s: -Math.sin(q.h), l: 4, m: 3 }); }
     return S;
   }
   static dist(S, x, y, out) {
     const px = x - S.x, py = y - S.y, u = px * S.c + py * S.s, v = py * S.c - px * S.s;
-    if (S.r) { out[1] = u; return Math.hypot(px, py) - S.r - S.K.t; } const e = u < 0 ? -u : u > S.l ? u - S.l : 0, a = S.ramp ? 1 : S.K.a; out[1] = S.ramp ? -1 : v * S.f; out[2] = u; const w = S.K.o ? v + S.K.o * S.f : v; return (e ? Math.hypot(e, w) : Math.abs(w)) - a - S.K.t;
+    if (S.r) { out[1] = u; return Math.hypot(px, py) - S.r - S.K.t; } const e = u < 0 ? -u : u > S.l ? u - S.l : 0, a = S.fan ? lerp(S.K.a, 1.35, clamp(u / S.l, 0, 1)) : S.ramp ? 1 : S.K.a; out[1] = S.ramp ? -1 : v * S.f; out[2] = u; const w = S.K.o ? v + S.K.o * S.f : v; return (e ? Math.hypot(e, w) : Math.abs(w)) - a - S.K.t;
   }
   // 이 자리의 [높이 차이, 흙, 벽, 그늘, 윗모서리까지의 거리]
   probe(x, y, L, out) {
@@ -53,16 +53,19 @@ class Trench {
   // 발판의 모서리 가까이에 있는 점을 모서리로 옮기는 값
   stepAt(L, x, y) { let b = 99, v = 0, B = null; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; v = Trench.q[1] - (S.K.sv || 0); B = S; } } if (!B || !B.K.step || Math.abs(v) > .12) return null; return [B.s * B.f * v, -B.c * B.f * v]; }
   static tw(L, x, y) { let b = 99, t = .16; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; t = S.K.t; } } return t; }
-  // 보이는 것만 고른다. 규칙은 구덩이와 같은 showFort(칸)인데, 한 번 본 마디는 그 시각부터 계속 안다. 다시 보기로 그 앞으로 돌아가면 다시 숨는다
+  // 보이는 것만 고른다. 적의 진지는 UI(js/ui.js 의 Dig.look)가 works.kn 에 적은 '본 시각'을 읽기만 한다. 그래서 전술 지도와 그림이 같고, 저장을 불러와도 남는다
+  // kn 의 모양: 분대 참호는 id 하나, 교통호는 점마다 id:번호(이웃한 두 점을 알아야 그 마디가 보인다), 무기 자리와 엄폐호는 id
+  // UI 의 기록이 없으면 구덩이와 같은 showFort(칸)로 고르고 본 시각을 여기에만 기억한다. 어느 쪽이든 다시 보기로 그 앞으로 돌아가면 다시 숨는다
   list(W, tm) {
-    const see = this.W.showFort, M = this.map, all = !see || see(-1), sn = this.seen, at = (id, x, y) => { if (all) return 1; let t = sn.get(id); if (t !== undefined && t <= tm) return 1; if (see(M.ci(x, y))) { sn.set(id, tm); return 1; } return 0; }, L = [], end = {};
+    const see = this.W.showFort, M = this.map, all = !see || see(-1), K = typeof Dig !== 'undefined' && Dig.look ? W.kn || {} : null, sn = this.seen, at = (id, x, y) => { if (all) return 1; if (K) return K[id] <= tm; const t = sn.get(id); if (t <= tm) return 1; if (see(M.ci(x, y))) { sn.set(id, tm); return 1; } return 0; }, L = [], end = {};
+    const seg = (t, P, i) => K && !all ? t.k === 'fire' ? at(t.id) : at(t.id + ':' + i) && at(t.id + ':' + (i + 1)) : at(t.id + ':' + i, (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2) || !all && (at(t.id + ':' + i, ...P[i]) || at(t.id + ':' + i, ...P[i + 1]));
     for (const t of W.T) if (t.k === 'comm') { const n = t.p.length; end[t.b] = [t.p[n - 2], t.id + ':' + (n - 2)]; }
     for (const t of W.T) {
       let P = t.p, f = 1; const n = P.length; if (t.k === 'fire') { const dx = P[n - 1][0] - P[0][0], dy = P[n - 1][1] - P[0][1]; f = -dy * Math.cos(t.h) + dx * Math.sin(t.h) > 0 ? 1 : -1; } else { const [ax, ay] = P[n - 2], [bx, by] = P[n - 1], l = Math.hypot(bx - ax, by - ay), q = Math.max(.2, l - DUG.L - 1) / l; P = P.slice(0, -1).concat([[lerp(ax, bx, q), lerp(ay, by, q)]]); } // 교통호는 엄폐호의 입구에서 끝난다
-      for (let i = 0, a = -1; i < n; i++) { const v = i < n - 1 && (at(t.id + ':' + i, (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2) || !all && (at(t.id + ':' + i, ...P[i]) || at(t.id + ':' + i, ...P[i + 1]))); if (v && a < 0) a = i; if (!v && a >= 0) { L.push({ id: t.id + ':' + a + '-' + i, k: t.k, p: P.slice(a, i + 1), f }); a = -1; } }
+      for (let i = 0, a = -1; i < n; i++) { const v = i < n - 1 && seg(t, P, i); if (v && a < 0) a = i; if (!v && a >= 0) { L.push({ id: t.id + ':' + a + '-' + i, k: t.k, p: P.slice(a, i + 1), f }); a = -1; } }
     }
     for (const q of W.N) if (at(q.id, q.x, q.y)) L.push(q);
-    for (const d of W.D) { const e = end[d.id]; if (!at(d.id, d.x, d.y) && !(e && sn.get(e[1]) <= tm)) continue; const dead = d.st === 1 && !(d.t > tm); L.push({ id: d.id + (dead ? 'x' : ''), k: 'bunk', x: d.x, y: d.y, h: e ? Math.atan2(e[0][1] - d.y, e[0][0] - d.x) : d.h, lv: d.lv, dead }); }
+    for (const d of W.D) { const e = end[d.id]; if (!at(d.id, d.x, d.y) && !(!K && e && sn.get(e[1]) <= tm)) continue; const dead = d.st === 1 && !(d.t > tm); L.push({ id: d.id + (dead ? 'x' : ''), k: 'bunk', x: d.x, y: d.y, h: e ? Math.atan2(e[0][1] - d.y, e[0][0] - d.x) : d.h, lv: d.lv, dead, lone: !e }); }
     return L;
   }
   update(sim, tm) {
@@ -84,8 +87,8 @@ class Trench {
   }
   // 참호 안에서 옮기는 병사는 발판 뒤의 깊은 바닥으로 걷는다. 가운데 선에서 뒤로 옮길 값
   walk(x, y) { const L = this.near(x, y); if (!L) return null; let b = 0, B = null; for (const S of L) if (!S.hill) { const e = Trench.dist(S, x, y, Trench.q); if (e < b) { b = e; B = S; } } return B && B.K.step ? [B.s * B.f * .36, -B.c * B.f * .36] : null; }
-  // 교통호를 따라 엄폐호의 덮개 밑으로 들어간 자리인가
-  under(x, y) { const W = this.sim && this.sim.works; if (!W || !this.near(x, y)) return false; for (const d of W.D) if (d.st !== 1 && Math.hypot(x - d.x, y - d.y) < DUG.L - .1) { const q = this.sim.wksLoc(x, y, .5); return !!q && q.g.t.b === d.id; } return false; }
+  // 엄폐호의 덮개 밑으로 들어간 자리인가. 교통호가 없는 엄폐호(본부와 관측반)는 입구에서 가운데까지의 곧은 길로 가린다
+  under(x, y) { const W = this.sim && this.sim.works; if (!W || !this.near(x, y)) return false; for (const d of W.D) if (d.st !== 1 && Math.hypot(x - d.x, y - d.y) < DUG.L - .1) { if (!W.T.some(t => t.b === d.id)) { const c = Math.cos(d.h), s = Math.sin(d.h), u = (x - d.x) * c + (y - d.y) * s; if (u > -.4 && Math.abs((y - d.y) * c - (x - d.x) * s) < .6) return true; continue; } const q = this.sim.wksLoc(x, y, .5); return !!q && q.g.t.b === d.id; } return false; }
   // 참호 위에 심긴 덤불과 키 큰 풀, 밀을 감추고, 참호가 사라지면 되돌린다
   clear() {
     for (const [B, i, d] of this.cut || []) { B.d.set(d, i * 16); B.dirty = 1; } for (const h of this.tr || []) if (h.p[6]) this.R.grove.show(h, 1); this.cut = []; this.tr = []; if (!this.on) return;
