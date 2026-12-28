@@ -197,7 +197,7 @@ class Commander {
     let tx, ty;
     if (D <= step + 15) { const p = this.bestPos(o.x, o.y, 28, (x, y) => m.cover(x, y) + r.range(0, .3), 'inf', 0, 20); if (!p) return; [tx, ty] = p; }
     else {
-      const full = m.path(u.x, u.y, o.x, o.y, 'inf', risk); if (!full) return; let q = step, px = u.x, py = u.y; tx = o.x; ty = o.y;
+      const full = m.path(u.x, u.y, o.x, o.y, 'inf', sim.obsRisk(u, risk)); if (!full) return; let q = step, px = u.x, py = u.y; tx = o.x; ty = o.y;
       for (const w of full) { const l = dist2d(px, py, w[0], w[1]); if (l >= q) { tx = lerp(px, w[0], q / l); ty = lerp(py, w[1], q / l); break; } q -= l; [px, py] = w; }
       const p = this.bestPos(tx, ty, 24, (x, y) => m.cover(x, y) * 1.4 + m.conceal(x, y) - (this.dg ? this.dg(x, y) * .3 : 0) - dist2d(x, y, tx, ty) * .01, 'inf', 0, 22); if (p) [tx, ty] = p;
     }

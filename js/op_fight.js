@@ -100,7 +100,7 @@
       return {
         v: 1, op: S.id, no: c.id + ':' + S.turn + ':' + B.cur.no, me: S.me, att, turns: 45, cap: CAP, ...(B.cur.stop ? { stop: B.cur.stop } : {}),
         date: { y: d.y, m: d.m, d: d.d, p: now }, weather: now === 3 ? 'night' : this.see() < .6 ? 'fog' : now === 0 ? 'dawn' : this.d.season === 'winter' ? 'overcast' : this.mud >= 1 ? 'rain' : 'overcast', season: this.d.season || 'summer', mud: this.mud,
-        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, ...(B.cur.obs ? { obs: this.obsOut(c, f) } : {}), arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
+        field: f.data, goal: { n: this.place(x, y), pos: f.at(x, y), r: 120 }, dig: digs, ...(this.d.back ? { back: this.back(c.D).map(p => f.at(...p)) } : {}), units: U, ...(B.cur.obs ? { obs: this.obsOut(c, f, T) } : {}), arty: [...guns(att, sup), ...own(c.A), ...guns(s, c.da), ...own(c.D)],
         seen: this.known(S.me).filter(e => U.some(u => u.id === e.id && !u.late)).map(e => ({ id: e.id, lv: e.lv }))
       };
     },
@@ -162,7 +162,7 @@
       return M.size ? '넘기지 않은 부대 ' + [...M.keys()][0] : '';
     },
     fightDone(R) {
-      const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R) || this.obsCheck(o, R); if (e) return bad(e); this.obsIn(R);
+      const S = this.S, B = S.hold; if (!B || !B.cur) return bad('벌어진 전투가 없다'); const o = this.brief(), e = this.fightCheck(o, R) || this.obsCheck(o, R); if (e) return bad(e); this.obsIn(o, R);
       const c = this.again(B), att = 1 - c.s, own = R.own < 0 ? c.s : R.own, M = new Map(R.units.map(r => [r.id, r])), U = [], a0 = B.rep.loss.slice(), lost = [0, 0], late = [];
       for (const q of o.units) {
         const u = this.unit(q.id), r = u.ro, eq0 = { ...u.eq }, held = q.near || own === u.s, sent = q.groups.flatMap(g => g.u); let dead = 0, out = 0, used = 0, in_ = 0;
@@ -195,7 +195,7 @@
   // on 이 0이면 상태도 명령서도 예전과 똑같다. 자동 판정에는 쓰지 않는다: 참호 fort 가 이미 진지 전체의 단단함을 나타낸다
   // G: 등급마다 철조망의 줄 수와 정면 1m의 지뢰 수. 사용자가 정한 기준이고 수는 추정이다. 1은 하루 이틀, 2는 몇 주, 3은 이름난 거점
   // 턴이 지나 저절로 오르는 것은 1등급까지다: 하루 지키면 철조망 한 줄, 이틀이면 두 줄. 대전차 지뢰는 길이 있는 칸에만 놓는다
-  const OBS = { on: 0, G: [{}, { wire: 1, at: .2 }, { wire: 2, at: .5, ap: .5 }, { wire: 3, at: 1, ap: 1 }], LANE: [1.5, 3], most: 6, gaps: 16 }, SIDE = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+  const OBS = { on: 1, G: [{}, { wire: 1, at: .2 }, { wire: 2, at: .5, ap: .5 }, { wire: 3, at: 1, ap: 1 }], LANE: [1.5, 3], most: 6, gaps: 16 }, SIDE = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
   const spot = (i, k, n) => { let h = (i * 73856093 ^ k.charCodeAt(0) * 19349663 ^ n * 83492791) >>> 0; h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0; return ((h ^ h >>> 16) >>> 0) % 1000 / 1000; }; // 작전의 난수를 쓰지 않는 자리 정하기
   OP.OBS = OBS;
   Object.assign(Op.prototype, {
@@ -230,13 +230,18 @@
       for (const k in O) {
         const [a, b] = SIDE[k], A = c.A.filter(u => u.x === c.x + a && u.y === c.y + b && (u.prep > 0 || R && att === R[0] && this.S.turn <= R[1])); if (!A.length) continue;
         const veh = sum(A, u => sum(Object.keys(u.eq).filter(q => EQ[q].v), q => u.eq[q])), t = Math.min(OBS.most, Math.ceil(veh / 5)), f = Math.min(OBS.most - t, sum(A.filter(u => u.type !== 'tank'), u => u.sz === 1 ? 1 : u.sz === 2 ? 3 : 9)), n = t + f;
-        for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; o.gap.push({ q: +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w: car ? W[1] : W[0], s: att, kn: 0 }); } o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
+        for (const e in O[k]) { const o = O[k][e]; if (o.s === att) continue; o.kn = 1; for (let j = 0; j < n; j++) { const car = Math.floor((j + 1) * t / n) > Math.floor(j * t / n); if (e === 'at' && !car) continue; const q = +((j + .3 + .4 * spot(c.id, k, j + 1)) / n).toFixed(3), w = car ? W[1] : W[0]; if (!o.gap.some(g => g.s === att && g.w >= w && Math.abs(g.q - q) < .02)) o.gap.push({ q, w, s: att, kn: 0 }); } // 지난 공격 때 낸 길은 다시 쓴다 o.gap = o.gap.slice(0, 1).concat(o.gap.slice(1).slice(1 - OBS.gaps)); }
       }
     },
-    // 명령서의 obs. 지금은 다투는 칸의 것만 보낸다
-    obsOut(c, f) { const O = this.S.obs[c.id] || {}, L = []; for (const k in O) for (const e in O[k]) { const o = O[k][e]; L.push({ id: `${c.id}/${k}/${e}`, k: e, s: o.s, front: f.at(c.x + SIDE[k][0], c.y + SIDE[k][1]), ...(e === 'wire' ? { n: o.n } : { d: o.d }), left: o.left, gap: o.gap.map(g => ({ ...g })), kn: o.kn }); } return L; },
+    // 명령서의 obs: 다투는 칸과, 옆 거점(near)이 선 칸의 것. 전장이 돌아가면 엔진이 재는 q 의 0(서쪽이나 북쪽 끝)이 반대가 될 수 있어 turnQ 로 맞춘다
+    obsOut(c, f, T) {
+      const L = [], pos = f.at(c.x, c.y), ids = new Set([c.id, ...c.N.filter(u => T.some(q => q.id === u.id && q.groups.length)).map(u => this.i(u.x, u.y))]);
+      for (const i of ids) { const O = this.S.obs[i] || {}, [x, y] = this.xy(i), at = i === c.id ? pos : f.at(x, y); for (const k in O) for (const e in O[k]) { const o = O[k][e], front = f.at(x + SIDE[k][0], y + SIDE[k][1]); L.push({ id: `${i}/${k}/${e}`, k: e, s: o.s, pos: at, front, ...(e === 'wire' ? { n: o.n } : { d: o.d }), left: o.left, gap: this.turnQ(o.gap, k, at, front), kn: o.kn }); } }
+      return L;
+    },
+    turnQ(G, k, a, b) { const now = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? b[0] > a[0] : b[1] < a[1], flip = now !== (k === 'n' || k === 'e'); return G.map(g => ({ ...g, q: +(flip ? 1 - g.q : g.q).toFixed(3) })); },
     obsCheck(o, R) { const M = new Set((o.obs || []).map(e => e.id)), one = v => v >= 0 && v <= 1; for (const e of R.obs || []) if (!M.delete(e.id) || !one(e.left) || !Array.isArray(e.gap) || e.gap.some(g => !one(g.q) || !(g.w > 0) || g.s !== 0 && g.s !== 1)) return '방어 시설 ' + e.id; return ''; },
-    obsIn(R) { for (const e of R.obs || []) { const [i, k, t] = e.id.split('/'), o = this.S.obs[i][k][t]; o.left = Math.min(o.left, +e.left.toFixed(2)); o.kn = o.kn || e.kn ? 1 : 0; o.gap = e.gap.slice().sort((a, b) => b.w - a.w).slice(0, OBS.gaps).map(g => ({ q: +g.q.toFixed(3), w: +g.w.toFixed(1), s: g.s, kn: g.kn ? 1 : 0 })); } }
+    obsIn(q, R) { const M = new Map((q.obs || []).map(e => [e.id, e])); for (const e of R.obs || []) { const [i, k, t] = e.id.split('/'), o = this.S.obs[i][k][t], w = M.get(e.id); o.left = Math.min(o.left, +e.left.toFixed(2)); o.kn = o.kn || e.kn ? 1 : 0; o.gap = this.turnQ(e.gap, k, w.pos, w.front).sort((a, b) => b.w - a.w).slice(0, OBS.gaps).map(g => ({ q: g.q, w: +g.w.toFixed(1), s: g.s, kn: g.kn ? 1 : 0 })); } }
   });
   // 선분과 다각형을 네모 안으로 자른다
   function cutLine(a, b, lo, hi) { let t0 = 0, t1 = 1; for (const i of [0, 1]) { const d = b[i] - a[i]; if (Math.abs(d) < 1e-9) { if (a[i] < lo || a[i] > hi) return null; continue; } let p = (lo - a[i]) / d, q = (hi - a[i]) / d; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); } if (t0 >= t1) return null; const at = t => t === 0 ? a : t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [at(t0), at(t1)]; }
