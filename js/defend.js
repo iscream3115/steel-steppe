@@ -12,6 +12,7 @@ const DEF = { small: 200, // 이보다 적은 수비대는 펴지 않고 목표�
   keep: 55, // 길을 막고 선 전차에 적 보병이 이만큼 다가오면 뚫린 것으로 친다
   screen: 12, // 앞줄이 그 전차보다 앞에 서는 거리
   side: 230, // 옆 거점의 부대가 자기 칸 가운데에서 떨어져 서는 거리
+  hold: [140, 200], // 숨어서 기다리다가 쏘기 시작하는 거리: [소총분대, 기관총]
   trp: [230, 330], reg: 45 }; // 미리 잡은 사격 구역: 목표에서의 거리, 이 안의 요청은 시사 없이 바로 쏜다(m)
 Object.assign(Commander.prototype, {
   // 적이 들어오는 쪽들 [{ a 방향, w 그쪽에서 오는 작전 부대의 비율 }]
@@ -38,6 +39,7 @@ Object.assign(Commander.prototype, {
     const men = sim.units.reduce((a, u) => a + (u.s === this.s && !sim.fixed(u) && !sim.groups[u.g].rsv ? u.men.length : 0), 0), rifle = groups.filter(g => U(g).some(u => PLACE(D(u)) === 'sq')), full = rifle.filter(g => sim.cfg.order || U(g).reduce((a, u) => a + u.men.length, 0) > 20), sm = (sim.cfg.order ? men < DEF.small : full.length < 3) ? 1 : 0, kin = (a, r) => [clamp(o.x + Math.cos(a) * r, z0 + 6, z1 - 6), clamp(o.y + Math.sin(a) * r, 8, m.H - 8)];
     const nr = sm || rifle.length < 3 ? 0 : Math.max(1, Math.round(rifle.length * DEF.res)), res = nr ? full.slice(-nr) : [], line = rifle.filter(g => !res.includes(g));
     for (const f of F) f.L = []; for (const g of line) F.reduce((b, f) => f.w * (line.length + 1) - f.L.length > b.w * (line.length + 1) - b.L.length + 1e-9 ? f : b).L.push(g);
+    if (sim.cfg.order && !sm) for (const g of groups) g.hf = 1; // 숨어서 기다리는 수비대
     const span = Math.min(2.4, TAU / F.length * .9); // 한 쪽이 맡는 활의 각도
     const KV = !at && !sim.cfg.order && sim.units.find(u => u.s === this.s && u.keep); // 길을 막고 선 전차가 있으면 앞줄은 그 앞에 서서 공병을 막는다
     for (const f of F) { f.n = Math.min(DEF.row, Math.ceil(f.L.length * .7), Math.max(1, Math.floor(span * 185 / DEF.gap[sm]))); f.r = Math.max(DEF.line[sm], f.n * DEF.gap[sm] / span); if (KV && f === F[0]) { f.a = Math.atan2(KV.y - o.y, KV.x - o.x); f.r = Math.max(f.r, dist2d(KV.x, KV.y, o.x, o.y) + DEF.screen); } f.h = Math.min(span, Math.max(1, f.n) * DEF.gap[sm] / f.r) / 2; f.pts = []; for (const q of [70, 130, 200, 280]) for (const t of [-.8, -.3, .3, .8]) f.pts.push(kin2(o, f.a + t * f.h, f.r + q, m)); f.way = this.route(f, o); }
@@ -61,7 +63,7 @@ Object.assign(Commander.prototype, {
       for (const u of U(g)) {
         const d = D(u), k = PLACE(d);
         if (c) put(u, c, 48, null, [0, 1.5, 1], F[0].a);
-        else if (k === 'mg') { const [f, q, i] = next('mg'), a = f.a + q * f.h * (i > 1 ? .35 : .85), x = [70, 130, 200, 280].flatMap(r => [.1, .5, .9].map(t => kin2(o, f.a - q * f.h * t, f.r + r, m))), t = kin2(o, f.a - q * f.h * .5, f.r + 150, m), b = kin(a, f.r - 14); put(u, b, 45, x, [3, 1.3, .9], Math.atan2(t[1] - b[1], t[0] - b[0])); } // 반대쪽 절반의 앞을 비스듬히
+        else if (k === 'mg') { const [f, q, i] = next('mg'), a = f.a + q * f.h * (i > 1 ? .35 : .85), x = (sim.obs ? [35, 70, 130, 200] : [70, 130, 200, 280]).flatMap(r => [.1, .5, .9].map(t => kin2(o, f.a - q * f.h * t, f.r + r, m))), t = kin2(o, f.a - q * f.h * .5, f.r + 150, m), b = kin(a, f.r - 14); put(u, b, 45, x, [3, 1.3, .9], Math.atan2(t[1] - b[1], t[0] - b[0])); } // 반대쪽 절반의 앞을 비스듬히
         else if (k === 'gun') { const [f, q] = next('gun'), P = f.way.length ? f.way : f.pts, b = kin(f.a + q * f.h * .7, f.r - 25), t = P[P.length >> 1]; put(u, b, 95, P, [3, 1, 1.5], Math.atan2(t[1] - b[1], t[0] - b[0])); }
         else if (k === 'fo') { const [f] = next('fo'); put(u, kin(f.a, f.r - 20), 80, f.pts, [3.2, 1, 1.2], f.a); }
         else if (k === 'veh') put(u, kin(rear, 60), 70, F[0].pts, [.8, .2, 1], F[0].a);
@@ -109,7 +111,11 @@ Object.assign(Commander.prototype, {
   // 전차를 막을 수 없는 보병은 쏘아서 자리를 드러내지 않는다. 숨어서 전차를 보내고, 보병이 140m 안에 오면 쏜다(sim.pickTargets)
   duck(u, E) {
     const d = this.sim.D(u); if (!this.sim.cfg.order || d.mort || u.cls !== 'inf' || u.wk) return; const near = (k, r) => E.some(e => (e.cls === 'veh') === k && e.r < 60 && dist2d(e.x, e.y, u.x, u.y) < r);
-    u.hide = !d.at && near(true, DEF.tank) && !near(false, 140) ? 2 : 0;
+    u.hide = !d.at && near(true, DEF.tank) && !near(false, 140) ? 2 : 0; if (!u.hide) this.wait(u, d, near);
+  },
+  // 사격 군기(작은 거점은 빼고. 재 보니 열세인 거점에는 도움이 되지 않았다): 쏘아서 자리를 드러내면 박격포가 떨어진다. 참호에 숨어 있다가 적이 장애물 앞까지 오면 쏜다. 기관총은 조금 더 멀리서 연다
+  wait(u, d, near) {
+    delete u.hd; if (!u.post || d.fo || d.mort || d.at || !this.sim.groups[u.g].hf) return; const r = DEF.hold[PLACE(d) === 'mg' ? 1 : 0]; if (near(false, r)) return; u.hide = 2; u.hd = r;
   },
   // 뚫린 곳을 막는다: 구멍의 안쪽에서 가려진 자리를 잡아 쏘고, 눌린 적이나 보이지 않는 적에게는 다가간다
   plug(u, b, E, us, risk) {
