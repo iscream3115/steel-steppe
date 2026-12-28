@@ -9,7 +9,7 @@
     g_sq41: { m: ['mp40', 'mg34', ...rep('k98', 8)], sq: 1 }, g_pio: { m: ['mp40', 'mp40', 'mg34', ...rep('k98', 6)], sq: 1 }, g_mg: { m: ['hmg34', ...rep('k98', 4)] },
     g_m50: { m: rep('k98', 3) }, g_m81: { m: ['p38', ...rep('k98', 5)] }, g_pak36: { m: ['p38', ...rep('k98', 4)] }, g_pak38: { m: ['p38', ...rep('k98', 4)] }, g_88: { m: ['p38', ...rep('k98', 7)] }, stug3b: { c: 4 },
     s_hq: { m: ['ppsh', 'mosin', 'mosin'] }, s_cohq: { m: ['ppsh', 'ppsh', 'mosin', 'mosin'] }, s_fo: { m: ['ppsh', 'mosin', 'mosin'] },
-    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, kv1: { c: 5 }, t34a: { c: 4 }, t70: { c: 2 }
+    s_sq41: { m: ['svt', 'dp28', ...rep('mosin', 8)], sq: 1 }, s_sap: { m: [...rep('ppsh', 7), 'mosin', 'mosin'], sq: 1 }, s_mg: { m: ['maxim', ...rep('mosin', 4)] }, s_m50: { m: rep('mosin', 2) }, s_m82: { m: rep('mosin', 5) }, s_45: { m: rep('mosin', 5) }, kv1: { c: 5 }, t34a: { c: 4 }, t70: { c: 2 }
   };
   // NEAR: 사격으로 돕는 옆 거점의 전투 부대 수 한도. LATE: 옆 칸의 예비가 들어오는 시각(분). STOP: 공격 쪽의 뒤 물결이 모두 들어온 뒤에 병사의 이만큼을 잃었으면 공격을 그친다. 셋 다 사료가 아니라 재서 정한 추정이다 (research/battle-flow.md)
   // 작전의 화기 하나가 전투의 어느 부대인가. 여기에 없는 7.5cm 보병포와 76mm 연대포는 아직 전투에 나오지 않는다. 120mm 박격포는 4문마다 지도 밖 포병 한 포대로 보낸다
@@ -22,18 +22,20 @@
     // ---- 명단: u.ro = { men 맞춘 병력, rear 후방 인원, n 다음 번호, L: [{ id, k 부대 종류, q 작전 화기, xp, n 다음 병사 번호, m: [[번호, 무기]], c 승무원, b 고장 }] } ----
     // 처음 싸울 때 만들고, 그 뒤 자동 판정이나 편성으로 바뀐 병력과 화기에 맞춘다. 늘 앞줄 + 후방 = u.men 이다
     enlist(u) {
-      const r = u.ro = u.ro || { men: u.men, rear: u.men, n: 0, L: [] }, T = TEAM[u.s], arm = ARM[u.s], fresh = new Set();
+      const q0 = u.ro ? null : this.d.units.find(q => q.id === u.id), r = u.ro = u.ro || { men: u.men, rear: u.men, n: 0, L: [], ...(q0 && q0.sap ? { sp: q0.sap } : {}) }, T = TEAM[u.s], arm = ARM[u.s], fresh = new Set();
       const make = (k, q) => { const e = { id: `${u.id}.${++r.n}`, k, q, xp: this.vet(u) }; if (KIT[k].c) { e.c = 0; } else { e.m = []; e.n = 0; } r.L.push(e); fresh.add(e); return e; };
       const drop = e => { r.rear += live(e); r.L.splice(r.L.indexOf(e), 1); };
       // 그동안의 손실은 대부분 앞줄에서 난다
       const d = r.men - u.men; if (d > 0) { const F = front(r), f = Math.min(F, Math.max(d - r.rear, Math.round(d * .9))); this.fell(r.L, f); r.rear -= d - f; } else r.rear -= d;
       r.men = u.men;
       for (const k in T) {
-        const V = EQ[k].v, want = u.eq[k] || 0, on = () => r.L.filter(e => e.q === k && !e.b); let L = on().sort((a, b) => live(a) - live(b)), out = L.length - want;
+        const size = e => live(e) + (e.k === 's_sap' ? 1.5 : 0), V = EQ[k].v, want = u.eq[k] || 0, on = () => r.L.filter(e => e.q === k && !e.b); let L = on().sort((a, b) => size(a) - size(b)), out = L.length - want;
         for (const e of L) { if (out-- <= 0) break; if (V && r.L.filter(q => q.q === k && q.b).length < (u.broke[k] || 0)) e.b = 1; else drop(e); }
         for (let n = want - on().length; n > 0; n--) {
           const fix = V ? r.L.find(e => e.q === k && e.b) : GUNW[k] && r.L.filter(e => KIT[e.k].sq && !e.q).sort((a, b) => live(b) - live(a))[0]; if (fix) { fix.b = 0; fix.q = k; continue; }
-          let kit = T[k]; if (k === 'mg34') { if (u.type === 'eng') kit = 'g_pio'; else if (r.L.filter(e => e.k === 'g_mg').length < Math.round(want * (u.sz > 1 ? .3 : .18))) kit = 'g_mg'; } make(kit, k);
+          let kit = T[k]; if (k === 'mg34') { if (u.type === 'eng') kit = 'g_pio'; else if (r.L.filter(e => e.k === 'g_mg').length < Math.round(want * (u.sz > 1 ? .3 : .18))) kit = 'g_mg'; }
+          if (k === 'dp' && r.sp > 0) { kit = 's_sap'; r.sp--; } // 공병분대는 새로 더하지 않고 소총분대 하나를 대신한다. 처음 짤 때만 만들고, 잃으면 다시 생기지 않는다
+          make(kit, k);
         }
         if (V) for (let L = r.L.filter(e => e.q === k && e.b), n = L.length - (u.broke[k] || 0); n > 0; n--) drop(L.pop());
       }

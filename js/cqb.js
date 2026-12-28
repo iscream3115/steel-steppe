@@ -86,9 +86,9 @@ Object.assign(Sim.prototype, {
   cqb(u) {
     const t = this.t, M = this.map, r = this.rng; if ((this.tick + u.id) % 5 === 0 || u.cq === undefined) { u.cq = 0; for (const e of this.units) if (e.s !== u.s && e.men.length && e.st < ST.SURR && Math.abs(e.x - u.x) < 32 && Math.abs(e.y - u.y) < 32) { u.cq = 1; break; } } if (!u.cq) return;
     // 건물 안은 칸막이벽 때문에 방 하나(6.5m)쯤만 서로 보인다
-    const E = []; for (const e of this.units) if (e.s !== u.s && e.men.length && e.st < ST.SURR && Math.abs(e.x - u.x) < 40 && Math.abs(e.y - u.y) < 40) e.men.forEach((q, j) => { if (q.ok) E.push([e, j, q, M.inB(q.x, q.y)]); }); const hit = new Set();
+    const E = []; for (const e of this.units) if (e.s !== u.s && e.men.length && e.st < ST.SURR && Math.abs(e.x - u.x) < 40 && Math.abs(e.y - u.y) < 40) e.men.forEach((q, j) => { if (q.ok && q.du !== 2) E.push([e, j, q, M.inB(q.x, q.y)]); }); const hit = new Set();
     for (let i = 0; i < u.men.length; i++) {
-      const m = u.men[i]; if (!m.ok || m.wu > t) continue; const A = M.inB(m.x, m.y); let b = null, d = A ? 6.5 : 3.2; for (const e of E) { if (e[3] !== A || !e[2].ok) continue; const dx = Math.abs(e[2].x - m.x); if (dx > d || Math.abs((e[2].z || 0) - (m.z || 0)) > 1.3) continue; const q = Math.hypot(dx, e[2].y - m.y); if (q < d) { d = q; b = e; } }
+      const m = u.men[i]; if (!m.ok || m.wu > t || m.du === 2) continue; const A = M.inB(m.x, m.y); let b = null, d = A ? 6.5 : 3.2; for (const e of E) { if (e[3] !== A || !e[2].ok) continue; const dx = Math.abs(e[2].x - m.x); if (dx > d || Math.abs((e[2].z || 0) - (m.z || 0)) > 1.3) continue; const q = Math.hypot(dx, e[2].y - m.y); if (q < d) { d = q; b = e; } }
       if (!b) { if (m.qE !== undefined && t - m.qS > 1.5) delete m.qE; continue; }
       const [e, j, q] = b, w = SA[m.w], xp = u.xp, dir = Math.atan2(q.y - m.y, q.x - m.x), an = Math.abs(angDiff(m.h, dir)), key = e.id * 32 + j, z3 = (m.z || 0) / 3, st = Math.abs(z3 - Math.round(z3)) > .01; hit.add(key);
       if (m.qE === undefined) m.qT = Math.max(m.qT || 0, t + Math.max(.15, .4 + .4 * an + ((m.v || 0) > 1 ? .25 : 0) + (u.supp > 80 ? 1.4 : u.supp > 55 ? .9 : u.supp > 28 ? .35 : 0) + (st ? .35 : 0) - xp * .08 + r.range(0, .4))); else if (m.qE !== key) m.qT = Math.max(m.qT, t + .25);
