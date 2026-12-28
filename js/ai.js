@@ -150,6 +150,7 @@ class Commander {
     if (u.bd) return; if (u.rw > sim.t && !(u.fe === 2 && !u.lt || u.cls === 'inf')) { if (u.pax.length ? !u.pax.some(i => sim.units[i].bd) : !sim.units.some(q => q.s === u.s && sim.alive(q) && q.orders[0] && q.orders[0].k === 'mount' && q.orders[0].tid === u.id)) u.rw = 0; else if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 300)) return; } else if (u.rw > sim.t && !E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380)) return;
     if (u.orders[0] && u.orders[0].k === 'mount') { const c = sim.units[u.orders[0].tid]; if (!E.some(e => dist2d(e.x, e.y, u.x, u.y) < 380) && c && sim.alive(c) && c.spd < 2) return; sim.clear(u); }
     if (u.supp > 45 && u.cls === 'inf' && !hold && !u.as && u.st < ST.PANIC && !u.keep && u.orders[0] && ['quick', 'fast'].includes(u.orders[0].k) && D > 60) sim.clear(u); // 사격 속으로 기어가지 않는다. 엎드려 맞서 쏘고, 뜸해지면 다시 나아간다
+    if (this.ln && u.cls !== 'veh') risk = this.ln.rk; // 지원 조와 끄는 포도 난 길로 간다
     if (this.ln && !hold && this.ln.J.some(j => j.u === u.id)) { if (u.cls === 'inf') { this.eyeing(u, E); this.prep(u, E, D); } return; } // 길을 내는 부대는 그대로 두고, 앞을 내다보는 적을 누른다
     if (u.supp > 45 || u.immob || u.keep) return;
     if (u.tf && u.tf.exp && sim.t > u.tf.exp) u.tf = null;
@@ -199,7 +200,7 @@ class Commander {
     if (!counter && this.halt(u, i, us, near, D) || !counter && this.prep(u, E, D)) return;
     if (!B && d.hq && i === 0 && us.length > 1 && D < 90) return;
     if (u.fat > 65) return;
-    if (this.ln) risk = this.ln.rk; let step = near > 600 && sim.cfg.big ? 300 : near > 350 ? 170 : near > 140 ? 85 : 48;
+    let step = near > 600 && sim.cfg.big ? 300 : near > 350 ? 170 : near > 140 ? 85 : 48;
     let tx, ty; if (this.ln && this.ln.J.length) { const a = this.await(u, m.path(u.x, u.y, o.x, o.y, 'inf', sim.obsRisk(u, risk))); if (a < 15) { if (m.cover(u.x, u.y) < .15 && !u.orders.length) sim.seekCover(u, 25); return; } step = Math.min(step, a); }
     if (D <= step + 15) { const p = this.bestPos(o.x, o.y, 28, (x, y) => m.cover(x, y) + r.range(0, .3), 'inf', 0, 20); if (!p) return; [tx, ty] = p; }
     else {
