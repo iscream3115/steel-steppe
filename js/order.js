@@ -89,6 +89,6 @@ Object.assign(Sim.prototype, {
       if (this.wd && u.s === this.wd.s && !this.fixed(u) && q.st === 'ok' && this.active(u)) { q.st = 'out'; if (d.cls === 'veh' && u.immob) q.veh = 'left'; } // 물러나던 중에 끝났다. 움직이지 못하는 차는 버린다
       q.ammo = ammo; L.push(q);
     }
-    const hl = this.over && this.over.halt; return { v: 1, no: o.no, ...(hl ? { stop: 1 } : {}), own: hl ? 1 - o.att : quit === 0 || quit === 1 ? 1 - quit : this.wd && this.over?.lose === undefined ? 1 - this.wd.s : g.cont && this.over?.lose === undefined ? -1 : g.own, units: L };
+    const hl = this.over && this.over.halt; return { v: 1, no: o.no, ...(hl ? { stop: 1 } : {}), ...(this.obs ? { obs: this.obsResult() } : {}), own: hl ? 1 - o.att : quit === 0 || quit === 1 ? 1 - quit : this.wd && this.over?.lose === undefined ? 1 - this.wd.s : g.cont && this.over?.lose === undefined ? -1 : g.own, units: L };
   }
 });
