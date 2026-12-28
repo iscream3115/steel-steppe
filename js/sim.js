@@ -124,7 +124,7 @@ class Sim {
     const d = this.D(u);
     if (d.mv === 0 && !u.wk || (u.cls === 'veh' && u.immob)) return false;
     x = clamp(x, 3, this.map.W - 3); y = clamp(y, 3, this.map.H - 3);
-    const [px, py] = this.lastPt(u), path = this.wksPath(u, px, py, x, y, this.obsPath(u, px, py, this.map.path(px, py, x, y, this.mvKind(u), this.obsRisk(u, o.risk))));
+    const [px, py] = this.lastPt(u), path = this.wksPath(u, px, py, x, y, this.obsPath(u, px, py, o.path || this.map.path(px, py, x, y, this.mvKind(u), this.obsRisk(u, o.risk))));
     if (!path) return false;
     const e = path[path.length - 1];
     if (!u.orders.length && u.spd < .1) u.delay = this.started ? (u.c2 ? 1.5 : 5) + (4 - u.xp) * (u.c2 ? .8 : 1.8) + this.rng.range(0, 2) : 0;
