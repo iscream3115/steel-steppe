@@ -1445,5 +1445,6 @@ LANGS.en = {
  "엄폐호": "Dugout",
  "기관총과 대전차포 자리": "MG or anti-tank gun pit",
  "거점의 참호는 구덩이와 똑같이 몸을 가려 줍니다. 안에서 옮기는 병사도 가려지므로, 교통호로 다니면 덜 다칩니다. 빼앗은 쪽도 그대로 씁니다.": "Trenches at a strongpoint give the same cover as a foxhole. Men stay covered while moving inside, so communication trenches cost fewer casualties. Whoever captures them can use them too.",
- "포격이 시작되면 분대의 일부가 뒤쪽 엄폐호로 들어갔다가 그치면 돌아옵니다. 엄폐호 안에서는 쏘지 못하고, 큰 포탄을 바로 맞으면 무너집니다.": "When shelling starts, part of a squad goes back to the dugout and returns when it stops. Men inside cannot fire, and a direct hit from a heavy shell can collapse it.",
+ "포격을 받으면 분대의 셋에 둘쯤은 엄폐호로 들어가고 나머지는 참호에서 지켜봅니다. 포격이 멎거나 명령을 받으면 돌아오고, 적이 110m 안에 있으면 들어가지 않습니다. 안에서는 쏘지 못하고, 무거운 포탄에 바로 맞으면 무너질 수 있습니다.": "Under shelling, about two thirds of a squad goes into the dugout while the rest keep watch in the trench. They return when it stops or when given an order, and will not go in with an enemy within 110 m. Men inside cannot fire, and a direct hit from a heavy shell can collapse it.",
+ "방어 시설§명령서": "Defenses",
 };
