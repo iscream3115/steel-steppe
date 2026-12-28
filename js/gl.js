@@ -201,8 +201,10 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (skip && skip(x0 + i * st, y0 + j * st)) continue; const a = j * (nx + 1) + i; ix.push(a, a + 1, a + nx + 1, a + nx + 1, a + 1, a + nx + 2); }
     return this.vmesh(v, ix);
   }
-  // 참호의 조각들. 보이는 구역만
-  drawDug() { if (!this.dugs.length) return; const F = this.planes(this.VP); for (const m of this.dugs) if (!F.some(p => p[0] * m.c[0] + p[1] * m.c[1] + p[2] * m.c[2] + p[3] < -m.c[3])) this.drawT(m); }
+  // 참호의 조각들. 보이는 구역만 그리고, 멀거나 먼 그림자면(lo) 50cm 간격의 성긴 것을 쓴다
+  drawDug(lo) {
+    if (!this.dugs.length) return; const gl = this.gl, F = this.planes(this.VP), e = this.eye; for (const m of this.dugs) { const c = m.c; if (F.some(p => p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -c[3])) continue; const q = lo || this.rf || Math.hypot(c[0] - e[0], c[1] - e[1], c[2] - e[2]) * this.zk > 230; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, q ? m.n1 : m.n0, gl.UNSIGNED_INT, q ? m.n0 * 4 : 0); }
+  }
   vmesh(v, ix, w = 6) {
     const gl = this.gl, vao = gl.createVertexArray(), b = gl.createBuffer(), e = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, v instanceof Float32Array ? v : new Float32Array(v), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, w * 4, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, w * 4, 12); if (w > 6) { gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, w * 4, 24); }
@@ -264,7 +266,7 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
       if (fresh) {
         const D = Math.max(450, R * 1.25), hc = this.hf(fx, fz), M = M4.mul(M4.ortho(R, R, 1, D * 2), M4.look(V3.add([fx, hc, fz], V3.mul(L, D)), [fx, hc, fz], [0, 1, .01])), q = [M[12] * 1024, M[13] * 1024]; M[12] += (Math.round(q[0]) - q[0]) / 1024; M[13] += (Math.round(q[1]) - q[1]) / 1024;
         C[k] = keep ? { key, x: fx, z: fz, R, M } : null; this.SMs.set(M, k * 16); this.sr[k] = R; this.sb[k] = 1 / (D * 2 - 1); this.VP = M; const own = keep && k < 3, x = own ? 0 : X, y = own ? (k - 1) * 2048 : Y; if (own) gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbK);
-        gl.viewport(x, y, 2048, 2048); gl.scissor(x, y, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); this.setU(this.pTerS, tm); this.drawT(this.ter); this.drawDug(); this.setU(this.pObjS, tm); this.drawB(this.stat, sh); if (k) this.grove.draw(tm, L); else this.drawB(Object.values(this.grove.S), 1); if (own) gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+        gl.viewport(x, y, 2048, 2048); gl.scissor(x, y, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); this.setU(this.pTerS, tm); this.drawT(this.ter); this.drawDug(k > 1); this.setU(this.pObjS, tm); this.drawB(this.stat, sh); if (k) this.grove.draw(tm, L); else this.drawB(Object.values(this.grove.S), 1); if (own) gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
       }
       if (k > 2) continue; gl.viewport(X, Y, 2048, 2048); gl.scissor(X, Y, 2048, 2048); this.VP = keep ? C[k].M : this.VP;
       if (keep) { gl.useProgram(this.pKeep.p); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.smK); gl.uniform1i(this.pKeep.u.uD, 4); gl.uniform2i(this.pKeep.u.uO, -X, (k - 1) * 2048 - Y); gl.depthFunc(gl.ALWAYS); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(this.sky0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL); gl.enable(gl.POLYGON_OFFSET_FILL); gl.bindTexture(gl.TEXTURE_2D, null); }
