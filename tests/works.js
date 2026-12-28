@@ -9,9 +9,13 @@ const big = o => { const U = o.units.find(u => u.s === DF); for (let i = 0; i < 
 { // 등급마다의 모양
   const [p] = mk(1), sq = p.units.filter(u => u.s === DF && u.k.includes('sq') && p.active(u) && !p.map.bldAt(u.x, u.y)), wide = u => { const R = u.men.map(m => (m.gx - u.x) * -Math.sin(u.h) + (m.gy - u.y) * Math.cos(u.h)); return Math.max(...R) - Math.min(...R); };
   ok(`1등급: 참호는 없고 분대가 30m 안에 있다 (${Math.max(...sq.map(wide)).toFixed(0)}m)`, !p.works.T.length && !p.works.D.length && sq.length && sq.every(u => wide(u) <= 31));
-  const [s] = mk(2), W = s.works, F = W.T.filter(t => t.k === 'fire'), C = W.T.filter(t => t.k === 'comm'), len = t => s.wksGeo().L.find(g => g.t === t).len; ok(`2등급: 참호 ${F.length}, 교통호 ${C.length}, 엄폐호 ${W.D.length}`, F.length > 0 && C.length === W.D.length && W.D.length > 0);
+  const [s] = mk(2), W = s.works, F = W.T.filter(t => t.k === 'fire'), C = W.T.filter(t => t.k === 'comm'), len = t => s.wksGeo().L.find(g => g.t === t).len; ok(`2등급: 참호 ${F.length}, 교통호 ${C.length}, 엄폐호 ${W.D.length}`, F.length > 0 && C.length > 0);
   ok('엄폐호는 50~100m 뒤에 있고 교통호가 잇는다', C.every(t => { const d = W.D.find(d => d.id === t.b), f = F.find(f => f.id === t.a), e = t.p.at(-1), l = dist(...t.p[0], d.x, d.y); return e[0] === d.x && e[1] === d.y && f.p.some(q => dist(...q, ...t.p[0]) < .1) && l > 49 && l < 101; }));
   ok('건물이나 물에 파지 않는다', W.T.every(t => t.p.every(q => !s.wksBad(...q)))); ok('분대가 참호 안에 선다', s.units.filter(u => u.s === DF && u.men.some(m => m.cv === 1 && s.wksLoc(m.x, m.y, .9))).length >= F.length - 1); ok('무기 자리', W.N.some(n => n.k === 'mg') && W.N.some(n => n.k === 'at'));
+  { // 본부와 관측반
+    const H = s.units.filter(u => u.s === DF && s.wksHQ(u) && u.rk !== 'open' && s.active(u) && !s.fixed(u) && !s.map.bldAt(u.x, u.y)), N = W.D.filter((d, i) => s.wksLone(i)), of = u => N.find(d => dist(d.x, d.y, u.x, u.y) <= WKS.hq[1] + .1); ok(`본부와 관측반 ${H.length}개 가운데 ${H.filter(of).length}개에 자기 엄폐호`, H.length > 0 && H.filter(of).length >= H.length * .7 && N.length + C.length === W.D.length); ok('1등급에는 없다', !p.works.D.length);
+    ok('구덩이와 겹치지 않고 입구가 부대를 본다', N.every(d => s.units.every(e => e.s !== DF || !s.active(e) || e.men.every(m => dist(m.gx, m.gy, d.x, d.y) > 4.9)) && H.some(u => { const a = Math.atan2(u.y - d.y, u.x - d.x) - d.h; return Math.cos(a) > .99; })));
+  }
   const nf = s => s.works.T.filter(t => t.k === 'fire').length, [q] = mk(3, 0, big), [r] = mk(3, 1, big); ok(`사방이면 예비도 참호를 받는다 (${nf(q)} → ${nf(r)})`, nf(r) > nf(q) && r.works.D.every(d => d.lv === 3)); const L = G.Sim.load(s.save()); ok('저장', JSON.stringify(L.works) === JSON.stringify(W) && L.wksGeo().S.length === s.wksGeo().S.length); ok('병력은 그대로', p.mcount === s.mcount && q.mcount === r.mcount);
 }
 // 분대 하나만 남기고 포탄을 떨어뜨린다. n: 떨어뜨릴 수, he: 폭약, at: 참호에서 벗어난 거리
@@ -22,6 +26,19 @@ const shell = (s, u, he = .001, off = 25) => s.blast(u.x + off, u.y, he, 81, -1,
   ok(`포격이 이어지면 들어간다 (${n}명 가운데 ${inn(u)}명, 첫 사람 ${tmax.toFixed(0)}초)`, inn(u) >= 4 && inn(u) <= WKS.cap && tmax < 60); ok('감시병이 둘 넘게 남는다', n - inn(u) - inn(u, 1) >= 2); ok('안에 있는 병사는 화면에 DUG로 적힌다', dug >= 4); ok(`참호를 벗어나지 않고 옮긴다 (벗어난 걸음 ${out})`, out < 5); ok('분대의 자리는 그대로', dist(x, y, u.x, u.y) < 1);
   const L = G.Sim.load(s.save()), v = L.units[u.id]; for (let i = 0; i < 100; i++) { L.step(); s.step(); } ok('저장하고 이어도 같다', JSON.stringify(v.men.map(m => [m.x, m.y, m.du])) === JSON.stringify(u.men.map(m => [m.x, m.y, m.du]))); ok('직격이 아니면 안은 무사하다', live(u) === n);
   for (let i = 0; i < 900; i++) s.step(); ok('그치면 자리로 돌아온다', u.men.every(m => !m.du && dist(m.x, m.y, m.gx, m.gy) < 1.5) && u.sh === undefined);
+}
+// 본부 하나만 남긴다. side: 어느 편의 본부가 쓰는가
+const hq = (works, side) => {
+  const [s] = mk(works), by = d => s.units.find(u => u.s === DF && s.wksHQ(u) && s.active(u) && dist(u.x, u.y, d.x, d.y) < WKS.hq[1] + .1), i = s.works.D.findIndex((d, i) => s.wksLone(i) && by(d)), d = s.works.D[i], h = by(d), u = side === DF ? h : s.units.find(u => u.s === side && s.wksHQ(u));
+  for (const e of s.units) if (e !== u) e.st = ST.GONE; if (u !== h) { u.st = ST.OK; s.place(u, h.x, h.y, h.h); } s.waves = s.updObjs = () => {}; s.missions = []; for (let k = 0; k < 50; k++) s.step(); return [s, u, d, i];
+};
+for (const side of [DF, 1 - DF]) for (const works of [2, 3]) { // 본부의 대피. 적의 본부가 빼앗아도 쓴다
+  const [s, u, d, i] = hq(works, side), n = live(u), tick = k => { while (k--) s.step(); }; for (let k = 0; k < 8; k++) { shell(s, u); tick(50); } ok(`${side === DF ? '' : '빼앗은 '}본부 ${n}명 가운데 ${inn(u)}명이 들어간다 (${works}등급)`, inn(u) === n - 1 && u.sh === i);
+  const L = G.Sim.load(s.save()); for (let k = 0; k < 100; k++) L.step(); tick(100); ok('저장해도 같다', JSON.stringify(L.units[u.id].men) === JSON.stringify(u.men));
+  if (works === 2) { tick(600); ok('그치면 돌아온다', u.men.every(m => !m.du && dist(m.x, m.y, m.gx, m.gy) < 1.5) && u.sh === undefined && live(u) === n); } else { s.blast(d.x, d.y, 1, 82, -1, -1, 1); ok('82mm 직격을 견딘다', !d.st && inn(u) === n - 1); s.blast(d.x, d.y, 6.8, 152, -1, -1, 1); ok('152mm에 무너진다', d.st === 1); }
+}
+{ // 폐허와 본 참호
+  const [s] = mk(2), [x, y] = s.works.T[0].p[2]; ok('폐허가 아닌 자리에 있다', !s.wksBad(x, y)); s.map.t[s.map.ci(x, y)] = 12; ok('폐허에는 놓지 않는다', s.wksBad(x, y)); s.works.kn['t0:1'] = 12.5; ok('본 참호를 저장에 남긴다', G.Sim.load(s.save()).works.kn['t0:1'] === 12.5);
 }
 { // 적이 가까우면
   const [s, u] = lab(); foe(s, u, 80); for (let i = 0; i < 200; i++) { if (i % 50 === 0) shell(s, u); s.step(); } ok('적이 가까우면 들어가지 않는다', !u.men.some(m => m.du)); const [a, b] = lab(); for (let i = 0; i < 700; i++) { if (i % 50 === 0) shell(a, b); a.step(); } const k = inn(b), e = foe(a, b, 90); for (let i = 0; i < 20; i++) a.step(); const k1 = inn(b); for (let i = 0; i < 100; i++) { a.known[DF][e.id] = { x: e.x, y: e.y, seen: a.t, r: 0, lv: 2, q: 1 }; a.step(); } ok(`적이 90m면 포탄이 멎는 대로 나온다 (${k} → ${k1} → ${inn(b)})`, k > 3 && k1 === k && !inn(b)); { const [a, b] = lab(); for (let i = 0; i < 700; i++) { if (i % 50 === 0) shell(a, b); a.step(); } const e = foe(a, b, 50); for (let i = 0; i < 60; i++) { if (i % 20 === 0) shell(a, b); a.known[DF][e.id] = { x: e.x, y: e.y, seen: a.t, r: 0, lv: 2, q: 1 }; a.step(); } ok('50m면 포탄이 떨어져도 나온다', !inn(b)); } const [c, g] = lab(); for (let i = 0; i < 700; i++) { if (i % 50 === 0) shell(c, g); c.step(); } c.order(g, 'quick', g.x + 60, g.y); for (let i = 0; i < 10; i++) c.step(); ok('명령을 받아도 나온다', !inn(g));
