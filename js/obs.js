@@ -1,23 +1,29 @@
 'use strict';
+// 엔진 쪽이다. 겉모습은 js/obst.js(그래픽 팀)가 그린다
 // 방어 시설: 철조망과 지뢰밭. 칸의 지형이 아니라 띠(꺾은선과 깊이)로 다룬다. 규칙과 자료의 모양은 OBSTACLES.md
 // 자료가 없으면(sim.obs가 없으면) 아무 일도 하지 않고 난수도 쓰지 않는다. 장애물의 효과는 양쪽에 같다
 const OBS = { off: { wire: 35, ap: 45, at: 70 }, deep: { ap: 20, at: 20 }, row: 3, // 진지에서 띠의 가운데까지(m), 지뢰밭의 깊이(m), 철조망 한 줄의 깊이(m)
+  bare: 80, cell: 150, // 참호가 없는 칸에서 가운데부터의 거리, 옆 칸에서 진지 고리의 가장 큰 반지름(m)
   climb: [5.5, 10.5], // 한 줄을 넘는 시간(초)
   track: 1.5, foot: .2, // 지뢰를 밟는 폭(m): 전차의 두 궤도, 병사의 발과 걸리는 줄
   see: 250, find: 12, // 철조망이 보이는 거리, 천천히 다가간 공병이 지뢰밭을 알아보는 거리(m)
   cost: { row: 2.5, ap: 12, at: 60, wall: 200 } }; // 길 찾기에서 아는 장애물의 값. 풀밭 한 칸이 1이다
 Object.assign(Sim.prototype, {
   obsInit(L) { this.obs = JSON.parse(JSON.stringify(L)).map((o, i) => ({ ...o, id: o.id ?? 'o' + i, n: o.n || 1, d: o.d || 0, w: o.w || (o.k === 'wire' ? (o.n || 1) * OBS.row : OBS.deep[o.k] || 8), left: o.left ?? 1, gap: o.gap || [], kn: o.kn ? 1 : 0, hit: 0, pop: [] })); },
-  // 막을 쪽(front)만 적힌 띠를 진지 앞에 놓는다. 전투를 시작할 때 부른다
+  // 막을 쪽(front)만 적힌 띠를 진지 앞에 놓는다. 전투를 시작할 때 부른다. 한 칸의 띠는 칸 둘레의 고리를 네 쪽으로 나눈 것이라 이웃한 쪽과 모퉁이에서 이어지고,
+  // 종류가 다른 띠는 같은 고리를 키운 것이라 q가 같으면 한 줄로 늘어선다. q의 0은 서쪽(북·남을 막는 띠)이나 북쪽(서·동을 막는 띠) 끝이다
   obsLay() {
-    const M = this.map; for (const o of this.obs) if (!o.p && o.front && OBS.off[o.k]) {
-      const g = this.objs[0], a = Math.atan2(o.front[1] - g.y, o.front[0] - g.x), c = Math.cos(a), s = Math.sin(a), U = [], P = [];
-      for (const u of this.units) if (u.s === o.s && u.cls !== 'veh' && !u.post2 && this.alive(u) && !this.fixed(u) && u.st !== ST.OFF && u.st !== ST.RIDE) { const x = u.x - g.x, y = u.y - g.y, f = x * c + y * s, l = y * c - x * s; if (f > 0 && Math.abs(l) < f * 5) U.push([l, f]); }
-      if (!U.length) U.push([-30, 60], [30, 60]); const lo = Math.min(...U.map(q => q[0])) - 30, hi = Math.max(...U.map(q => q[0])) + 30, n = Math.ceil((hi - lo) / 15);
-      for (let i = 0; i <= n; i++) { const l = lerp(lo, hi, i / n), f = Math.max(20, ...U.map(q => q[1] - Math.max(0, Math.abs(l - q[0]) - 20) * .5)) + OBS.off[o.k]; P.push([clamp(g.x + c * f - s * l, 6, M.W - 6), clamp(g.y + s * f + c * l, 6, M.H - 6)].map(v => +v.toFixed(1))); }
-      o.p = P.filter((q, i) => !i || dist2d(...q, ...P[i - 1]) > 1);
+    const M = this.map, mid = [M.W / 2, M.H / 2], ring = {}; for (const o of this.obs) if (!o.p && o.front && OBS.off[o.k]) {
+      const c = o.pos || mid, own = dist2d(...c, ...mid) < 60, g = own ? this.objs[0] : { x: c[0], y: c[1] }, dx = o.front[0] - c[0], dy = o.front[1] - c[1], ax = Math.abs(dx) >= Math.abs(dy), a = ax ? dx > 0 ? 0 : Math.PI : dy > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const { R, r } = ring[c + '/' + o.s] ||= this.obsRing(o.s, g, own), k = 1 + OBS.off[o.k] / r, P = []; for (let i = 0; i <= 12; i++) { const h = a + (i / 12 - .5) * Math.PI / 2, f = R(h) * k; P.push([clamp(g.x + Math.cos(h) * f, 6, M.W - 6), clamp(g.y + Math.sin(h) * f, 6, M.H - 6)].map(v => +v.toFixed(1))); }
+      if (ax ? P[0][1] > P[12][1] : P[0][0] > P[12][0]) P.reverse(); o.p = P.filter((q, i) => !i || dist2d(...q, ...P[i - 1]) > 1);
     }
     this._og = null;
+  },
+  // 그 편이 지키는 칸이면 참호를 둘러싼 고리, 빼앗긴 칸에 남은 장애물이면 칸의 가운데에서 정한 거리. R: 방향마다의 반지름, r: 가장 짧은 반지름
+  obsRing(s, g, own) {
+    const U = this.units.filter(u => u.s === s && u.cls !== 'veh' && !u.post2 && this.alive(u) && u.st !== ST.OFF && u.st !== ST.RIDE && (own ? s === this.def && !this.fixed(u) : this.fixed(u) && dist2d(...this.groups[u.g].pos, g.x, g.y) < 60)).map(u => [u.x - g.x, u.y - g.y]);
+    const raw = h => Math.min(own ? 1e9 : OBS.cell, Math.max(40, ...U.map(([x, y]) => x * Math.cos(h) + y * Math.sin(h)))), top = Math.max(...Array.from({ length: 48 }, (_, i) => raw(i * TAU / 48))), lo = U.length ? top * .7 : OBS.bare; return { R: h => U.length ? Math.max(lo, raw(h)) : lo, r: lo };
   },
   // ---- 띠의 기하. q: 선을 따라 잰 거리(m), v: 선에서 벗어난 거리(부호는 어느 쪽인가)
   obsGeo() {
@@ -35,8 +41,8 @@ Object.assign(Sim.prototype, {
   obsLoc(g, x, y) { let b = null, bd = 1e9; const n = g.S.length; for (let i = 0; i < n; i++) { const [ax, ay, cx, cy, l, q0] = g.S[i], px = x - ax, py = y - ay, t = px * cx + py * cy, e = clamp(t, 0, l), v = py * cx - px * cy, d = Math.hypot(px - cx * e, py - cy * e); if (d < bd) { bd = d; b = { q: q0 + e, v: Math.sign(v || 1) * d, out: !i && t < 0 || i === n - 1 && t > l }; } } return b; },
   // 이 자리(q)에 길이 났거나 처음부터 놓이지 않았는가. pad: 길의 가장자리를 봐주는 폭
   obsGap(g, q, pad = 0) { return g.o.gap.find(e => Math.abs(e.q * g.len - q) <= e.w / 2 + pad); },
-  // 철조망은 3m 마디로 끊어진다. 물, 건물에는 없고 길 위의 철조망은 치워 둔다. 화면도 이것으로 그릴 마디를 고른다
-  obsBare(g, q) { const o = g.o; if (o.k === 'wire' && o.left < 1 && hash2(g.i, Math.floor(q / 3), 77) >= o.left) return true; const t = this.map.type(...this.obsAt(g, q, 0)); return t === T.WATER || t === T.BRIDGE || t === T.ICE || t === T.BLDG || t === T.MARSH || o.k === 'wire' && (t === T.ROAD || t === T.PAVED || t === T.RAIL); },
+  // span: 쪽의 일부만 막는 띠. 철조망은 3m 마디로 끊어진다. 물, 건물에는 없고 길 위의 철조망은 치워 둔다. 화면도 이것으로 그릴 마디를 고른다
+  obsBare(g, q) { const o = g.o; if (o.span && (q < o.span[0] * g.len || q > o.span[1] * g.len)) return true; if (o.k === 'wire' && o.left < 1 && hash2(g.i, Math.floor(q / 3), 77) >= o.left) return true; const t = this.map.type(...this.obsAt(g, q, 0)); return t === T.WATER || t === T.BRIDGE || t === T.ICE || t === T.BLDG || t === T.MARSH || o.k === 'wire' && (t === T.ROAD || t === T.PAVED || t === T.RAIL); },
   // 그 편이 아는 장애물. 화면은 이것만 그린다
   obsFor(s) { return (this.obs || []).filter(o => o.s === s || o.kn).map(o => ({ ...o, gap: o.gap.filter(e => e.s === s || e.kn) })); },
   // ---- 길 찾기: 아는 것만 비싸게 셈하고, 아는 길은 비워 둔다. 모르는 지뢰밭은 셈하지 않는다(길이 휘면 드러난다)
@@ -72,7 +78,7 @@ Object.assign(Sim.prototype, {
       if (Math.abs(a.v) < h) { if (on || Math.abs(q - a.q) < e.w / 2 + .6) return this.obsAt(g, q, dir * (h + .8)); continue; } return this.obsAt(g, q, on && dir !== s ? -s * (h + .8) : s * (h + .4)); }
     return null;
   },
-  // ---- 효과. 움직이기 전의 자리와 견준다
+  // ---- 효과. 움직이기 전의 자리와 견준다. 놓은 편도 똑같이 밟는다. 다만 어디인지 알아서 길 찾기가 피한다
   obsUnit(u, x0, y0) {
     if (u.x === x0 && u.y === y0) return; const L = this.obsNear(u.x, u.y); if (!L) return; const veh = u.cls === 'veh', roll = u.cls === 'gun' || this.mvKind(u) === 'whl';
     for (const g of L) {
@@ -80,11 +86,11 @@ Object.assign(Sim.prototype, {
       if (k === 'at') { if (Math.abs(b.v) > o.w / 2 || this.obsGap(g, b.q, .75) || this.obsBare(g, b.q) || !this.rng.chance(1 - Math.exp(-o.d * o.left * OBS.track * dist2d(x0, y0, u.x, u.y) / o.w))) continue; this.obsPop(g, u, u.x, u.y); this.mineTank(u); return; }
       const n = this.obsRow(o, a.v, b.v); if (!n || this.obsGap(g, b.q, veh ? .75 : .4) || this.obsBare(g, b.q)) continue;
       if (roll) { u.x = x0; u.y = y0; u.spd = 0; if (o.s !== u.s) this.obsKnow(o); if (this.t - (u.obT ?? -99) < 20) { u.orders = []; this.txt(u, TR('철조망에 막혔다'), 2); } else this.obsTurn(u); u.obT = this.t; return; }
-      if (veh) { o.gap.push({ q: +(b.q / g.len).toFixed(4), w: 3, s: u.s, kn: 1, t: +this.t.toFixed(1) }); this.ev('cut', { x: u.x, y: u.y, id: o.id }); this._og = null; return; } // 궤도가 눌러 놓은 길은 모두에게 보인다
+      if (veh) { o.gap.push({ q: +(b.q / g.len).toFixed(4), w: 3, s: u.s, kn: 1, t: +this.t.toFixed(1), by: 'tank' }); this.ev('cut', { x: u.x, y: u.y, id: o.id }); this._og = null; return; } // 궤도가 눌러 놓은 길은 모두에게 보인다
       u.wz = +(this.t + n * (OBS.climb[0] + OBS.climb[1]) / 2).toFixed(1);
     }
   },
-  obsRow(o, a, b) { let n = 0; for (let i = 0; i < o.n; i++) { const r = (i - (o.n - 1) / 2) * OBS.row; if (a < r !== b < r) n++; } return n; }, // 이 걸음에 넘은 줄 수
+  obsRow(o, a, b) { let n = 0; for (let i = 0; i < o.n; i++) { const r = (i - (o.n - 1) / 2) * o.w / o.n; if (a < r !== b < r) n++; } return n; }, // 이 걸음에 넘은 줄 수
   obsMen(u, B) {
     const L = this.obsNear(u.x, u.y); if (!L) return;
     for (let i = 0; i < u.men.length; i++) {
@@ -100,7 +106,7 @@ Object.assign(Sim.prototype, {
   },
   // 지뢰 하나가 터졌다. 그 편은 이제 여기가 지뢰밭인 줄 안다
   obsPop(g, u, x, y) { const o = g.o; o.hit++; o.left = +Math.max(0, o.left - 1 / Math.max(1, o.d * g.len)).toFixed(4); o.pop.push([+x.toFixed(1), +y.toFixed(1), +this.t.toFixed(1)]); this.ev('mine', { x, y, at: o.k === 'at' ? 1 : 0, u: u.id }); if (u.s !== o.s) this.obsKnow(o); },
-  obsKnow(o) { if (o.kn) return; o.kn = 1; this._og = null; if (o.k !== 'wire') this.ev('msg', { s: 1 - o.s, m: TR('지뢰밭이다!') }); },
+  obsKnow(o) { if (o.kn) return; o.kn = 1; o.kt = +this.t.toFixed(1); this._og = null; if (o.k !== 'wire') this.ev('msg', { s: 1 - o.s, m: TR('지뢰밭이다!') }); },
   obsTurn(u) { const o = u.orders[0]; if (!o || o.k === 'storm' || !(o.i < o.path.length)) return; const p = this.map.path(u.x, u.y, o.x, o.y, this.mvKind(u), this.obsRisk(u)); if (p) { o.path = this.obsPath(u, u.x, u.y, p); o.i = 0; } }, // 새로 안 것을 피해 길을 다시 찾는다
   // 대전차 지뢰: 궤도가 끊기고 승무원은 대개 산다. 장갑차와 정찰차는 부서지기 쉽다
   mineTank(u) {
