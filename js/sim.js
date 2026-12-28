@@ -3,7 +3,7 @@
 const DT = .1, TURN = 60;
 const ST = { OK: 0, PIN: 1, PANIC: 2, BROKEN: 3, SURR: 4, KO: 5, BURN: 6, BAIL: 7, OFF: 8, RIDE: 9, DEAD: 10, GONE: 11 };
 const ST_N = [TR('양호'), TR('제압됨'), TR('공황'), TR('패주'), TR('항복'), TR('격파'), TR('격파·화재'), TR('유기'), TR('증원 대기'), TR('탑승 중'), TR('전멸'), TR('이탈')];
-const POSE = { STAND: 0, RUN: 1, KNEEL: 2, PRONE: 3, DEAD: 4, WALK: 5, CRAWL: 6, READY: 7, AIMST: 8, HOLE: 9, HOLED: 10, WIN: 11, WLIE: 12, WSIT: 13, WCR: 14, WCL: 15, RIDE: 16, CLIMB: 17, JUMP: 18, CROSS: 19, SEAT: 20, HIDDEN: -1 };
+const POSE = { STAND: 0, RUN: 1, KNEEL: 2, PRONE: 3, DEAD: 4, WALK: 5, CRAWL: 6, READY: 7, AIMST: 8, HOLE: 9, HOLED: 10, WIN: 11, WLIE: 12, WSIT: 13, WCR: 14, WCL: 15, RIDE: 16, CLIMB: 17, JUMP: 18, CROSS: 19, SEAT: 20, HIDDEN: -1, DUG: -2 };
 // CROSS: 철조망을 넘는 중. m.p에는 쓰지 않고 snapshot()이 화면에만 준다
 const US = 19, MS = 6;
 const DROP = { calm: 20, at: [.3, 1.1], stay: 3.5, crawl: [30, 18] }; // crawl: 이동하던 분대가 기기 시작하고 다시 일어나는 supp. 첫 사격에 엎드리기: 이만큼 조용했으면 다시 놀란다, 병사마다 걸리는 시간, 엎드려 있는 시간(초)
@@ -63,7 +63,7 @@ class Sim {
       for (const f of cfg.f[s]) Array.isArray(f) ? this.addForm(s, f[0], f[1], f[2]) : this.addForm(s, f, 0);
       for (const a of cfg.a[s]) this.batt.push({ s, k: a, left: ARTY[a].n_, busy: 0 }); for (const k of cfg.p ? cfg.p[s] : []) { const w = this.wing.find(q => q.s === s && q.k === k); w ? w.left++ : this.wing.push({ s, k, left: 1, busy: 0 }); } // 항공지원 (js/air.js)
     }
-    { const L = cfg.order ? cfg.order.obs : cfg.obs; if (L && L.length) this.obsInit(L); } // 방어 시설 (js/obs.js)
+    { const L = cfg.order ? cfg.order.obs : cfg.obs; if (L && L.length) this.obsInit(L); if (cfg.order) this.wksInit(cfg.order); } // 방어 시설 (js/obs.js), 거점의 모양 (js/works.js)
     this.value = [0, 1].map(s => this.units.filter(u => u.s === s && !this.fixed(u)).reduce((a, u) => a + this.worth(u), 0));
   }
   worth(u) { return UNITS[u.k].c * (u.f0 || 1); } // f0: 정원에 못 미친 채 시작한 부대의 몫
@@ -139,7 +139,7 @@ class Sim {
     u.trl = []; delete u.as; u.gs = 0; if (u.men.length) { this.settle(u); for (const m of u.men) { m.x = m.gx; m.y = m.gy; m.z = bl ? u.f * 3 : 0; delete m.tr; delete m.dr; m.h = u.h; m.v = 0; } }
   }
   start() {
-    this.started = true; this.holes = []; if (this.obs) this.obsLay();
+    this.started = true; this.holes = []; if (this.obs) this.obsLay(); if (this.works) this.wksLay();
     for (const u of this.units) if (u.s === this.def && u.cls === 'inf' && u.rk !== 'open' && this.alive(u) && u.st !== ST.RIDE && ![T.BLDG, T.WATER, T.BRIDGE, T.PAVED, T.DITCH, T.RAIL].includes(this.map.type(u.x, u.y))) for (const m of u.men) if (!m.cv || m.cv < .7) { this.holes.push([+m.gx.toFixed(2), +m.gy.toFixed(2), this.map.ci(u.x, u.y), +u.h.toFixed(2)]); m.cv = 1; }
     for (const u of this.units) if (u.s === this.def && u.cls !== 'veh' && u.rk !== 'open' && this.alive(u) && this.map.type(u.x, u.y) !== T.BLDG) this.map.fort[this.map.ci(u.x, u.y)] = 1;
     if (this.rg >= 0) this.rangeStart();
@@ -1163,7 +1163,7 @@ class Sim {
       U[q++] = u.x; U[q++] = u.y; U[q++] = u.h; U[q++] = u.h + u.tur; U[q++] = u.spd; U[q++] = u.st; U[q++] = u.supp;
       U[q++] = dead ? (u.st === ST.OFF || u.st === ST.GONE ? 0 : u.kl === 2 ? 2 : 0) : kn ? kn.lv : 0; U[q++] = kn ? kn.x : u.x; U[q++] = kn ? kn.y : u.y;
       U[q++] = u.men.length ? this.nOK(u) : u.crew; U[q++] = u.shotT; U[q++] = this.map.hAt(u.x, u.y) + this.floor(u); U[q++] = u.recT; U[q++] = dead || !kn || (kn.q ?? 1) >= 1 ? 2 : kn.snd ? 2 + kn.snd : kn.q >= ID1 ? 1 : 0; U[q++] = kn ? kn.r || 0 : 0; U[q++] = u.ht && this.active(u) ? 1 : 0; U[q++] = u.cls === 'gun' || this.D(u).heavy ? 1 - u.dep : 0; U[q] = u.car;
-      for (let i = 0; i < u.men.length; i++) { const m = u.men[i], k = (u.mi + i) * MS; M[k + 5] = (m.z || 0) + (m.tr && m.tr[2] && m.ok ? .95 * smooth(.68, .2, Math.hypot(m.x - m.tr[3], m.y - m.tr[4])) : 0); M[k] = m.x; M[k + 1] = m.y; M[k + 2] = u.st === ST.OFF || u.st === ST.GONE ? -1 : m.ok && m.sg === 2 ? POSE.SEAT + m.sl : m.ok && m.wz > this.t && (m.p === POSE.WALK || m.p === POSE.RUN || m.p === POSE.STAND) ? POSE.CROSS : this.down(m); M[k + 3] = m.h ?? u.h; M[k + 4] = m.sn === undefined ? 0 : m.ok ? this.t - m.sn < 9 ? 1 : 0 : 1; }
+      for (let i = 0; i < u.men.length; i++) { const m = u.men[i], k = (u.mi + i) * MS; M[k + 5] = (m.z || 0) + (m.tr && m.tr[2] && m.ok ? .95 * smooth(.68, .2, Math.hypot(m.x - m.tr[3], m.y - m.tr[4])) : 0); M[k] = m.x; M[k + 1] = m.y; M[k + 2] = u.st === ST.OFF || u.st === ST.GONE ? -1 : m.du === 2 ? POSE.DUG : m.ok && m.sg === 2 ? POSE.SEAT + m.sl : m.ok && m.wz > this.t && (m.p === POSE.WALK || m.p === POSE.RUN || m.p === POSE.STAND) ? POSE.CROSS : this.down(m); M[k + 3] = m.h ?? u.h; M[k + 4] = m.sn === undefined ? 0 : m.ok ? this.t - m.sn < 9 ? 1 : 0 : 1; }
     }
     const n = this.units.length, K = new Uint8Array(n * n); for (const u of this.units) if (this.alive(u)) for (const id in u.spots) { const p = u.spots[id]; K[u.id * n + +id] = p.lv === 2 && this.t - p.seen < 9 ? 2 : 1; }
     return { t: this.t, U, M, K, ob: this.objs.map(o => o.own), A: this.sky.length ? this.airSnap() : null };
@@ -1171,7 +1171,7 @@ class Sim {
 
   // ---- 저장/불러오기
   save() {
-    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp', 'halt', 'obs']) if (this[k] !== undefined) o[k] = this[k];
+    const o = { v: 2 }; for (const k of ['cfg', 't', 'tick', 'started', 'over', 'units', 'groups', 'batt', 'missions', 'wing', 'sky', 'airN', 'proj', 'smokes', 'craters', 'fell', 'holes', 'known', 'msgs', 'objs', 'value', 'mcount', 'ai', 'w0', 'wd', 'trp', 'halt', 'obs', 'works']) if (this[k] !== undefined) o[k] = this[k];
     o.rs = this.rng.s; o.bl = this.map.bld.map(b => b.br ? [b.hp, b.dead, b.br] : [b.hp, b.dead]); o.ft = []; this.map.fort.forEach((v, i) => { if (v) o.ft.push(i); });
     return JSON.stringify(o);
   }
