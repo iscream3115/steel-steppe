@@ -39,7 +39,7 @@ Object.assign(Sim.prototype, {
   },
   aboard(u) { const c = this.units[u.car]; u.st = ST.RIDE; u.bd = 0; u.spd = 0; u.x = c.x; u.y = c.y; u.vt = u.it = -1; u.wb = -1; u.dep = 0; u.gs = 0; },
   // 탄 채로 간다
-  rideOn(u) { const c = this.units[u.car]; u.x = c.x; u.y = c.y; u.h = c.h; u.supp = Math.max(0, u.supp - DT * 3); u.fat = Math.max(0, u.fat - DT * .55); for (const m of u.men) if (m.ok) this.sit(c, m); },
+  rideOn(u) { const c = this.units[u.car]; u.x = c.x; u.y = c.y; u.h = c.h; u.supp = Math.max(0, u.supp - DT * 3); this.settleDown(u, DT * 3); this.tire(u, -VIGOR.rest); for (const m of u.men) if (m.ok) this.sit(c, m); },
   sit(c, m) { const s = seats(c.k)[m.sl], p = this.onHull(c, s[0], s[1], s[2]); m.x = p[0]; m.y = p[1]; m.z = p[2]; m.h = c.h + s[3]; m.v = 0; m.p = POSE.RIDE; m.cv = 0; },
   // 모두 내리게 한다. hard: 차가 달리고 있어도 뛰어내린다
   dismount(c, hard) {

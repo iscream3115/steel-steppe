@@ -29,7 +29,7 @@ Object.assign(Sim.prototype, {
     if (u.dep > 0) { u.dep = Math.max(0, u.dep - DT / this.foldT(u, 0, n)); u.tur *= .9; if (u.dep === 0) u.tur = 0; return; }
     const v = this.pushV(u, u.x, u.y, dir, n), hd = u.bk ? dir + Math.PI : dir, off = angDiff(u.h, hd), r = clamp(26 * Math.pow(450 / d.kg, .3), 14, 30) * DEG * DT * Math.min(1, n / 3); u.h += clamp(off, -r, r);
     if (!v) { u.stk = (u.stk || 0) + DT; if (u.stk > 4) { u.stk = 0; u.orders = []; this.txt(u, TR('더 밀 수 없다'), 1); } return; } u.stk = 0;
-    u.fat = Math.min(100, u.fat + DT * (.55 + d.kg / 9000 * d.men.length / n)); if (Math.abs(off) > .4 && D > .6) return; // 방향부터 잡는다
+    this.tire(u, .55 + d.kg / 9000 * d.men.length / n); if (Math.abs(off) > .4 && D > .6) return; // 방향부터 잡는다
     u.spd = v * (1 - Math.abs(off)); const s = Math.min(D, u.spd * DT); u.x += Math.cos(dir) * s; u.y += Math.sin(dir) * s; if (D <= s + .3) this.next(u, o);
   },
   // 다리를 벌린 채 포를 돌리는 빠르기
