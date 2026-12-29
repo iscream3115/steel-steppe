@@ -12,6 +12,7 @@ const DEF = { small: 200, // 이보다 적은 수비대는 펴지 않고 목표�
   keep: 55, // 길을 막고 선 전차에 적 보병이 이만큼 다가오면 뚫린 것으로 친다
   screen: 12, // 앞줄이 그 전차보다 앞에 서는 거리
   side: 230, // 옆 거점의 부대가 자기 칸 가운데에서 떨어져 서는 거리
+  late: [900, 180, 6, 60], // 뒤 물결: 전차가 내다본다고 보는 거리(m), 본 지 이만큼 지난 전차까지(초), 내다보이는 칸을 피하는 무게, 이만큼은 뛰어 건넌다(m)
   hold: [140, 200], // 숨어서 기다리다가 쏘기 시작하는 거리: [소총분대, 기관총]
   trp: [230, 330], reg: 45, bar: [50, 35] }; // 미리 잡은 사격 구역: 목표에서의 거리, 이 안의 요청은 시사 없이 바로 쏜다, 저지 포격이 자기 편에서 떨어지는 거리(구경에 따라 더한다)와 퍼지는 반지름(m)
 Object.assign(Commander.prototype, {
@@ -106,7 +107,8 @@ Object.assign(Commander.prototype, {
       const b = B[0] || { x: o.x, y: o.y }, need = 1.3 * B.filter(e => dist2d(e.x, e.y, b.x, b.y) < 90).reduce((a, e) => a + e.n, 0) || 8, S = G.filter(g => n(g) > 3 && !use.has(g) && (g.df === 2 || g.df === 1 && (calm(g) || Q.some(u => dist2d(u.x, u.y, b.x, b.y) < DEF.keep)) && ((g.at || 0) === j || sim.objs[g.at].pts < o.pts))).sort((p, q) => q.df - p.df || dist2d(...hub(p), b.x, b.y) - dist2d(...hub(q), b.x, b.y)); let a = 0;
       for (const g of S) { if (a >= need) break; a += n(g); use.set(g, b); }
     }
-    for (const g of G) { const o = sim.objs[g.at || 0], out = !op && o.own !== s, us = g.u.map(i => sim.units[i]).filter(up), b = use.get(g); for (const [i, u] of us.entries()) { if (up(u)) { const E = this.enemies(u); if (b && fit(u)) this.plug(u, b, E, us, risk); else this.unit(u, i, us, o, E, !(out && u.cls === 'veh'), out && u.cls === 'veh', risk, dir); } yield; } }
+    if (op && G.some(g => (g.w || g.rsv) && g.u.some(i => up(sim.units[i]) && sim.units[i].cls === 'inf' && !sim.units[i].inn))) yield* this.peril(); else this.pk = null;
+    for (const g of G) { const o = sim.objs[g.at || 0], out = !op && o.own !== s, us = g.u.map(i => sim.units[i]).filter(up), b = use.get(g); for (const [i, u] of us.entries()) { if (up(u)) { const E = this.enemies(u); if (this.pk && this.pk.f && (yield* this.comeUp(u, g, b, E, risk))) ; else if (b && fit(u)) this.plug(u, b, E, us, risk); else this.unit(u, i, us, o, E, !(out && u.cls === 'veh'), out && u.cls === 'veh', risk, dir); } yield; } }
     this.barrage(K);
   },
   // 새로 온 소대: 비어 있고 적이 없는 앞 진지를 이어받고, 없으면 예비가 된다
@@ -114,6 +116,34 @@ Object.assign(Commander.prototype, {
     const sim = this.sim, U = g.u.map(i => sim.units[i]), T = sim.units.filter(u => u.s === this.s && u.post && !u.heir && sim.groups[u.g].df === 1 && !sim.alive(u) && !K.some(e => dist2d(e.x, e.y, ...u.post) < 110)); g.df = 2;
     if (!g.w && !g.arr) { g.df = 1; for (const u of U) u.post = [u.x, u.y]; return; } // 이 파일이 생기기 전의 저장: 지금 자리를 지킨다
     for (const u of U) { if (!sim.alive(u)) continue; if (PLACE(sim.D(u)) === 'sq' && T.length && !sim.bound(u)) { const q = T.shift(); q.heir = 1; u.post = q.post2 || q.post; g.df = 1; continue; } const p = this.bestPos(o.x, o.y, 60, (x, y) => sim.map.cover(x, y) + sim.map.conceal(x, y) * .4, sim.mvKind(u), 12, 40); u.post = p || [o.x, o.y]; }
+  },
+  // 자기 편이 본 적 전차가 내다보는 땅을 16m 칸으로 잰다. this.pk = { f: 칸 번호 → 그런 전차의 수(3까지), 아는 전차가 없으면 null, no: 길을 못 찾고 기다리는 자리들 }
+  *peril() {
+    const sim = this.sim, m = sim.map, K = sim.known[this.s], R = Math.min(DEF.late[0], sim.wx.vis), L = Object.keys(K).map(i => [sim.units[i], K[i]]).filter(([u, e]) => u.cls === 'veh' && sim.alive(u) && e.lv === 2 && !e.snd && sim.t - e.seen < DEF.late[1]).sort((a, b) => b[1].seen - a[1].seen || a[0].id - b[0].id).slice(0, 8).map(([, e]) => [e.x, e.y, m.hAt(e.x, e.y) + 2.2]);
+    this.pk = { f: null, no: [] }; if (!L.length) return; const nx = (m.nx + 1) >> 1, ny = (m.ny + 1) >> 1, S = new Uint8Array(nx * ny); let c = 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = Math.min(m.W - 1, i * 16 + 8), y = Math.min(m.H - 1, j * 16 + 8), z = m.hAt(x, y) + 1.2; let v = 0; for (const e of L) { if (v > 2) break; if (dist2d(x, y, e[0], e[1]) >= R) continue; if (m.los(e[0], e[1], e[2], x, y, z) > .1) v++; if (++c % 80 === 0) yield; } S[j * nx + i] = v; }
+    this.pk.f = k => S[(((k / m.nx) | 0) >> 1) * nx + ((k % m.nx) >> 1)];
+  },
+  // 길 P에서 내다보이는 길이(m)와, 처음 내다보이기 직전의 자리(없으면 null)
+  bare(u, P, f) {
+    const m = this.sim.map; let n = 0, x = u.x, y = u.y, hid = null, open = 0; for (const w of P) { const l = dist2d(x, y, w[0], w[1]), k = Math.max(1, Math.ceil(l / 6)); for (let i = 1; i <= k; i++) { const X = lerp(x, w[0], i / k), Y = lerp(y, w[1], i / k); if (f(m.ci(X, Y))) { n += l / k; open = 1; } else if (!open) hid = [X, Y]; } [x, y] = w; } return { n, hid };
+  },
+  // 뒤 물결이 진지까지 오는 길: 전차가 내다보는 땅을 돌아서 온다. 진지까지 길이 없으면 목표 곁의 가려진 자리로 가고, 거기도 못 가면 가려진 데까지만 와서 기다린다. 이 함수가 정했으면 true
+  // u.inn: 진지에 닿았다. 그 뒤로는 다른 수비대와 같다
+  *comeUp(u, g, b, E, risk) {
+    const sim = this.sim, m = sim.map, o = sim.objs[0]; if (u.inn || u.cls !== 'inf' || !(g.w || g.rsv) || !u.post) return false; if (dist2d(u.x, u.y, ...u.post) < 40 || dist2d(u.x, u.y, o.x, o.y) < 90) { u.inn = 1; return false; }
+    const { f, no } = this.pk, B = sim.bound(u); if (B && this.led.has(u.g)) return true; if (B) this.led.add(u.g); if (u.supp > 45 || u.as) return true;
+    const dash = DEF.late[3], here = f(m.ci(u.x, u.y)), q = u.orders[0], rk = k => risk(k) + f(k) * DEF.late[2], way = p => m.path(u.x, u.y, p[0], p[1], 'inf', sim.obsRisk(u, rk)), at = p => dist2d(u.x, u.y, p[0], p[1]);
+    if (q && !here && this.bare(u, u.orders.flatMap(e => e.path.slice(e.i)), f).n <= dash) return true;
+    const go = (p, k, path) => { if (B) sim.boundOrder(u, k, p[0], p[1], { risk: rk, calm: 1 }); else { sim.clear(u); sim.order(u, k, p[0], p[1], { risk: rk, path }); } return true; }, halt = h => { if (h && at(h) > 25) return go(h, 'quick'); if (q) sim.clear(u); this.duck(u, E); return true; };
+    if (here) { // 들킨 자리에서는 갈 길이 없으면 가까운 그늘로 뛴다
+      yield; const P = way(u.post); if (P && this.bare(u, P, f).n <= dash) return go(u.post, 'quick', P);
+      let h = null, bs = 1e9; for (let i = 0; i < 160; i++) { const a = i * 2.4, r = 8 + i * 1.4, x = u.x + Math.cos(a) * r, y = u.y + Math.sin(a) * r; if (x < 6 || y < 6 || x > m.W - 6 || y > m.H - 6 || !m.mv(m.ci(x, y), 'inf') || f(m.ci(x, y))) continue; const v = r - m.cover(x, y) * 20; if (v < bs) { bs = v; h = [x, y]; } } return h ? go(h, 'fast') : true;
+    }
+    const by = no.find(e => at(e) < 60); if (by) { const h = by[2] && [by[2][0] + u.x - by[0], by[2][1] + u.y - by[1]]; return halt(h && h[0] > 6 && h[1] > 6 && h[0] < m.W - 6 && h[1] < m.H - 6 && m.mv(m.ci(...h), 'inf') && !f(m.ci(...h)) ? h : null); } // 곁의 부대가 방금 길을 찾아보고 멈추기로 했다
+    const to = b && PLACE(sim.D(u)) === 'sq' ? [b.x, b.y] : u.post; yield; const P = way(to); let c = P && this.bare(u, P, f); if (c && c.n <= dash) return go(to, 'quick', P);
+    const near = this.bestPos(o.x, o.y, 85, (x, y) => (f(m.ci(x, y)) ? -9 : 0) + m.cover(x, y), 'inf', 12, 40); if (near && !f(m.ci(...near))) { yield; const Q = way(near), d = Q && this.bare(u, Q, f); if (d && d.n <= dash) { u.post = near.map(v => +v.toFixed(1)); g.df = 2; return go(near, 'quick', Q); } if (d && (!c || d.n < c.n)) c = d; }
+    no.push([u.x, u.y, c && c.hid]); return halt(c && c.hid);
   },
   // 진지를 지킨다: 밀려났으면 앞이 조용할 때 돌아가고, 경계 분대는 적이 다가오면 주 진지로 물러난다
   stay(u, E, seen, risk) {
