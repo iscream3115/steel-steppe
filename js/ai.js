@@ -235,7 +235,7 @@ class Commander {
       if (Object.keys(u.spots).some(i => sim.valid(u, +i) && sim.units[i].cls !== 'inf')) continue; const s = Math.sign(sim.obsLoc(g, u.x, u.y).v) || 1, was = [u.orders, u.delay], A = sim.obsAt(g, q, s * (g.o.w / 2 + 9)), B = sim.obsAt(g, q, -s * (g.o.w / 2 + 5)); sim.clear(u);
       if (sim.order(u, 'quick', ...A) && sim.order(u, 'quick', ...B) && !this.crossing(u, u.orders.flatMap(o => o.path), this.ln.V)) { put(u, D(u) / 4 + 10, 1); return; } [u.orders, u.delay] = was;
     }
-    const est = u => { const n = u.sat || 0; return D(u) / 1.6 + (k === 'wire' ? n ? 25 : g.o.n * (sim.D(u).sat ? BRCH.sap : BRCH.cut) : k === 'ditch' ? n > 1 ? 60 : 1e9 : (c => c * 25 + Math.max(0, g.o.w - c * BRCH.deep) * BRCH.probe)(Math.min(n, Math.ceil(g.o.w / BRCH.deep)))); };
+    const est = u => { const n = u.sat || 0; return D(u) / 2.2 + (k === 'wire' ? n ? 25 : g.o.n * (sim.D(u).sat ? BRCH.sap : BRCH.cut) : k === 'ditch' ? n > 1 ? 60 : 1e9 : (c => c * 25 + Math.max(0, g.o.w - c * BRCH.deep) * BRCH.probe)(Math.min(n, Math.ceil(g.o.w / BRCH.deep)))); };
     const L = mine.filter(u => sim.D(u).sat && u.cls === 'inf' && D(u) < LANE.sap).sort(by).concat(k === 'wire' ? inf.filter(u => !sim.D(u).hq && !sim.D(u).sat && D(u) < LANE.far).sort(by) : []);
     for (const u of L) { if (!ok(u) || sim.nOK(u) < 5 || !sim.canBreach(u, id)) continue; const s = est(u), was = [u.orders, u.delay]; if (s > LANE.long) continue; sim.clear(u); if (sim.order(u, 'breach', x, y, { ob: id, risk: this.ln.rk })) { put(u, s); return; } [u.orders, u.delay] = was; }
   }
