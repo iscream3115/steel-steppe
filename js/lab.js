@@ -6,9 +6,10 @@
 const Lab = {
   on: (() => { try { return new URLSearchParams(location.search).has('lab') || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname); } catch (e) { return false; } })(),
   DIG: [[2, '참호와 엄폐호'], [1, '2인호만'], [0, '맨땅']], ON: [[1, '켬'], [0, '끔']], MODE: [['rt', '실시간'], ['wego', '1분 턴제']],
-  S: { sc: 'shell', side: 0, mode: 'rt', dig: 2, obs: 1, see: 0, pos: 0, seed: 1 }, gun: 'b_122', log: [],
+  S: { sc: 'shell', side: 0, mode: 'rt', dig: 2, obs: 1, see: 0, pos: 0, shy: 1, seed: 1 }, gun: 'b_122', log: [],
 
-  // ---- 장면. n: 이름, land: 지형의 씨앗(앞이 트인 것으로 골랐다), kn: 장애물의 자리를 알고 시작한다, side: 처음 고르는 진영, see: 볼 것
+  // ---- 장면. n: 이름, land: 지형의 씨앗(앞이 트인 것으로 골랐다), kn: 장애물의 자리를 알고 시작한다, side: 처음 고르는 진영, see: 볼 것, rv: 적을 모두 보이며 시작한다
+  // at: 목표의 자리, cam: 처음 보는 곳, put: 플레이어 전차의 처음 자리, late: 도중에 서쪽에서 오는 독일군 [이름, 온 쪽, 시각(분)], lg: 그 묶음들
   SC: [
     { id: 'shell', land: 4150, n: '포격 대피', side: 0, p: '참호와 엄폐호가 있는 독일군 소대에 소련군 포격이 떨어지고, 이어 소총소대 하나가 공격합니다. 시험 포격으로 원하는 곳에 바로 쏠 수 있습니다.', see: '포탄이 떨어지면 분대의 셋에 둘쯤이 엄폐호로 들어가고, 멎으면 돌아오는가. 진지를 바꾸면 손실이 얼마나 달라지는가.', def: 0,
       w: 1152, turns: 10, arty: [[1, 'b_82'], [1, 'b_120'], [1, 'b_122'], [1, 'b_kat']], hill: 1,
@@ -20,6 +21,11 @@ const Lab = {
       w: 1024, turns: 20, stop: .5, arty: [[1, 'b_122'], [1, 'b_76'], [0, 'a_105']], obs: ['wire', 'ap'],
       ge: [['hq', ['g_cohq', 'g_fo']], ...[0, 1, 2].map(i => ['rifle', ['g_hq', 'g_sq41', 'g_sq41', ...(i < 2 ? ['g_sq41'] : []), ...(i ? [] : ['g_m50'])]]), ['g_mg', ['g_mg', 'g_mg']], ['g_m81', ['g_m81']], ['g_pak36', ['g_pak36']]],
       su: [...[0, 1, 2].map(() => ['hq', ['s_cohq', 's_fo']]), ...Array.from({ length: 9 }, () => ['rifle', ['s_hq', 's_sq41', 's_sq41', 's_sq41', 's_m50']]), ...[2, 2, 2, 2, 1].map(n => ['s_mg', Array(n).fill('s_mg')]), ...[2, 2, 2, 2, 1].map(n => ['s_m82', Array(n).fill('s_m82')]), ['s_45', ['s_45', 's_45']]] },
+    { id: 'relief', land: 4136, n: '증원', side: 1, rv: 1, p: '소련군 T-34 세 대가 동쪽의 높은 땅에서 들판을 내다봅니다. 그 너머 독일군 진지로 소총소대 둘이 서쪽에서 옵니다. 북쪽 소대에게는 진지 곁까지 돌아가는 숲이 있고, 남쪽 소대 앞은 트인 들판뿐입니다. 어떻게 움직이는지 보이게 적을 모두 보이며 시작합니다.', see: '북쪽 소대는 숲으로 돌아서 오고, 남쪽 소대는 작은 숲에서 기다리는가. 전차를 옮기거나 물리면 길을 다시 찾는가. ‘증원이 전차를 피함’을 끄면 들판을 그대로 건너오는가.', def: 0,
+      w: 768, h: 576, turns: 8, arty: [], hill: 1, at: [330, 290], cam: { x: 215, y: 290, pitch: .95, dist: 430 }, put: [[690, 215], [705, 290], [690, 365]],
+      wood: [[[-20, 40], [330, 20], [415, 120], [395, 215], [325, 225], [290, 130], [250, 95], [100, 110], [90, 270], [-20, 270]], [[-20, 430], [95, 435], [105, 530], [-20, 540]]],
+      ge: [['rifle', ['g_hq', 'g_sq41', 'g_sq41']], ['g_mg', ['g_mg']]], su: [['t34a', ['t34a', 't34a', 't34a']]],
+      late: [['북', [-330, 230], .1], ['남', [-330, 480], .1]], lg: [['rifle', ['g_hq', 'g_sq41', 'g_sq41', 'g_sq41']]] },
   ],
   get sc() { return this.SC.find(q => q.id === this.S.sc); },
   // 부대 하나의 명단: 정원을 다 채우고 탄약은 기준량이다
@@ -27,14 +33,14 @@ const Lab = {
     const no = {}; let n = 0; return { id, n: s ? '시험 소련군' : '시험 독일군', s, type: 'inf', org: 90, pos, groups: L.map(([k, U]) => ({ k, no: no[k] = (no[k] || 0) + 1, w: 0, u: U.map(q => { const d = UNITS[q]; return { id: id + '.' + ++n, k: q, xp: 2, ammo: 1, ...(d.men ? { men: d.men.map((m, i) => [i, m]) } : { crew: d.crew }) }; }) })) };
   },
   order() {
-    const o = this.S, c = this.sc, W = c.w, H = c.h || W, m = W / 2, k = H / 2, n = 17, z = [];
+    const o = this.S, c = this.sc, W = c.w, H = c.h || W, m = W / 2, k = H / 2, n = 17, z = [], at = c.at || [m, k];
     // 완만한 땅. hill: 관측반이 목표를 내려다보게 동쪽을 조금 높인다
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i / (n - 1), y = j / (n - 1); z.push(+(200 + 1.6 * Math.sin(x * 5 + 1) + 1.4 * Math.cos(y * 6) + (c.hill ? 9 * Math.min(1, Math.max(0, (x - .62) / .28)) : 0)).toFixed(1)); }
     return {
       v: 1, op: 'lab', no: c.id, me: o.side, att: 1 - c.def, turns: c.turns, cap: 100, ...(c.stop ? { stop: c.stop } : {}), date: { y: 1942, m: 7, d: 30, p: 1 }, weather: 'overcast', season: 'summer', mud: 0,
-      field: { w: W, h: H, theme: 'steppe', seed: c.land, z: { n, m: z }, road: [{ k: 'dirt', p: [[-20, k + 60], [m, k + 20], [W + 20, k - 40]] }], rail: [], water: [], wood: [[[W * .86, H * .1], [W * .98, H * .12], [W * .97, H * .3], [W * .88, H * .28]], [[W * .87, H * .72], [W * .98, H * .7], [W * .98, H * .9], [W * .89, H * .88]]], vil: c.id === 'hold' ? [{ n: '시험 마을', pos: [m, k], r: 90, kind: 'wood' }] : [] },
-      goal: { n: c.id === 'hold' ? '시험 마을' : '시험 진지', pos: [m, k], r: c.id === 'hold' ? 120 : 70 }, back: [[-m, k]], dig: [0, 1].map(s => s === c.def && o.dig ? 1 : 0), ...(o.dig ? { works: o.dig } : {}),
-      units: [this.unit('ge', 0, c.ge, c.def === 0 ? [m, k] : [0, k]), this.unit('su', 1, c.su, c.def === 1 ? [m, k] : [W, k])],
+      field: { w: W, h: H, theme: 'steppe', seed: c.land, z: { n, m: z }, road: [{ k: 'dirt', p: [[-20, k + 60], [m, k + 20], [W + 20, k - 40]] }], rail: [], water: [], wood: c.wood || [[[W * .86, H * .1], [W * .98, H * .12], [W * .97, H * .3], [W * .88, H * .28]], [[W * .87, H * .72], [W * .98, H * .7], [W * .98, H * .9], [W * .89, H * .88]]], vil: c.id === 'hold' ? [{ n: '시험 마을', pos: [m, k], r: 90, kind: 'wood' }] : [] },
+      goal: { n: c.id === 'hold' ? '시험 마을' : '시험 진지', pos: at, r: c.id === 'hold' ? 120 : 70 }, back: [[-m, k]], dig: [0, 1].map(s => s === c.def && o.dig ? 1 : 0), ...(o.dig ? { works: o.dig } : {}),
+      units: [this.unit('ge', 0, c.ge, c.def === 0 ? [m, k] : [0, k]), this.unit('su', 1, c.su, c.def === 1 ? [m, k] : [W, k]), ...(c.late || []).map(([n, pos, late], i) => ({ ...this.unit('gl' + i, 0, c.lg, pos), n: n + '쪽 증원', late }))],
       // 작전의 2등급 진지와 같은 철조망 2줄, 지뢰 1m에 0.5개. 옆으로 돌아가지 못하게 북쪽과 남쪽에도 있다. 돌파 장면(kn)은 5분 안에 볼 수 있게 대인 지뢰밭의 깊이가 20m가 아니라 10m이고, 작전의 '밤에 낸 길'처럼 전차 길이 있다
       ...(c.obs && o.obs ? { obs: c.obs.flatMap(b => [[W, k], [m, 0], [m, H]].map((front, i) => ({ id: 'lab/' + 'ens'[i] + '/' + b, k: b, s: c.def, front, kn: c.kn ? 1 : 0, ...(b === 'wire' ? { n: 2 } : { d: .5 }), ...(c.kn && b === 'ap' ? { w: 10 } : {}), ...(c.kn && b === 'at' && !i ? { gap: [{ q: .42, w: 4, s: 1 - c.def, kn: 0 }] } : {}) }))) } : {}),
       arty: c.arty.map(([s, k]) => ({ s, k })), seen: [],
@@ -47,13 +53,17 @@ const Lab = {
     const o = this.S, G = Game, c = G.cam, same = this.cur === o.sc + o.side && G.sim && G.sim.cfg.lab, keep = same && { x: c.x, y: c.y, yaw: c.yaw, pitch: c.pitch, dist: c.dist, zm: c.zm, zt: c.zt };
     if (fresh) o.seed = 1 + (Math.random() * 99998 | 0); this.log = []; this.cur = o.sc + o.side; this.open = 0;
     const cfg = Object.assign(Sim.fromOrder(this.order()), { id: 'lab', lab: 1, name: '시험장: ' + this.sc.n, rs: o.seed }); G.begin(cfg, o.side, o.mode);
-    if (!keep && !at) Object.assign(c, { x: G.sim.objs[0].x + (o.side ? 60 : 0), dist: 230 }); if (keep) Object.assign(c, keep);
-    if (!o.pos) { G.C[o.side].setup(); G.go(); } // 공격하는 쪽의 준비 포격도 실제와 같이 쏜다
-    G.reveal = o.see; $('#toasts').innerHTML = ''; if (at) this.back(at); G.zoomUI(); G.toast(`${this.sc.n} · 씨앗 ${o.seed}` + (at ? '. 명령은 되살리지 않았습니다' : ''), 4); this.bar();
+    if (!keep && !at) Object.assign(c, { x: G.sim.objs[0].x + (o.side ? 60 : 0), dist: 230, ...this.sc.cam }); if (keep) Object.assign(c, keep);
+    if (!o.pos) { G.C[o.side].setup(); this.put(G.sim); G.go(); } // 공격하는 쪽의 준비 포격도 실제와 같이 쏜다
+    this.brave(G.C); G.reveal = o.see; $('#toasts').innerHTML = ''; if (at) this.back(at); G.zoomUI(); G.toast(`${this.sc.n} · 씨앗 ${o.seed}` + (at ? '. 명령은 되살리지 않았습니다' : ''), 4); this.bar();
   },
+  // 정한 자리에 세운다. 배치 단계에서 옮기는 것과 같다
+  put(s) { const c = this.sc, o = s.objs[0]; if (c.put) s.units.filter(u => u.s === 1 - c.def && u.cls === 'veh').forEach((u, i) => { const p = c.put[i]; if (p) s.place(u, p[0], p[1], Math.atan2(o.y - p[1], o.x - p[0])); }); },
+  // '증원이 전차를 피함'을 끈다: 이 전투의 지휘관만 전차가 내다보는 땅을 재지 않는다. 그러면 뒤 물결이 다른 수비대와 같이 움직인다(js/defend.js의 comeUp)
+  brave(C) { if (this.sc.late && !this.S.shy) for (const c of C) if (c) c.peril = function* () { this.pk = null; }; },
   // 설정 하나를 바꾼다. 싸우는 중이면 같은 씨앗으로 다시 시작한다. 보이기는 그대로 이어진다
   set(k, v) {
-    const o = this.S; if (k !== 'see' && k !== 'mode' && k !== 'sc' && k !== 'side' && typeof o[k] === 'number') v = +v; if (k === 'side' || k === 'see') v = +v; o[k] = v; if (k === 'sc') o.side = this.sc.side;
+    const o = this.S; if (k !== 'see' && k !== 'mode' && k !== 'sc' && k !== 'side' && typeof o[k] === 'number') v = +v; if (k === 'side' || k === 'see') v = +v; o[k] = v; if (k === 'sc') { o.side = this.sc.side; o.see = this.sc.rv || 0; }
     if (Menu.tab === 'lab' && !$('#menu').hidden) return this.page(); if (k === 'see') { Game.reveal = v; return this.bar(); } this.run(); this.open = 1; this.bar();
   },
 
@@ -71,9 +81,9 @@ const Lab = {
   text() {
     const G = Game, s = G.sim, o = this.S, c = G.cam, f = v => +v.toFixed(2), nm = (L, v) => L.find(q => q[0] === v)[1], t = G.phase === 'play' ? G.ft : s.t, U = G.sel.map(i => s.units[i]).filter(Boolean);
     const line = u => { const v = G.v[u.id], own = u.s === G.side || G.reveal; return `- ${UNITS[own ? u.k : G.as(u)].n} #${u.id} (${SIDE[u.s].name}): ` + (own ? `${ST_N[v.st]}, ` + (u.men.length ? `병력 ${v.n}/${u.men.length}` : `승무원 ${v.n}`) + `, 제압 ${Math.round(v.supp)}%, 사기 ${Math.round(u.mor)}%, 명령 ${u.orders.map(q => MOVE[q.k] ? MOVE[q.k].n : q.k).join(' → ') || '없음'}, 자리 ${Math.round(v.x)},${Math.round(v.y)}` : '적 부대'); };
-    return [`[시험장 기록] ${this.sc.n} · ${SIDE[o.side].name} · ${nm(this.MODE, o.mode)} · ${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`, `진지 ${nm(this.DIG, o.dig)}, 장애물 ${this.sc.obs ? nm(this.ON, o.obs) : '없는 장면'}, 적 모두 보이기 ${nm(this.ON, o.see)}, 씨앗 ${o.seed}`,
+    return [`[시험장 기록] ${this.sc.n} · ${SIDE[o.side].name} · ${nm(this.MODE, o.mode)} · ${Math.floor(t / 60)}분 ${Math.floor(t % 60)}초`, `진지 ${nm(this.DIG, o.dig)}, 장애물 ${this.sc.obs ? nm(this.ON, o.obs) : '없는 장면'}, 적 모두 보이기 ${nm(this.ON, o.see)}${this.sc.late ? `, 증원이 전차를 피함 ${nm(this.ON, o.shy)}` : ''}, 씨앗 ${o.seed}`,
       U.length ? '고른 부대' : '고른 부대 없음', ...U.slice(0, 12).map(line), ...(U.length > 12 ? [`- 그 밖에 ${U.length - 12}개`] : []), ...(this.log.length ? ['시험 포격', ...this.log.slice(-8).map(q => '- ' + q)] : []), ...(s.over ? ['끝난 까닭: ' + Flow.why(s)] : []),
-      '플레이어의 명령과 시험 포격은 되살리지 못합니다. 아래 줄을 시험장에 붙여 넣으면 같은 장면이 처음부터 열립니다.', `LAB1;sc=${o.sc};side=${o.side};mode=${o.mode};dig=${o.dig};obs=${o.obs};see=${o.see};seed=${o.seed};t=${f(t)};cam=${[c.x, c.y, c.yaw, c.pitch, c.dist, c.zt || 1].map(f)};sel=${G.sel}`].join('\n');
+      '플레이어의 명령과 시험 포격은 되살리지 못합니다. 아래 줄을 시험장에 붙여 넣으면 같은 장면이 처음부터 열립니다.', `LAB1;sc=${o.sc};side=${o.side};mode=${o.mode};dig=${o.dig};obs=${o.obs};see=${o.see};shy=${o.shy};seed=${o.seed};t=${f(t)};cam=${[c.x, c.y, c.yaw, c.pitch, c.dist, c.zt || 1].map(f)};sel=${G.sel}`].join('\n');
   },
   async copy() {
     const s = this.text(); let ok = 0; try { await navigator.clipboard.writeText(s); ok = 1; } catch (e) { /* 파일로 연 화면이나 권한이 없을 때 */ }
@@ -83,15 +93,15 @@ const Lab = {
   // 붙여 넣은 글에서 설정을 읽는다. 모르는 값이 있으면 아무것도 바꾸지 않는다
   read(s) {
     const m = /LAB1;([^\s]+)/.exec(s); if (!m) return null; const q = Object.fromEntries(m[1].split(';').map(v => v.split('='))), has = (L, v) => L.some(e => String(e[0]) === v), num = L => (L || '').split(',').filter(Boolean).map(Number), cam = num(q.cam), sel = num(q.sel);
-    if (!this.SC.some(c => c.id === q.sc) || !['0', '1'].includes(q.side) || !has(this.MODE, q.mode) || !has(this.DIG, q.dig) || !has(this.ON, q.obs) || !has(this.ON, q.see) || !/^\d{1,6}$/.test(q.seed) || cam.length !== 6 || ![...cam, ...sel].every(Number.isFinite)) return null;
-    return { S: { sc: q.sc, side: +q.side, mode: q.mode, dig: +q.dig, obs: +q.obs, see: +q.see, seed: +q.seed, pos: 0 }, cam, sel, t: +q.t || 0 };
+    if (!this.SC.some(c => c.id === q.sc) || !['0', '1'].includes(q.side) || !has(this.MODE, q.mode) || !has(this.DIG, q.dig) || !has(this.ON, q.obs) || !has(this.ON, q.see) || !has(this.ON, q.shy = q.shy || '1') || !/^\d{1,6}$/.test(q.seed) || cam.length !== 6 || ![...cam, ...sel].every(Number.isFinite)) return null;
+    return { S: { sc: q.sc, side: +q.side, mode: q.mode, dig: +q.dig, obs: +q.obs, see: +q.see, shy: +q.shy, seed: +q.seed, pos: 0 }, cam, sel, t: +q.t || 0 };
   },
   paste(s) { const r = this.read(s); if (!r) return false; Object.assign(this.S, r.S); this.run(0, r); return true; },
   back(r) { const G = Game, c = G.cam, m = G.sim.map, [x, y, yaw, pitch, dist, z] = r.cam; Object.assign(c, { x: clamp(x, -40, m.W + 40), y: clamp(y, -40, m.H + 40), yaw, pitch: clamp(pitch, .03, 1.5), dist: clamp(dist, 7, 1700), zt: ZOOM.includes(z) ? z : 1, zm: ZOOM.includes(z) ? z : 1, go: null }); if (G.phase === 'rt') G.paused = true; G.select(r.sel.filter(i => G.sim.units[i] && G.sim.alive(G.sim.units[i])), 1); UI.turn(); },
   // 붙여 넣는 칸
   box: () => `<textarea class="labt" placeholder="기록을 여기에 붙여 넣으면 그 장면이 열립니다" aria-label="기록 붙여 넣기"></textarea>`,
   boxOn(e) { const t = e.querySelector('.labt'); t.onkeydown = q => q.stopPropagation(); t.oninput = () => { if (!t.value.trim() || this.paste(t.value)) return; t.value = ''; t.placeholder = '시험장의 기록이 아닙니다. LAB1로 시작하는 줄까지 붙여 넣으세요'; }; },
-  opts(all) { const o = this.S, b = (k, n, L, off) => `<b>${n}</b>` + (off ? '<span>이 장면에는 없음</span>' : `<span class="pick">${L.map(q => `<button data-lk="${k}" data-lv="${q[0]}" class="${q[0] === o[k] ? 'on' : ''}" aria-pressed="${q[0] === o[k]}">${q[1]}</button>`).join('')}</span>`); return `<div class="num">${all ? b('sc', '장면', this.SC.map(q => [q.id, q.n])) : ''}${b('side', '진영', Menu.SD)}${b('mode', '진행 방식', this.MODE)}${b('dig', '진지', this.DIG)}${b('obs', '장애물', this.ON, !this.sc.obs)}${b('see', '적 모두 보이기', this.ON)}${b('pos', '배치부터 하기', this.ON)}</div>`; },
+  opts(all) { const o = this.S, b = (k, n, L, off) => `<b>${n}</b>` + (off ? '<span>이 장면에는 없음</span>' : `<span class="pick">${L.map(q => `<button data-lk="${k}" data-lv="${q[0]}" class="${q[0] === o[k] ? 'on' : ''}" aria-pressed="${q[0] === o[k]}">${q[1]}</button>`).join('')}</span>`); return `<div class="num">${all ? b('sc', '장면', this.SC.map(q => [q.id, q.n])) : ''}${b('side', '진영', Menu.SD)}${b('mode', '진행 방식', this.MODE)}${b('dig', '진지', this.DIG)}${b('obs', '장애물', this.ON, !this.sc.obs)}${b('see', '적 모두 보이기', this.ON)}${this.sc.late ? b('shy', '증원이 전차를 피함', this.ON) : ''}${b('pos', '배치부터 하기', this.ON)}</div>`; },
   optsOn(e) { e.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => this.set(b.dataset.lk, b.dataset.lv)); },
 
   // ---- 메뉴의 화면

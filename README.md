@@ -148,6 +148,7 @@
     node tests/town.js             # 정한 자리의 건물, 포위된 수비대, 소련군 AI의 소대와 분대
     node tests/flow.js             # 옆 거점의 부대, 정한 시각에 오는 예비, 공격 그치기
     node tests/range.js            # 사격장: 표적은 버티고, 명령받은 부대만 쏘는가
+    node tests/lab.js              # 시험장(index.html?lab)의 장면이 열리고 같은 씨앗이면 같은가
     node tests/spacing.js s41b 2   # 병사 간격, 겹침, 차량을 뚫고 지나간 시간, 선회 속도
     node tests/storm.js s_smg g_sq41 24 14 6   # 돌입 성공률: 공격, 수비, 횟수, 출발 거리(m), 수비 인원
 
