@@ -43,4 +43,7 @@ const run = (s, sec, f) => { for (let i = 0; i < sec * 10; i++) { s.step(); if (
   const f = war(['s_sq41', 's_sq41', 't34b'], [{ ...belt('at', { d: 3 })[0], p: [[6, Y], [900, Y]] }], 9), t = f.L[2]; ok(`전차는 아는 지뢰밭 앞에서 멈춘다 (${(Y - t.y).toFixed(0)}m)`, t.y < Y - 15 && !t.immob && f.L[0].y > Y); const h = war(['s_sap', 's_sq41', 't34b'], [{ ...belt('ditch')[0], p: [[6, Y], [900, Y]] }], 12); ok(`대전차호는 공병이 무너뜨리고 전차가 지난다 (${by(h)})`, by(h).startsWith('blast') && h.L[2].y > Y);
   const js = b.s.save(), p = G.Sim.load(js), q = G.Sim.load(js), th = z => { const C = new G.Commander(z, 1); for (let i = 0; i < 2; i++) { C.think(); run(z, 60); } return z.save(); }; ok('저장하고 불러와도 같다', th(p) === th(q));
 }
+for (const side of [1, 0]) { // 다가가기: 멀리서는 급속, 장애물 앞에서는 걷는다
+  const [s, u] = lab(side ? 's_sap' : 'g_pio', belt('ap', { w: 10, d: .5, s: 1 - side })); u.s = side; s.place(u, X, Y - 180, Math.PI / 2); ok('명령', s.order(u, 'breach', X, Y, { ob: 'a' })); let far = 0, near = 0; run(s, 200, () => { const D = Y - u.y; if (D > 70) far = Math.max(far, u.spd); else if (D < 48 && D > 20) near = Math.max(near, u.spd); return !!u.br; }); ok(`${side ? '소련' : '독일'} 공병은 멀리서 뛰고(${far.toFixed(1)}) 앞에서 걷는다(${near.toFixed(1)}), ${s.t.toFixed(0)}초`, far > near * 1.7 && near > 1 && near < 1.6 && u.br);
+}
 console.log(bad ? bad + '개 틀림' : '모두 맞음'); process.exit(bad ? 1 : 0);

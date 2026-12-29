@@ -414,7 +414,7 @@ class Sim {
           if (bA && this.map.bldAt(L[0], L[1]) !== bA) { u.lv = 1; if (this.map.inB(tx, ty) !== bA && u.men.some(m => m.ok && m.z > .1)) tx = undefined; }
           if (tx !== undefined)
           if (inf) {
-            let v = M.inf * (d.heavy ? .8 : 1);
+            let v = (o.k === 'breach' && dist2d(u.x, u.y, o.x, o.y) > BRCH.slow ? MOVE.quick : M).inf * (d.heavy ? .8 : 1); // 길을 내러 가는 분대는 급속으로 다가가다가 장애물 앞에서 걷는다
             if (u.fat > 70) v = Math.min(v, 1.7);
             want = v * this.terr(u) * (u.pace || 1);
             // 탄이 쏟아지면 기고, 잦아들면 일어나 뛴다. 고참은 압박 속에서도 전력으로 뛸 수 있다
