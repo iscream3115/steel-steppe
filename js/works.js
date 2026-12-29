@@ -7,8 +7,8 @@ const WKS = { half: 15, step: 3, kink: 1.1, w: 1, dp: 1.5, // 분대 참호: 가
   back: [50, 100], cap: 6, dr: 2.2, // 엄폐호: 참호에서 뒤로(m), 들어가는 사람, 덮개의 반지름(m)
   he: [0, 0, 1, 4.5], kill: .7, // 덮개가 견디는 직격탄의 폭약(kg, 등급마다), 무너졌을 때 안의 병사가 쓰러질 확률
   hq: [7, 15], door: 3.2, // 본부와 관측반의 엄폐호: 부대에서의 거리, 가운데에서 입구 앞까지(m)
-  hit: 45, two: 20, calm: 20, // 포탄이 이 안에(m), 이 시간 안에 둘 떨어지면(초) 들어가고, 이만큼 잠잠하면(초) 나온다
-  near: 110, now: 60, dead: 40, // 아는 적이 이만큼 다가오면(m) 들어가지 않고, 들어갔어도 나온다. now: 포탄이 아직 떨어지면 이때까지 기다린다. dead: 감시병이 모두 쓰러졌으면
+  hit: 45, load: [1.5, 1.4, 3, 15], calm: 20, // 포탄이 이 안에 떨어지면(m) 폭약(kg)의 제곱근을 쌓는다. load: [이만큼 쌓이면 들어간다, 한 발의 몫, 쌓이는 한도, 줄어드는 시간(초)]. 이만큼 잠잠하면(초) 나온다
+  near: 110, lead: 60, dead: 40, // 아는 적이 이만큼 다가오면(m) 들어가지 않고, 들어갔어도 나온다. 더 멀어도 쏠 수 있는 적이면 같다(wksShot). lead: 숨어 기다리는 분대는 쏘기로 한 거리보다 이만큼 먼저 나온다. dead: 감시병이 모두 쓰러졌으면
   v: 2.6 }; // 참호 안에서 옮기는 빠르기(m/s)
 Object.assign(Sim.prototype, {
   wksInit(o) { if (o.works >= 1) this.works = { lv: Math.min(3, Math.round(o.works)), rnd: o.round ? 1 : 0, T: [], N: [], D: [], kn: {} }; },
@@ -94,20 +94,29 @@ Object.assign(Sim.prototype, {
 
   // ---- 포격 때의 대피. 가까이에 포탄이 잇달아 떨어지면 분대의 일부가 엄폐호로 들어가고, 셋에 하나(적어도 둘)는 참호에 남아 지켜본다
   // m.du: 1 들어가는 중, 2 안에 있음, 3 나오는 중. m.dw: 남은 길. u.sh: 쓰는 엄폐호의 번호. 분대의 자리는 참호 그대로다
+  // u.b1: 가까이에 마지막 포탄이 떨어진 때, u.bl: 쌓인 포격, u.bh: 엄폐호에 들어갈 만한 포격이 마지막으로 떨어진 때
+  wksHit(u, he) { const [on, one, cap, dec] = WKS.load, t = this.t; u.bl = +Math.min(cap, (u.bl || 0) * Math.exp(-(t - (u.b1 ?? -99)) / dec) + Math.min(one, Math.sqrt(he))).toFixed(3); u.b1 = t; if (u.bl >= on) u.bh = t; },
+  // 참호에 남아 싸울 까닭: 가까이 온 적, 또는 제 무기가 닿고 보이는 적. 숨어서 기다리는 분대는 쏘기로 한 거리까지만 따진다
+  wksShot(u) {
+    if (this.wksFoe(u)) return true; const d = this.D(u), R = u.hide ? u.hide === 2 ? (u.hd || 140) + WKS.lead : 0 : this.range(u) * .8, K = this.known[u.s], L = []; if (R <= WKS.near || !u.men.some(m => m.ok && !m.du)) return false;
+    for (const i in K) { const e = this.units[i], k = K[i]; if (k.lv < 2 || k.snd || !this.alive(e) || e.st >= ST.PANIC || this.t - k.seen > 20 || e.cls === 'veh' && !d.at) continue; const D = dist2d(k.x, k.y, u.x, u.y); if (D < R && this.inArc(u, k.x, k.y)) L.push([D, k]); }
+    return L.sort((a, b) => a[0] - b[0]).slice(0, 6).some(([, k]) => this.losP(u, k.x, k.y, 1) > .05);
+  },
   wksHide(u) {
-    const t = this.t, W = this.works, hot = t - (u.b1 ?? -99) < 8; u.dk = t - (u.b1 ?? -99) < 12 && !this.wksFoe(u) ? 1 : 0; // dk: 포탄이 떨어지는 동안 구덩이와 참호의 병사는 고개를 숙인다
+    const t = this.t, W = this.works; if (u.b1 === undefined && u.sh === undefined) { u.dk = 0; return; } const bh = u.bh ?? -99, hot = t - bh < 8, foe = (t - u.b1 < 12 || u.sh !== undefined) && this.wksShot(u); u.dk = (t - bh < 12 || t - u.b1 < 4) && !foe ? 1 : 0; // dk: 포탄이 떨어지는 동안 구덩이와 참호의 병사는 고개를 숙인다. 쏠 적이 있으면 숙이지 않는다
     if (u.sh === undefined && this.wksHQ(u)) { // 본부와 관측반: 한 사람만 남아 지켜본다
-      if (u.b1 === undefined || t - u.b1 > 3 || t - u.b0 > WKS.two || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || this.wksFoe(u)) return; const i = W.D.findIndex((d, j) => !d.st && dist2d(d.x, d.y, u.x, u.y) < WKS.hq[1] + 1 && this.wksLone(j) && !this.units.some(e => e.sh === j)), d = W.D[i]; if (!d) return;
+      if (t - bh > 3 || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || foe) return; const i = W.D.findIndex((d, j) => !d.st && dist2d(d.x, d.y, u.x, u.y) < WKS.hq[1] + 1 && this.wksLone(j) && !this.units.some(e => e.sh === j)), d = W.D[i]; if (!d) return;
       const L = u.men.filter(m => m.ok && !(m.wu > t) && !m.tr && !(m.z > .1)).sort((a, b) => dist2d(a.x, a.y, d.x, d.y) - dist2d(b.x, b.y, d.x, d.y)); let k = 0; for (const m of L.slice(0, Math.min(d.cap, L.length - 1))) { m.du = 1; m.dw = this.wksIO(i, m.x, m.y, d.x, d.y).map(q => q.map(v => +v.toFixed(2))); m.dt = +(t + k++ * .5).toFixed(2); } if (k) u.sh = i; return;
     }
     if (u.sh === undefined) {
-      if (!u.tn || u.b1 === undefined || t - u.b1 > 3 || t - u.b0 > WKS.two || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || this.D(u).heavy || this.D(u).mort || this.wksFoe(u)) return;
+      if (!u.tn || t - bh > 3 || u.st > ST.PANIC || u.orders.length || u.spd > .1 || u.bd || u.as || this.D(u).heavy || this.D(u).mort || foe) return;
       const f = this.wksLoc(u.x, u.y, 3), c = f && W.T.find(q => q.k === 'comm' && q.a === (f.g.t.a || f.g.t.id)), i = c ? W.D.findIndex(d => d.id === c.b) : -1, d = W.D[i]; if (!d || d.st) return;
       let used = 0; for (const e of this.units) if (e.sh === i) { if (e.s !== u.s) return; for (const m of e.men) if (m.ok && m.du) used++; }
       const L = u.men.filter(m => m.ok && !(m.wu > t) && !m.tr), lmg = m => m.w === 'mg34' || m.w === 'mg42' || m.w === 'dp28' ? 1 : 0, n = Math.min(d.cap - used, L.length - Math.max(2, Math.ceil(L.length / 3))); if (n < 1) return;
       let k = 0; for (const m of L.sort((a, b) => lmg(a) - lmg(b) || dist2d(a.x, a.y, ...c.p[0]) - dist2d(b.x, b.y, ...c.p[0])).slice(0, n)) { const P = this.wksWay(m.x, m.y, d.x, d.y); if (!P) continue; m.du = 1; m.dw = P.map(q => q.map(v => +v.toFixed(2))); m.dt = +(t + k++ * .5).toFixed(2); } if (k) u.sh = i; return;
     }
-    const d = W.D[u.sh], go = !d || d.st || u.orders.length || u.st > ST.PANIC || t - u.b1 > WKS.calm || this.wksFoe(u, hot ? WKS.now : WKS.near); let n = 0, k = 0; for (const m of u.men) {
+    const d = W.D[u.sh], go = !d || d.st || u.orders.length || u.st > ST.PANIC || t - bh > WKS.calm || foe; let n = 0, k = 0; if (go && !foe) u.bl = 0; // 나올 때는 처음부터 다시 쌓는다: 뒤이은 한두 발에 되돌아가지 않는다
+    for (const m of u.men) {
       if (!m.du) continue; if (!m.ok) { if (m.du !== 2) delete m.du; delete m.dw; continue; } n++; if (!go && m.du === 3 && hot && d && m.dw && m.dw.length) { const P = this.wksIO(u.sh, m.x, m.y, d.x, d.y); if (P && dist2d(m.x, m.y, d.x, d.y) < dist2d(m.x, m.y, m.gx, m.gy)) { m.du = 1; m.dt = t; m.dw = P.map(q => q.map(v => +v.toFixed(2))); } } if (!go || m.du === 3) continue; // 나오다가 다시 떨어지면 가까운 쪽으로
       const P = this.wksIO(u.sh, m.x, m.y, m.gx, m.gy, 1); m.du = 3; m.dt = +(t + k++ * .5).toFixed(2); m.dw = (P || []).map(q => q.map(v => +v.toFixed(2))); if (!m.dw.length) { delete m.du; delete m.dw; }
     } if (!n) delete u.sh;
