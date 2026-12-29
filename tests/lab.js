@@ -5,7 +5,7 @@ const make = (search, host) => new Function('location', ...names, src + '\nretur
 let bad = 0; const ok = (v, m) => { if (!v) bad++; console.log((v ? 'OK   ' : '틀림 ') + m); };
 ok(Lab.on && make('', 'localhost').on && make('', '127.0.0.1').on && !make('', 'iscream3115.github.io').on && !make('', '').on, '?lab이나 내 컴퓨터의 서버에서만 켜진다');
 const play = (o, T) => {
-  Object.assign(Lab.S, { dig: 2, obs: 1, shy: 1, ...o }); const s = new G.Sim(Object.assign(G.Sim.fromOrder(Lab.order()), { lab: 1, rs: 5 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); C.forEach(c => c.setup()); Lab.put(s); Lab.brave(C); s.start(); let first = 0, hid = 0;
+  Object.assign(Lab.S, { dig: 2, obs: 1, shy: 1, ...o }); const s = new G.Sim(Object.assign(G.Sim.fromOrder(Lab.order()), { lab: 1, rs: 5 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); Lab.prep(C); C.forEach(c => c.setup()); Lab.put(s); Lab.brave(C); s.start(); let first = 0, hid = 0;
   const n = i => s.units.reduce((a, u) => a + (u.s === i ? u.men.filter(m => m.ok).length : 0), 0), n0 = [n(0), n(1)];
   while (!s.over && s.t < T) { if (Math.round(s.t * 10) % 200 === 0) C.forEach(c => { if (!o.still || c.s !== o.side) c.think(); }); s.step(); if (!first && (s.events.some(e => e.k === 'boom' || e.k === 'sa') || s.units.some(u => s.groups[u.g].rsv && u.spd > .5))) first = s.t; s.events.length = 0; hid = Math.max(hid, s.units.reduce((a, u) => a + u.men.filter(m => m.du === 2).length, 0)); }
   return { s, first, hid, n0, n: [n(0), n(1)], key: s.t + '/' + s.units.map(u => [u.x.toFixed(2), u.y.toFixed(2), u.st, u.sa]).join() };
@@ -16,6 +16,10 @@ for (const c of Lab.SC) {
   ok(r.first && r.first <= 30, `${c.n}: ${line}` + (all ? `, ${(r.s.t / 60).toFixed(1)}분에 끝남: ${r.s.over.why}` : '')); if (all) continue;
   ok(play({ sc: c.id, side: c.side }, 60).key === r.key, `${c.n}: 같은 씨앗이면 1분 뒤의 상태가 같다`);
   const q = play({ sc: c.id, side: 1 - c.side, dig: 0, obs: 0 }, 5).s; ok(!q.works && !q.obs, `${c.n}: 진지와 장애물을 끄고 진영을 바꿔도 열린다`);
+}
+if (!all && (!only.length || only.includes('shell'))) { // 두 단계: 적이 안 보일 때는 들어가고, 적이 보이면 나와서 싸운다
+  const a = play({ sc: 'shell', side: 0 }, 30), b = play({ sc: 'shell', side: 0 }, 72), c = play({ sc: 'shell', side: 0 }, 150), now = r => r.s.units.reduce((n, u) => n + u.men.filter(m => m.ok && m.du === 2).length, 0), seen = r => Object.values(r.s.known[0]).filter(e => e.lv > 1 && !e.snd).length;
+  ok(a.hid > 0 && b.hid >= 8 && !seen(b), `포격 대피: 적이 안 보일 때 30초 안에 ${a.hid}명, 가장 많을 때 ${b.hid}명이 엄폐호로 들어간다`); ok(seen(c) > 2 && !now(c), `포격 대피: 2분 30초에 적 ${seen(c)}개가 보이고, 엄폐호에 남은 병사 ${now(c)}명`);
 }
 if (!all && (!only.length || only.includes('relief'))) { // 전차가 가만히 내다볼 때 증원이 움직이는 모습. 장면 하나를 한 씨앗으로 본다
   const [a, b] = [1, 0].map(shy => { const { s } = play({ sc: 'relief', side: 1, shy, still: 1 }, 360); return ['북', '남'].map((_, i) => { const U = s.units.filter(u => s.groups[u.g].op === 'gl' + i); return { in: U.filter(u => u.inn || Math.hypot(u.x - s.objs[0].x, u.y - s.objs[0].y) < 100).length, far: U.every(u => u.x < 140), n: U.reduce((q, u) => q + u.men.filter(m => m.ok).length, 0), all: U.length }; }); });

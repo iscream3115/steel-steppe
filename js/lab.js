@@ -1,7 +1,7 @@
 'use strict';
 // 시험장: 정해진 장면을 바로 열어 되풀이해 보는 곳. 주소에 ?lab 이 있거나 내 컴퓨터의 시험 서버에서만 메뉴에 나온다
 // 장면은 작전이 넘기는 것과 같은 전투 명령서(OPERATIONS.md의 order)로 만들고 Sim.fromOrder로 시작한다. 전투의 규칙과 값은 실제 전투 그대로다
-// 실제와 다른 것은 하나뿐이다: 시험 포격은 부르는 시간과 시사 없이 바로 떨어진다. 포탄의 위력, 발수, 간격은 ARTY 그대로다
+// 실제와 다른 것은 하나뿐이다: 시험 포격은 부르는 시간과 시사 없이 바로 떨어지고, 포격 대피의 준비 포격도 일찍 시작한다. 포탄의 위력, 발수, 간격은 ARTY 그대로다
 // 저장하지 않는다(cfg.lab 이 있으면 Game.autosave가 아무 일도 하지 않는다). 문구는 한국어만 있다
 const Lab = {
   on: (() => { try { return new URLSearchParams(location.search).has('lab') || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname); } catch (e) { return false; } })(),
@@ -10,9 +10,10 @@ const Lab = {
 
   // ---- 장면. n: 이름, land: 지형의 씨앗(앞이 트인 것으로 골랐다), kn: 장애물의 자리를 알고 시작한다, side: 처음 고르는 진영, see: 볼 것, rv: 적을 모두 보이며 시작한다
   // at: 목표의 자리, cam: 처음 보는 곳, put: 플레이어 전차의 처음 자리, late: 도중에 서쪽에서 오는 독일군 [이름, 온 쪽, 시각(분)], lg: 그 묶음들
+  // prep: 준비 포격이 이만큼 뒤에 시작한다(초. 실제로는 122mm가 46초), come: 공격하는 쪽이 모두 이때 동쪽 끝에 나타난다(분)
   SC: [
-    { id: 'shell', land: 4150, n: '포격 대피', side: 0, p: '참호와 엄폐호가 있는 독일군 소대에 소련군 포격이 떨어지고, 이어 소총소대 하나가 공격합니다. 시험 포격으로 원하는 곳에 바로 쏠 수 있습니다.', see: '포탄이 떨어지면 분대의 셋에 둘쯤이 엄폐호로 들어가고, 멎으면 돌아오는가. 진지를 바꾸면 손실이 얼마나 달라지는가.', def: 0,
-      w: 1152, turns: 10, arty: [[1, 'b_82'], [1, 'b_120'], [1, 'b_122'], [1, 'b_kat']], hill: 1,
+    { id: 'shell', land: 4150, n: '포격 대피', side: 0, p: '참호와 엄폐호가 있는 독일군 소대에, 적이 보이지 않는 채로 122mm 포격이 떨어집니다. 포격이 멎을 즈음 동쪽에서 소련군 소총소대가 나타나 공격합니다. 시험 포격으로 원하는 곳에 바로 쏠 수 있습니다.', see: '적이 안 보일 때는 엄폐호로 들어가는가. 적이 보이면 나와서, 포격이 떨어져도 참호를 지키며 싸우는가. 50mm 박격포 한두 발에는 들어가지 않는가.', def: 0,
+      w: 1152, turns: 10, arty: [[1, 'b_122'], [1, 'b_82'], [1, 'b_120'], [1, 'b_kat']], hill: 1, prep: 3, come: 1.2,
       ge: [['hq', ['g_cohq', 'g_fo']], ['rifle', ['g_hq', 'g_sq41', 'g_sq41', 'g_sq41', 'g_m50']], ['g_mg', ['g_mg']]], su: [['hq', ['s_cohq', 's_fo']], ['rifle', ['s_hq', 's_sq41', 's_sq41', 's_sq41', 's_m50']], ['s_mg', ['s_mg', 's_mg']]] },
     { id: 'breach', land: 4122, n: '장애물 돌파', side: 1, p: '소련군 소총소대에 돌격공병분대, T-34 한 대, 연막을 쏠 수 있는 82mm 박격포 중대가 붙었습니다. 철조망과 대인, 대전차 지뢰밭 뒤를 독일군 분대 둘과 기관총이 지킵니다. 장애물의 자리는 정찰로 알고 있고, 대전차 지뢰밭에는 밤에 낸 전차 길이 하나 있습니다. 대인 지뢰밭은 공병의 폭약 둘로 뚫립니다.', see: '소대와 전차가 진지를 누르는 동안 공병이 길을 낼 수 있는가. 길이 나면 보병과 전차가 그 길로 지나가는가.', def: 0,
       w: 768, h: 448, turns: 15, arty: [[1, 'b_82']], obs: ['wire', 'ap', 'at'], kn: 1,
@@ -40,7 +41,7 @@ const Lab = {
       v: 1, op: 'lab', no: c.id, me: o.side, att: 1 - c.def, turns: c.turns, cap: 100, ...(c.stop ? { stop: c.stop } : {}), date: { y: 1942, m: 7, d: 30, p: 1 }, weather: 'overcast', season: 'summer', mud: 0,
       field: { w: W, h: H, theme: 'steppe', seed: c.land, z: { n, m: z }, road: [{ k: 'dirt', p: [[-20, k + 60], [m, k + 20], [W + 20, k - 40]] }], rail: [], water: [], wood: c.wood || [[[W * .86, H * .1], [W * .98, H * .12], [W * .97, H * .3], [W * .88, H * .28]], [[W * .87, H * .72], [W * .98, H * .7], [W * .98, H * .9], [W * .89, H * .88]]], vil: c.id === 'hold' ? [{ n: '시험 마을', pos: [m, k], r: 90, kind: 'wood' }] : [] },
       goal: { n: c.id === 'hold' ? '시험 마을' : '시험 진지', pos: at, r: c.id === 'hold' ? 120 : 70 }, back: [[-m, k]], dig: [0, 1].map(s => s === c.def && o.dig ? 1 : 0), ...(o.dig ? { works: o.dig } : {}),
-      units: [this.unit('ge', 0, c.ge, c.def === 0 ? [m, k] : [0, k]), this.unit('su', 1, c.su, c.def === 1 ? [m, k] : [W, k]), ...(c.late || []).map(([n, pos, late], i) => ({ ...this.unit('gl' + i, 0, c.lg, pos), n: n + '쪽 증원', late }))],
+      units: [this.unit('ge', 0, c.ge, c.def === 0 ? [m, k] : [0, k]), this.unit('su', 1, c.su, c.def === 1 ? [m, k] : [W, k])].map(u => c.come && u.s !== c.def ? { ...u, late: c.come } : u).concat((c.late || []).map(([n, pos, late], i) => ({ ...this.unit('gl' + i, 0, c.lg, pos), n: n + '쪽 증원', late }))),
       // 작전의 2등급 진지와 같은 철조망 2줄, 지뢰 1m에 0.5개. 옆으로 돌아가지 못하게 북쪽과 남쪽에도 있다. 돌파 장면(kn)은 5분 안에 볼 수 있게 대인 지뢰밭의 깊이가 20m가 아니라 10m이고, 작전의 '밤에 낸 길'처럼 전차 길이 있다
       ...(c.obs && o.obs ? { obs: c.obs.flatMap(b => [[W, k], [m, 0], [m, H]].map((front, i) => ({ id: 'lab/' + 'ens'[i] + '/' + b, k: b, s: c.def, front, kn: c.kn ? 1 : 0, ...(b === 'wire' ? { n: 2 } : { d: .5 }), ...(c.kn && b === 'ap' ? { w: 10 } : {}), ...(c.kn && b === 'at' && !i ? { gap: [{ q: .42, w: 4, s: 1 - c.def, kn: 0 }] } : {}) }))) } : {}),
       arty: c.arty.map(([s, k]) => ({ s, k })), seen: [],
@@ -54,11 +55,13 @@ const Lab = {
     if (fresh) o.seed = 1 + (Math.random() * 99998 | 0); this.log = []; this.cur = o.sc + o.side; this.open = 0;
     const cfg = Object.assign(Sim.fromOrder(this.order()), { id: 'lab', lab: 1, name: '시험장: ' + this.sc.n, rs: o.seed }); G.begin(cfg, o.side, o.mode);
     if (!keep && !at) Object.assign(c, { x: G.sim.objs[0].x + (o.side ? 60 : 0), dist: 230, ...this.sc.cam }); if (keep) Object.assign(c, keep);
-    if (!o.pos) { G.C[o.side].setup(); this.put(G.sim); G.go(); } // 공격하는 쪽의 준비 포격도 실제와 같이 쏜다
+    this.prep(G.C); if (!o.pos) { G.C[o.side].setup(); this.put(G.sim); G.go(); } // 공격하는 쪽의 준비 포격도 실제와 같이 쏜다
     this.brave(G.C); G.reveal = o.see; $('#toasts').innerHTML = ''; if (at) this.back(at); G.zoomUI(); G.toast(`${this.sc.n} · 씨앗 ${o.seed}` + (at ? '. 명령은 되살리지 않았습니다' : ''), 4); this.bar();
   },
   // 정한 자리에 세운다. 배치 단계에서 옮기는 것과 같다
   put(s) { const c = this.sc, o = s.objs[0]; if (c.put) s.units.filter(u => u.s === 1 - c.def && u.cls === 'veh').forEach((u, i) => { const p = c.put[i]; if (p) s.place(u, p[0], p[1], Math.atan2(o.y - p[1], o.x - p[0])); }); },
+  // 준비 포격은 공격하는 쪽의 지휘관이 setup에서 부른다. 부른 뒤에 시각만 당긴다(배치부터 할 때도 같다)
+  prep(C) { const p = this.sc.prep; if (p) for (const c of C) { const f = c.setup; c.setup = function () { f.call(this); for (const m of this.sim.missions) if (m.s === this.s) m.tn = p; }; } },
   // '증원이 전차를 피함'을 끈다: 이 전투의 지휘관만 전차가 내다보는 땅을 재지 않는다. 그러면 뒤 물결이 다른 수비대와 같이 움직인다(js/defend.js의 comeUp)
   brave(C) { if (this.sc.late && !this.S.shy) for (const c of C) if (c) c.peril = function* () { this.pk = null; }; },
   // 설정 하나를 바꾼다. 싸우는 중이면 같은 씨앗으로 다시 시작한다. 보이기는 그대로 이어진다
