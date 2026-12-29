@@ -26,4 +26,8 @@ const sent = o => new Map(o.units.flatMap(u => u.groups.flatMap(g => g.u.map(e =
   const B = new G.Commander(b, O.att); for (let m = 0; m < 3; m++) { B.think(); for (let i = 0; i < 600; i++) b.step(); } ok('플레이어의 수비대는 스스로 물러나지 않는다', !b.wd && !b.units.some(u => u.wd));
   const o = copy(O), x = D ? 1500 : 30; for (const u of o.units) if (u.s !== D) u.pos = [x, 768]; const e = make(o)[0].exit(D); ok('적이 들어온 쪽으로는 물러나지 않는다', e.join() !== (D ? '0,1' : '0,0'));
 }
+{ // 무너진 수비대의 한 분대가 목표에 살아남아도, 그 1분이 끝날 때까지 목표는 이긴 쪽의 것이다
+  const [s] = make(O), D = 1 - O.att, g = s.objs[0], U = s.units.filter(u => u.s === D), k = U.find(u => s.active(u) && u.men.length > 5); for (const u of s.units) if (u !== k) u.st = ST.GONE; Object.assign(k, { x: g.x, y: g.y, st: ST.OK, supp: 0 }); s.waves = () => {}; s.missions = [];
+  const loss = s.loss; s.loss = q => q === D ? .9 : 0; g.own = D; s.updObjs(); const a = !!s.over && s.over.lose === D && g.own === O.att; s.loss = loss; for (let i = 0; i < 300; i++) s.step(); ok('무너진 뒤 살아남은 분대가 목표를 되찾지 않는다', a && s.alive(k) && Math.hypot(k.x - g.x, k.y - g.y) < g.r && g.own === O.att && s.result().own === O.att);
+}
 process.exit(bad ? 1 : 0);

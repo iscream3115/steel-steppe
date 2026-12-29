@@ -1141,12 +1141,12 @@ class Sim {
 
   // ---- 목표 · 승패
   updObjs() {
+    if (this.over) return; // 승패가 난 뒤 남은 1분을 마저 셈하는 동안 살아남은 병사가 목표를 되찾지 않는다
     for (const o of this.objs) {
       const n = [0, 0]; for (const u of this.units) if (this.alive(u) && u.st < ST.PANIC && dist2d(u.x, u.y, o.x, o.y) < o.r) n[u.s] += u.cls === 'veh' ? 1.5 : 1;
       const w = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1; o.cont = n[0] && n[1] ? 1 : 0;
       if (w >= 0 && w !== o.own) { o.own = w; this.ev('msg', { s: -1, m: TR`${SIDE[w].name}이 '${o.n}' 점령` }); }
     }
-    if (this.over) return;
     const eff = [0, 1].map(s => 1 - this.loss(s));
     for (const s of [0, 1]) if (eff[s] < .16 && !(this.wd && this.wd.s === s)) { this.over = { why: TR`${SIDE[s].name}의 전투력이 붕괴했다`, lose: s }; if (true) for (const o of this.objs) o.own = 1 - s; }
     if (this.t >= this.cfg.turns * TURN - .01) this.over = this.over || { why: TR('제한 시간 종료') };
