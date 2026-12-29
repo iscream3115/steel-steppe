@@ -183,7 +183,7 @@ class Sim {
   updState(u) {
     if (this.tick % 5 === u.id % 5) this.hatch(u);
     const q = this.t - u.hitT;
-    if (q > 1.5) { const v = DT * (2 + u.xp * .8 + (u.c2 ? 1.2 : 0)) * (u.st === ST.PANIC ? .8 : 1); if (u.men.length) this.settleDown(u, v); u.supp = Math.max(0, u.supp - v); }
+    { const v = (q > 1.5 ? 1 : u.men.length ? this.lull(u) : 0) * DT * (2 + u.xp * .8 + (u.c2 ? 1.2 : 0)) * (u.st === ST.PANIC ? .8 : 1); if (u.men.length) this.settleDown(u, v); u.supp = Math.max(0, u.supp - v); }
     u.supp = Math.min(u.supp, 110);
     if (u.spd < 1.5 && u.men.length) this.tire(u, -VIGOR.rest);
     if (u.cls === 'veh') { if (u.supp > 95 && u.mor < 45 && this.rng.chance(.01)) this.bail(u); return; }
@@ -853,7 +853,7 @@ class Sim {
         if (e.pax.length && !d.pax) this.scatter(e, nb * w.pow * f * .5);
         continue;
       }
-      this.addSupp(e, nb * w.pow * f * .62 * (1 - this.covU(e) * .45) * (e.men.length < 5 ? 1.15 : 1) * Math.min(1, .35 + pe * 14), this.byShots(e, mx, my, pts));
+      this.underFire(e, nb * w.pow * f * .62 * (e.men.length < 5 ? 1.15 : 1) * Math.min(1, .35 + pe * 14), this.byShots(e, mx, my, pts));
     }
     for (const h of hits) if (this.active(h.e)) { const q = h.e.men[h.i]; this.tally(u.id, 'h'); if (!q.ok) continue; const kh = q.kh; this.hitAt(q, Math.atan2(h.y - my, h.x - mx), h.x, h.y, h.z, w.pow); if (this.shotAt(h.e, h.i, u.id, 1)) { q.kh = kh; pts[h.j * 4 + 3] = 7; this.ev('grz', { u: h.e.id, i: h.i, a: +Math.atan2(h.y - my, h.x - mx).toFixed(2), d: +(h.j * (w.rpm ? 60 / w.rpm : 0) + dist2d(mx, my, h.x, h.y) / w.mv).toFixed(2) }); } }
   }
