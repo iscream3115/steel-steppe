@@ -116,3 +116,8 @@ canvas#gl,canvas#ov{position:fixed;inset:0;width:100%;height:100%}#ov{pointer-ev
 .va .sup.uno #art{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.va .sup.uno #art>:not(button){grid-column:1/-1}.va .sup.fold1.uno #art{display:block}
 .va .key+p{margin-top:12px}.va:lang(ru) .key{column-gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.va:lang(ru) .key div{font-size:12.5px;gap:7px}
 .va #flr h3 small{margin-left:10px;font-weight:400;color:var(--dim)}.va #flr p{font-size:12px;color:var(--dim);margin-top:5px}.va #flr [data-by]{white-space:nowrap}.va #flr [data-by] em{text-align:right;line-height:1.35}
+/* 시험장 (js/lab.js) */
+.va .labs{position:relative;pointer-events:none}.va .labs .p{position:relative;pointer-events:auto}.va .labs .row{display:flex;gap:2px;padding:2px 4px;white-space:nowrap}.va .labs .row button{border:0;background:none;padding:3px 8px;font-size:12.5px;font-weight:700}.va .labs .row .on{background:var(--ink);color:var(--pap)}.va .labs kbd{margin-left:5px}.va .labs .on kbd{color:inherit}
+.va .labs .pan{position:absolute;z-index:7;top:calc(100% + 8px);left:0;width:500px;padding:8px 12px}.va .labs .pick{flex-wrap:wrap;gap:4px 18px}.va .labs .pick button,.va .labp .pick button{white-space:nowrap}.va .labs .pan p{font-size:12px;color:var(--dim);margin-top:5px}
+.va .labt{display:block;width:100%;height:44px;margin-top:6px;resize:none;border:1px solid var(--ink);background:#fff5;color:var(--ink);font:12px/1.4 "Courier New",monospace;padding:4px 6px}.va .dlg .labt{height:200px}
+.va .order .labp{overflow-y:auto;min-height:0;scrollbar-width:thin}.va .labp p{margin:4px 0}.va .labp h3{margin-top:8px}

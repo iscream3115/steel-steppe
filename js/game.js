@@ -16,7 +16,7 @@ const Game = {
     try { this.R = new Renderer($('#gl')); } catch (e) { $('#menu').innerHTML = TR`<div class="fold"><div class="p title"><h1>강철 초원</h1><p>이 브라우저에서 WebGL2를 켤 수 없어 실행하지 못했습니다. 크롬, 엣지, 파이어폭스 최신판에서 하드웨어 가속을 켜고 다시 열어 주세요.</p><p>${esc(e.message).slice(0, 300)}</p></div></div>`; return; }
     this.A = new Sound(); this.W = new World(this.R); this.W.A = this.A; this.R.W = this.W; this.fx = new FX(this.R, this.A); this.ov = $('#ov'); this.c2 = this.ov.getContext('2d');
     try { const g = localStorage.getItem('steppe.gfx'), v = localStorage.getItem('steppe.vol'); if (g !== null) this.R.q = clamp(+g || 0, 0, 2); if (v !== null) this.A.vol = clamp(+v || 0, 0, 1); } catch (e) { /* 저장 불가 환경 */ }
-    Input.bind(this); Menu.show('sc'); this.demo(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
+    Input.bind(this); Lab.init(); Menu.show('sc'); this.demo(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
   },
   // ---- 전투 시작/종료
   demo() { // 메뉴 배경 자동 전투
@@ -28,8 +28,8 @@ const Game = {
     this.enter(sim); this.phase = 'setup'; this.openHud(); const z = Commander.zone(sim, side), W = sim.map; Object.assign(this.cam, { x: (z[0] + z[1]) / 2, y: W.H / 2, yaw: side === GE ? 0 : Math.PI, pitch: .62, dist: 260 }); this.toast(TR('배치 단계: 유닛을 고르고 밝은 구역 안을 우클릭하면 옮길 수 있습니다.'), 9); if (cfg.range) this.toast(TR('사격장: 부대를 골라 사격(F)이나 우클릭으로 표적을 정해 주면 쏩니다. 사격구역(C)을 주면 그 안의 표적을 알아서 쏩니다.'), 14);
   },
   resume(js) { if (this.arm) Armory.close(); const sim = Sim.load(js); for (const o of [...sim.groups, ...sim.objs]) o.n = TR.re(o.n); { const q = SCENARIOS.find(v => v.id === sim.cfg.id); for (const k of ['name', 'date', 'place', 'text']) if (sim.cfg[k]) sim.cfg[k] = q ? q[k] : TR.re(sim.cfg[k]); } /* 다른 언어로 저장한 전투 */ this.side = sim.cfg.pl.side; this.kind = sim.cfg.pl.mode; this.C = [new Commander(sim, 0), new Commander(sim, 1)]; this.enter(sim); this.phase = sim.started ? (this.kind === 'rt' ? 'rt' : 'orders') : 'setup'; this.paused = true; this.A.init(); this.openHud(); const u = sim.units.find(q => q.s === this.side && sim.alive(q)); Object.assign(this.cam, { x: u ? u.x : sim.map.W / 2, y: u ? u.y : sim.map.H / 2, yaw: this.side ? Math.PI : 0, pitch: .6, dist: 220 }); },
-  openHud() { $('#b-rng').hidden = this.sim.rg < 0; UI.fit(); this.ob = this.sim.cfg.big || !UI.low ? 1 : 0; $('#menu').hidden = true; $('#hud').hidden = false; $('#modal').hidden = true; UI.bk = 0; UI.skin(this.side); UI.all(); },
-  quit() { $('#hud').hidden = true; $('#menu').hidden = false; $('#modal').hidden = true; this.mode = null; $('#gl').style.cursor = ''; Menu.show('sc'); this.demo(); },
+  openHud() { $('#b-rng').hidden = this.sim.rg < 0; UI.fit(); this.ob = this.sim.cfg.big || !UI.low ? 1 : 0; $('#menu').hidden = true; $('#hud').hidden = false; $('#modal').hidden = true; UI.bk = 0; UI.skin(this.side); UI.all(); Lab.bar(); },
+  quit() { $('#hud').hidden = true; $('#menu').hidden = false; $('#modal').hidden = true; this.mode = null; $('#gl').style.cursor = ''; Menu.show(this.sim.cfg.lab ? 'lab' : 'sc'); this.demo(); },
   // 사격장: 표적을 새로 세운다
   rangeUp() {
     if (this.phase === 'calc') return; if (this.phase === 'play') this.endPlay(); if (this.phase === 'setup') return;
@@ -47,7 +47,7 @@ const Game = {
   endPlay() { Dig.rest(this); this.phase = 'orders'; this.ft = this.frames[this.frames.length - 1].t; this.updView(); this.sel = this.sel.filter(id => this.sim.alive(this.sim.units[id])); Plt.tidy(); UI.all(); if (this.sim.over && !this.sim.rep) { this.sim.rep = 1; this.report(); } else Flow.ask(); },
   replay() { if (this.frames.length < 3) return; this.phase = 'play'; this.seek(this.frames[0].t); this.paused = false; UI.all(); },
   seek(t) { this.fx.clear(); this.ft = t; this.ei = this.evs.findIndex(e => e.t >= t); if (this.ei < 0) this.ei = this.evs.length; this.W.saH = {}; this.W.rubDone = {}; this.W.stRub.n = this.W.stRub0; this.W.stRub.dirty = 1; },
-  autosave() { try { localStorage.setItem(this.sim.cfg.order ? OpView.fk(this.sim.cfg.order.op) : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
+  autosave() { if (this.sim.cfg.lab) return false; try { localStorage.setItem(this.sim.cfg.order ? OpView.fk(this.sim.cfg.order.op) : 'steppe.save', this.sim.save()); return true; } catch (e) { return false; } },
   canOrder() { return ['setup', 'orders', 'rt'].includes(this.phase) && !(this.phase === 'rt' && this.sim.over); },
   report() { this.phase === 'rt' && (this.paused = true); UI.report(); },
   toast(s, d = 4) { const e = document.createElement('div'); e.className = 'p toast'; e.textContent = s; const t = $('#toasts'); t.append(e); while (t.children.length > 5) t.firstChild.remove(); setTimeout(() => e.remove(), d * 1000); },
@@ -116,7 +116,7 @@ const Game = {
   // one: 준 그대로 고른다. 아니면 묶인 소대는 통째로 고른다 (js/pltview.js)
   select(ids, one) { if (Lane.asking()) UI.floors([]); if (this.mode === 'coy' || this.mode === 'who') { this.mode = null; UI.hint(); } this.sel = one ? ids : [...new Set(ids.flatMap(i => Plt.ids(i)))]; Plt.picked(); UI.floors([]); UI.oob(); if (!ids.length) this.mode = null; UI.card(); UI.cmds(); if (ids.length) this.A.ui(620); },
   setMode(m) { UI.floors([]); this.mode = this.mode === m ? null : m; UI.cmds(); UI.hint(); },
-  spotter() { return this.selU().find(u => this.sim.D(u).fo || this.sim.D(u).hq); },
+  spotter() { return this.selU().find(u => u.s === this.side && (this.sim.D(u).fo || this.sim.D(u).hq)); },
   instant(k) {
     const sim = this.sim; if (!this.canOrder()) return; if (k === 'stop' || k === 'undo') { if (Plt.stopCoy(this.selU()) && k === 'undo') { this.refresh(); this.A.ui(480); return; } } for (const u of k === 'wait' || k === 'unmount' ? Flow.free(this.selU()) : this.selU()) {
       if (k === 'stop') { sim.clear(u); u.tf = null; u.arc = null; u.hide = 0; } else if (k === 'hide') u.hide = u.hide ? 0 : 1; else if (k === 'hatch') { u.hw = u.hw === 0 ? 1 : 0; sim.hatch(u); } else if (k === 'undo') { u.orders.pop(); if (!u.orders.length) u.delay = 0; }
@@ -127,7 +127,7 @@ const Game = {
   refresh() { if (this.phase === 'setup' || this.phase === 'orders' || (this.phase === 'rt' && this.paused)) { if (this.phase !== 'orders') { const s = this.sim.snapshot(); this.frames = [s, s]; this.ft = s.t; this.updView(); } } UI.card(); UI.cmds(); },
   click(mx, my, ev) {
     const sim = this.sim, m = this.mode, hit = this.unitAt(mx, my), g = this.R.pick(mx, my);
-    if (m === 'coy') { if (g && this.canOrder()) Plt.point(g); return; } if (m === 'who') { if (hit && hit.s === this.side && (this.sel.includes(hit.id) || Plt.apart().has(hit.id))) Plt.one(hit.id); return; }
+    if (m === 'lab') { if (g && this.canOrder()) Lab.fire(g); return; } if (m === 'coy') { if (g && this.canOrder()) Plt.point(g); return; } if (m === 'who') { if (hit && hit.s === this.side && (this.sel.includes(hit.id) || Plt.apart().has(hit.id))) Plt.one(hit.id); return; }
     if (!m) { if (hit && (hit.s === this.side || this.v[hit.id].vis)) { const B = Plt.ids(hit.id); if (ev.shiftKey && hit.s === this.side) this.select(this.sel.includes(hit.id) ? this.sel.filter(i => !B.includes(i)) : [...this.sel.filter(i => sim.units[i].s === this.side), hit.id]); else this.select([hit.id]); } else if (!ev.shiftKey) this.select([]); return; }
     if (!g || !this.canOrder()) return; const us = this.selU().filter(u => u.s === this.side); if (!us.length) return;
     if (m === 'breach') return Lane.click(us, g[0], g[1], mx, my);
