@@ -151,7 +151,7 @@ LANGS.en = {
  "대대급 전투, 1.5km 전장. 독일 전차부대가 새벽에 라데히우를 차지했다. 소련 기계화군단이 되찾으러 동쪽에서 밀려온다. 트인 밭에서는 1km 밖에서도 포탄이 날아온다. 능선 뒤로 움직이고, 보병이 따라올 시간을 벌어라.": "A battalion-scale battle on a 1.5 km battlefield. German tanks took Radekhiv at dawn, and a Soviet mechanized corps is coming from the east to take it back. In the open fields, shells reach you from more than 1 km away. Move behind the ridges and buy time for the infantry to catch up.",
  "국경 전투 이틀째, 독일 제11기갑사단과 소련 제15기계화군단의 제10전차사단이 라데히우에서 맞붙었다. 소련 사단은 첫 전투에서 전차 46대를 잃고 독일 전차 5대를 부쉈다고 전해진다.": "On the second day of the border battles, the German 11th Panzer Division met the 10th Tank Division of the Soviet 15th Mechanized Corps at Radekhiv. The Soviet division reportedly lost 46 tanks and knocked out 5 German tanks in its first fight.",
  "독일: 제11기갑사단(제15기갑연대). 소련: 제10전차사단의 BT-7, T-34와 차량화소총병.": "Germans: 11th Panzer Division (15th Panzer Regiment). Soviets: BT-7 and T-34 tanks and motorized riflemen of the 10th Tank Division.",
- "이 전투의 자세한 부대 배치는 확인하지 못했다. 병력은 대대급으로 줄여 당시 편제에 맞춰 짰고, 지형과 마을 배치는 지어낸 것이다.": "We could not confirm the detailed unit positions of this battle. Forces are scaled down to a battalion using period organization, and the terrain and village layout are invented.",
+ "이 전투의 자세한 부대 배치는 확인하지 못했다. 병력은 대대급으로 줄여 당시 편제에 맞춰 짰고, 마을, 길, 숲의 배치는 지어낸 것이다. 고도는 라데히우 근처의 오늘날 지형이다.": "We could not confirm the detailed unit positions of this battle. Forces are scaled down to a battalion using period organization, and the layout of villages, roads and woods is invented. Elevations come from present-day terrain near Radekhiv.",
  "도로 위의 거인": "Giant on the Road",
  "리투아니아 라세이냐이": "Raseiniai, Lithuania",
  "교차로 마을": "Crossroads Village",

@@ -19,7 +19,7 @@ function groundTexture(map, env) {
   const s = document.createElement('canvas'); s.width = map.W; s.height = map.H; const g = s.getContext('2d'), im = g.createImageData(map.W, map.H), b = env.base;
   const col = win ? { [T.FOREST]: [.62, .64, .64], [T.BRUSH]: [.76, .78, .8], [T.RUBBLE]: [.6, .58, .57], [T.BLDG]: [.62, .6, .58], [T.PLOW]: [.76, .76, .78], [T.DITCH]: [.45, .4, .36], [T.RAIL]: [.6, .59, .58] }
     : { [T.FOREST]: [.26, .29, .165], [T.BRUSH]: [.31, .35, .17], [T.WHEAT]: [.66, .55, .27], [T.PLOW]: [.315, .25, .185], [T.TALL]: V3.mul(b, 1.12), [T.MARSH]: [.27, .30, .18], [T.RUBBLE]: [.38, .34, .3], [T.BLDG]: [.37, .33, .26], [T.ORCHARD]: [.35, .41, .19], [T.WATER]: [.25, .23, .17], [T.BRIDGE]: [.3, .27, .2], [T.DITCH]: [.25, .19, .13], [T.RAIL]: [.36, .33, .29] };
-  Terra.cells(map, (i, t, x, y) => { const c = col[t] || b, m = .93 + .14 * vnoise(x / 26, y / 26, 71); for (let k = 0; k < 3; k++) im.data[i * 4 + k] = clamp(c[k] * m * 255, 0, 255); im.data[i * 4 + 3] = 255; });
+  Terra.cells(map, (i, t, x, y, q) => { const c = map.tint && [T.WHEAT, T.PLOW, T.TALL, T.GRASS].includes(t) && map.tint.get(q) || col[t] || b, m = .93 + .14 * vnoise(x / 26, y / 26, 71); for (let k = 0; k < 3; k++) im.data[i * 4 + k] = clamp(c[k] * m * 255, 0, 255); im.data[i * 4 + 3] = 255; });
   g.putImageData(im, 0, 0);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c0 = cv.getContext('2d'); let c = c0; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, W, H); c.scale(S, S);
   const raw = document.createElement('canvas'); raw.width = W; raw.height = H; const c2 = raw.getContext('2d'); c2.drawImage(cv, 0, 0); c2.scale(S, S); // 길을 뺀 그림. 화면의 길은 셰이더가 그리고, 길이 든 그림은 미니맵이 쓴다

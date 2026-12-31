@@ -5,7 +5,7 @@ const make = (search, host) => new Function('location', ...names, src + '\nretur
 let bad = 0; const ok = (v, m) => { if (!v) bad++; console.log((v ? 'OK   ' : '틀림 ') + m); };
 ok(Lab.on && make('', 'localhost').on && make('', '127.0.0.1').on && !make('', 'iscream3115.github.io').on && !make('', '').on, '?lab이나 내 컴퓨터의 서버에서만 켜진다');
 const play = (o, T) => {
-  Object.assign(Lab.S, { dig: 2, obs: 1, shy: 1, ...o }); const s = new G.Sim(Object.assign(G.Sim.fromOrder(Lab.order()), { lab: 1, rs: 5 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); Lab.prep(C); C.forEach(c => c.setup()); Lab.put(s); Lab.brave(C); s.start(); let first = 0, hid = 0;
+  Object.assign(Lab.S, { dig: 2, obs: 1, shy: 1, ...o }); const s = new G.Sim(Object.assign(G.Sim.fromOrder(Lab.order()), { lab: 1, mg: 2, rs: 5 })), C = [0, 1].map(i => new G.Commander(s, i)); C.forEach(c => c.deploy()); Lab.prep(C); C.forEach(c => c.setup()); Lab.put(s); Lab.brave(C); s.start(); let first = 0, hid = 0;
   const n = i => s.units.reduce((a, u) => a + (u.s === i ? u.men.filter(m => m.ok).length : 0), 0), n0 = [n(0), n(1)];
   while (!s.over && s.t < T) { if (Math.round(s.t * 10) % 200 === 0) C.forEach(c => { if (!o.still || c.s !== o.side) c.think(); }); s.step(); if (!first && (s.events.some(e => e.k === 'boom' || e.k === 'sa') || s.units.some(u => s.groups[u.g].rsv && u.spd > .5))) first = s.t; s.events.length = 0; hid = Math.max(hid, s.units.reduce((a, u) => a + u.men.filter(m => m.du === 2).length, 0)); }
   return { s, first, hid, n0, n: [n(0), n(1)], key: s.t + '/' + s.units.map(u => [u.x.toFixed(2), u.y.toFixed(2), u.st, u.sa]).join() };

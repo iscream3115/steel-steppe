@@ -25,7 +25,7 @@ const model = m => {
   const st = Math.max(10, Math.ceil(Math.max(m.W, m.H) / 100)), hx = Math.floor(m.W / st), hy = Math.floor(m.H / st), h = new Float32Array((hx + 1) * (hy + 1)); for (let j = 0; j <= hy; j++) for (let i = 0; i <= hx; i++) h[j * (hx + 1) + i] = m.rawH(i / hx * m.W, j / hy * m.H);
   return { W: m.W, H: m.H, nx: m.nx, ny: m.ny, hx, hy, h, t: Uint8Array.from(m.t), bld: m.bld.map(b => [(b.i + b.w / 2) * CELL, (b.j + b.h / 2) * CELL, b.w * CELL, b.h * CELL]), roads: m.roads.map(q => q.pts || q), objs: m.objs.map(o => ({ n: o.n, x: o.x, y: o.y, r: o.r, pts: o.pts })) };
 };
-const mods = new Map(), of = s => { let m = mods.get(s.id); if (!m) mods.set(s.id, m = model(new GameMap(s))); return m; }; // 시나리오의 지도는 한 번만 만든다
+const mods = new Map(), of = s => { let m = mods.get(s.id); if (!m) mods.set(s.id, m = model(new GameMap({ mg: 3, ...s }))); return m; }; // 시나리오의 지도는 한 번만 만든다
 const contours = m => {
   if (m.C) return m.C; const nx = m.hx, ny = m.hy, h = m.h; let lo = 1e9, hi = -1e9; for (let k = 0; k < h.length; k++) { lo = Math.min(lo, h[k]); hi = Math.max(hi, h[k]); }
   const dz = [1, 1.25, 2, 2.5, 5].find(v => (hi - lo) / v < 19) || 10, C = [];

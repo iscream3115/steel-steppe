@@ -57,14 +57,14 @@ class GameMap {
     if (this.p.range) return this.genRange(); if (this.p.order) return this.genField();
     const p = this.p, r = new RNG(p.seed), { nx, ny, W, H, t } = this, s = p.seed;
     const th = p.theme, winter = p.season === 'winter';
-    const amp = { steppe: 27, village: 19, forest: 19, marsh: 7, town: 12, city: 5 }[th];
+    const land = p.mg >= 3 && LAND[p.id], amp = { steppe: 27, village: 19, forest: 19, marsh: 7, town: 12, city: 5 }[th];
     const w1 = nx + 1;
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    if (!land) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
       const x = i * CELL, y = j * CELL;
       this.vh[j * w1 + i] = amp * (fbm(x / 230, y / 230, s) * 1.5 + .22 * fbm(x / 60, y / 60, s + 9, 2));
     }
     // 큰 전장: 완만하고 긴 능선을 더한다. 1km 넘게 트인 곳과 가려진 골짜기가 번갈아 나온다
-    if (p.big) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) this.vh[j * w1 + i] = this.vh[j * w1 + i] * .55 + amp * 2.1 * fbm(i * CELL / 560, j * CELL / 560, s + 31, 2);
+    if (p.big && !land) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) this.vh[j * w1 + i] = this.vh[j * w1 + i] * .55 + amp * 2.1 * fbm(i * CELL / 560, j * CELL / 560, s + 31, 2);
     // 중심지 배치: 공격형은 방어측으로 치우친다
     const df = p.type === 'attack' ? (p.att === GE ? .64 : .36) : .5;
     const vx = W * df, vy = H * r.range(.42, .58);
@@ -77,6 +77,9 @@ class GameMap {
     if (th === 'marsh' || (p.river)) {
       const rx = W * (p.type === 'attack' ? (p.att === GE ? .47 : .53) : .5) + (p.type === 'attack' ? 0 : 70);
       riverX = y => rx + 26 * Math.sin(y / 95 + s) + 14 * Math.sin(y / 41 + s * 2);
+    }
+    if (land) this.relief(land, riverX);
+    if (riverX) {
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
         const d = Math.abs(i * CELL - riverX(j * CELL)), k = j * w1 + i;
         this.vh[k] = lerp(-2.4, this.vh[k], smooth(8, 60, d) * .92 + (d > 13 ? .08 : 0));
@@ -87,21 +90,22 @@ class GameMap {
       const h0 = this.rawH(cx, cy);
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
         const d = dist2d(i * CELL, j * CELL, cx, cy), k = j * w1 + i;
-        if (d < R * 1.6) this.vh[k] = lerp(lerp(this.vh[k], h0, .7), this.vh[k], smooth(R * .6, R * 1.6, d));
+        if (d < R * 1.6) this.vh[k] = lerp(lerp(this.vh[k], h0, land ? .4 : .7), this.vh[k], smooth(R * .6, R * 1.6, d));
       }
     }
     // 식생
-    const fT = { steppe: .625, village: .61, forest: .47, marsh: .55, town: .66, city: 2 }[th];
+    let fT = { steppe: .625, village: .61, forest: .47, marsh: .55, town: .66, city: 2 }[th];
+    const wd = (x, y) => { let n = fbm(x / 120, y / 120, s + 100); for (const [cx, cy, R] of cs) if (R < 900) n -= .25 * (1 - smooth(R * .8, R * 1.7, dist2d(x, y, cx, cy))); return n; };
+    if (land && land.wood) { const N = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) N.push(wd((i + .5) * CELL, (j + .5) * CELL)); N.sort((a, b) => b - a); fT = N[Math.floor(N.length * land.wood)]; } // 숲의 몫을 그 지역에 맞춘다
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = (i + .5) * CELL, y = (j + .5) * CELL, k = j * nx + i;
-      let n = fbm(x / 120, y / 120, s + 100);
-      for (const [cx, cy, R] of cs) if (R < 900) n -= .25 * (1 - smooth(R * .8, R * 1.7, dist2d(x, y, cx, cy)));
-      const g = fbm(x / 70, y / 70, s + 200);
+      const n = wd(x, y), g = fbm(x / 70, y / 70, s + 200);
       t[k] = n > fT ? T.FOREST : n > fT - .035 ? T.BRUSH : g > .6 && !winter ? T.TALL : hash2(i, j, s) < .018 ? T.BRUSH : T.GRASS;
       if (th === 'marsh' && n < .47 && this.rawH(x, y) < 3 && fbm(x / 50, y / 50, s + 300) > .47) t[k] = T.MARSH;
     }
     // 밭
-    const nf = Math.round({ steppe: 11, village: 9, forest: 3, marsh: 3, town: 6, city: 0 }[th] * (p.big ? W * H / 9e5 : 1));
+    if (land && land.farm) this.farm({ share: land.farm, strip: land.strip, V: cs, s });
+    const nf = land ? 0 : Math.round({ steppe: 11, village: 9, forest: 3, marsh: 3, town: 6, city: 0 }[th] * (p.big ? W * H / 9e5 : 1));
     for (let q = 0; q < nf; q++) {
       const fw = p.big ? r.int(10, 30) : r.int(8, 17), fh = p.big ? r.int(9, 24) : r.int(7, 14), fi = r.int(0, nx - fw), fj = r.int(0, ny - fh);
       const ty = p.season === 'summer' ? (r.chance(.75) ? T.WHEAT : T.PLOW) : winter ? T.GRASS : (r.chance(.6) ? T.PLOW : T.TALL);
@@ -175,7 +179,7 @@ class GameMap {
     const names = { steppe: TR('집단농장'), village: TR('마을'), forest: TR('숲속 마을'), marsh: TR('강변 마을'), town: TR('시가지'), city: TR('중앙 광장') };
     if (p.big) { // 마을마다 하나, 그리고 서로 떨어진 가장 높은 곳들
       p.big.vil.forEach((v, i) => { if (v[4]) this.objs.push({ x: cs[i][0], y: cs[i][1], r: v[2] > 80 ? 48 : 38, n: v[3], pts: v[4] }); });
-      for (const [f0, f1, g0, g1, pts] of p.big.hill) { let b = null, bh = -1e9; for (let y = H * g0; y < H * g1; y += 16) for (let x = W * f0; x < W * f1; x += 16) { const c = this.type(x, y), h = this.rawH(x, y); if (h > bh && c !== T.MARSH && c !== T.WATER && c !== T.FOREST && this.objs.every(o => dist2d(x, y, o.x, o.y) > 180)) { bh = h; b = [x, y]; } } if (b) this.objs.push({ x: b[0], y: b[1], r: 44, n: TR`${Math.round(200 + bh)} 고지`, pts }); }
+      for (const [f0, f1, g0, g1, pts] of p.big.hill) { let b = null, bh = -1e9; for (let y = H * g0; y < H * g1; y += 16) for (let x = W * f0; x < W * f1; x += 16) { const c = this.type(x, y), h = this.rawH(x, y); if (h > bh && c !== T.MARSH && c !== T.WATER && c !== T.FOREST && this.objs.every(o => dist2d(x, y, o.x, o.y) > 180)) { bh = h; b = [x, y]; } } if (b) this.objs.push({ x: b[0], y: b[1], r: 44, n: TR`${Math.round(land ? this.z0 + bh : 200 + bh)} 고지`, pts }); }
       return;
     }
     this.objs.push({ x: vx, y: vy, r: 40, n: p.names?.[0] || names[th], pts: 3 });
@@ -185,7 +189,7 @@ class GameMap {
       const c = this.type(x, y), h = this.rawH(x, y);
       if (h > bh && dist2d(x, y, vx, vy) > 130 && c !== T.MARSH && c !== T.WATER) { bh = h; bx = x; by = y; }
     }
-    this.objs.push({ x: bx, y: by, r: 36, n: th === 'city' ? TR('북측 공장') : TR`${Math.round(100 + bh)} 고지`, pts: 2 });
+    this.objs.push({ x: bx, y: by, r: 36, n: th === 'city' ? TR('북측 공장') : TR`${Math.round(land ? this.z0 + bh : 100 + bh)} 고지`, pts: 2 });
     if (riverX) { const pt = main.find(q => q[0] >= riverX(q[1])); this.objs.push({ x: pt[0], y: pt[1], r: 32, n: TR('다리'), pts: 2 }); }
     else if (cs[1] && dist2d(cs[1][0], cs[1][1], bx, by) > 90) this.objs.push({ x: cs[1][0], y: cs[1][1], r: 32, n: TR('외곽 부락'), pts: 1 });
   }
@@ -228,7 +232,9 @@ class GameMap {
       let b = fbm(x / 120, y / 120, s + 100); for (const [cx, cy, R] of V) b -= .2 * (1 - smooth(R * .8, R * 1.6, dist2d(x, y, cx, cy)));
       t[k] = wd ? (hash2(i, j, s + 3) < .06 ? T.BRUSH : T.FOREST) : b > bT + .05 ? T.FOREST : b > bT ? T.BRUSH : fbm(x / 70, y / 70, s + 200) > .6 && !winter ? T.TALL : hash2(i, j, s) < .02 ? T.BRUSH : T.GRASS;
     }
-    const nf = Math.round(({ steppe: 11, village: 9, forest: 3, marsh: 3, town: 6 }[f.theme] || 5) * W * H / 9e5);
+    // 농지의 몫은 자료가 없어 어림했다 [미확인]. 전선이 된 땅이라 거두거나 갈지 못한 밭이 섞인다
+    if (p.mg >= 3) this.farm({ share: { steppe: .6, village: .6, forest: .35, marsh: .35, town: .4 }[f.theme] ?? .3, V, s, stay: .45, mown: [...p.order.goal.pos, 420] });
+    const nf = p.mg >= 3 ? 0 : Math.round(({ steppe: 11, village: 9, forest: 3, marsh: 3, town: 6 }[f.theme] || 5) * W * H / 9e5);
     for (let q = 0; q < nf; q++) {
       const fw = r.int(10, 30), fh = r.int(9, 24), fi = r.int(0, nx - fw), fj = r.int(0, ny - fh), ty = p.season === 'summer' ? (r.chance(.75) ? T.WHEAT : T.PLOW) : winter ? T.GRASS : r.chance(.6) ? T.PLOW : T.TALL; this.fields.push({ x: fi * CELL, y: fj * CELL, w: fw * CELL, h: fh * CELL, ty, dir: r.chance(.5) });
       for (let j = fj; j < fj + fh; j++) for (let i = fi; i < fi + fw; i++) { const k = j * nx + i; if (t[k] === T.FOREST) continue; t[k] = (j === fj || i === fi) && hash2(i, j, s + 5) < .3 ? T.BRUSH : ty; }

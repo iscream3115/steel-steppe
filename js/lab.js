@@ -53,7 +53,7 @@ const Lab = {
   run(fresh, at) {
     const o = this.S, G = Game, c = G.cam, same = this.cur === o.sc + o.side && G.sim && G.sim.cfg.lab, keep = same && { x: c.x, y: c.y, yaw: c.yaw, pitch: c.pitch, dist: c.dist, zm: c.zm, zt: c.zt };
     if (fresh) o.seed = 1 + (Math.random() * 99998 | 0); this.log = []; this.cur = o.sc + o.side; this.open = 0;
-    const cfg = Object.assign(Sim.fromOrder(this.order()), { id: 'lab', lab: 1, name: '시험장: ' + this.sc.n, rs: o.seed }); G.begin(cfg, o.side, o.mode);
+    const cfg = Object.assign(Sim.fromOrder(this.order()), { id: 'lab', lab: 1, mg: 2 /* 예전 땅. 작은 수비대를 직접 보고 정할 때까지 조건을 바꾸지 않는다 */, name: '시험장: ' + this.sc.n, rs: o.seed }); G.begin(cfg, o.side, o.mode);
     if (!keep && !at) Object.assign(c, { x: G.sim.objs[0].x + (o.side ? 60 : 0), dist: 230, ...this.sc.cam }); if (keep) Object.assign(c, keep);
     this.prep(G.C); if (!o.pos) { G.C[o.side].setup(); this.put(G.sim); G.go(); } // 공격하는 쪽의 준비 포격도 실제와 같이 쏜다
     this.brave(G.C); G.reveal = o.see; $('#toasts').innerHTML = ''; if (at) this.back(at); G.zoomUI(); G.toast(`${this.sc.n} · 씨앗 ${o.seed}` + (at ? '. 명령은 되살리지 않았습니다' : ''), 4); this.bar();

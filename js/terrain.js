@@ -49,7 +49,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 c=texelFetch(uA,p,0);if(uM==0){o
   // 1m 격자로 땅 종류를 읽는다. 칸 경계를 잡음으로 흔들어 8m 계단이 보이지 않게 한다
   static cells(map, f) {
     const s = map.p.seed, W = map.W, H = map.H, N = (x, y, k) => vnoise(x, y, s + k) - .5; let q = 0;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + .5 + N(x / 9, y / 9, 61) * 5 + N(x / 2.6, y / 2.6, 62) * 2, Y = y + .5 + N(x / 9, y / 9, 63) * 5 + N(x / 2.6, y / 2.6, 64) * 2; f(q++, map.t[map.ci(X, Y)], x, y); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + .5 + N(x / 9, y / 9, 61) * 5 + N(x / 2.6, y / 2.6, 62) * 2, Y = y + .5 + N(x / 9, y / 9, 63) * 5 + N(x / 2.6, y / 2.6, 64) * 2; const k = map.ci(X, Y); f(q++, map.t[k], x, y, k); }
   }
   // 재질 배치도 두 장. a: 흙, 길, 낙엽, 포장  b: 늘 그늘진 정도, 물이 고이는 정도, 고랑(동서), 고랑(남북)
   static control(map) {

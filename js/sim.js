@@ -49,7 +49,7 @@ const HAND = 2.5, HLAY = d => d.mort ? d.men.length > 4 ? [5, 8, 20, .02] : [5, 
 const EMPF = { m50g: .75, m50s: .75, m81: .75, m82: .75, mg: .46 }; // 사수 앞으로 놓이는 거리(m)
 class Sim {
   constructor(cfg) {
-    this.cfg = cfg = Object.assign({ mg: 2 }, cfg); this.map = new GameMap(cfg); // mg: 지도 생성 판. 예전 저장 파일은 1 for (const b of this.map.bld) this.map.wins(b);
+    this.cfg = cfg = Object.assign({ mg: 3 }, cfg); this.map = new GameMap(cfg); // mg: 지도 생성 판. 예전 저장 파일은 1이나 2 for (const b of this.map.bld) this.map.wins(b);
     this.rng = new RNG((cfg.seed * 31 + (cfg.rs || 1) * 977) >>> 0);
     this.t = 0; this.tick = 0; this.started = false; this.over = null;
     this.units = []; this.groups = []; this.batt = []; this.missions = []; this.wing = []; this.sky = []; this.proj = []; this.smokes = []; this.craters = []; this.fell = []; this.events = [];
