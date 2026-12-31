@@ -30,7 +30,7 @@ vec3 skyc(vec3 d){return mix(uFogC,uTop,pow(clamp(d.y,0.,1.),.5));}
 vec3 fog(vec3 c,vec3 w){vec3 d=w-uEye;float l=length(d);d/=l;float a=clamp((w.y-uEye.y)*.016,-12.,12.),g=exp(-clamp((uEye.y-uHb)*.016,-1.,12.))*(abs(a)>.001?(1.-exp(-a))/a:1.);float up=smoothstep(40.,250.,w.y-uEye.y);return mix(c,mix(uFogC,skyc(d),up)+glow(d),1.-exp(-pow(l*uFog*mix(1.,min(g,1.6),mix(.75,.95,up)),1.5)));}
 `;
 const GLSL_LIGHT = GLSL_SKY + `
-uniform vec3 uGnd;uniform vec4 uCs;uniform float uFrm,uEk;uniform samplerCube uEnv;uniform float uSnow,uWet,uSoft,uWarm;uniform mat4 uSM[4];uniform vec4 uSR,uSB;uniform int uSN;uniform highp sampler2DShadow uShadow;uniform highp sampler2D uShRaw;uniform sampler2D uDet;uniform vec4 uLP[10];uniform vec3 uLC[10];uniform int uLN;
+vec4 gG=vec4(0.);uniform vec3 uGnd;uniform vec4 uCs;uniform float uFrm,uEk;uniform samplerCube uEnv;uniform float uSnow,uWet,uSoft,uWarm;uniform mat4 uSM[4];uniform vec4 uSR,uSB;uniform int uSN;uniform highp sampler2DShadow uShadow;uniform highp sampler2D uShRaw;uniform sampler2D uDet;uniform vec4 uLP[10];uniform vec3 uLC[10];uniform int uLN;
 // 프레임마다 달라지는 고른 잡음. TAA 가 여러 프레임을 섞어 매끈해진다
 float ign(){return fract(52.9829189*fract(dot(gl_FragCoord.xy+uFrm*5.588238,vec2(.06711056,.00583715))));}
 // 그림자 한 단. 가까운 두 단은 가리는 물체와의 거리를 재서 멀수록 가장자리를 흐린다. 넓게 볼 때는 흐림이 한 칸보다 작아 재지 않는다
@@ -52,13 +52,13 @@ vec3 envr(vec3 r,float ro){if(uEk<.5)return mix(uGnd,skyc(r),smoothstep(-.3,.3,r
 vec3 lit(vec3 a,vec3 n,vec3 w,float ro,float me,float ao,float tr){vec3 v=normalize(uEye-w);float nl=dot(n,uSun),d=max(nl,0.),s=1.;if(nl>0.||tr>0.)s=shadow(w,tr>0.?uSun:n)*cloud(w);
  vec3 am=ambl(n)*ao,df=a*(1.-me);vec3 o=df*(am+uSunC*s*(d+tr*(max(-nl,0.)*.55+.22*pow(max(dot(-v,uSun),0.),4.))));
  vec3 h=normalize(v+uSun);float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.),nv=max(dot(n,v),.05),al=ro*ro,q=nh*nh*(al*al-1.)+1.;vec3 f0=mix(vec3(.04),a,me);vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
- o+=uSunC*s*d*F*min(al*al/(3.1416*q*q),60.)*.5/max(mix(2.*d*nv,d+nv,al),.05)*(1.-tr);
+ vec3 sp=d*F*min(al*al/(3.1416*q*q),60.)*.5/max(mix(2.*d*nv,d+nv,al),.05)*(1.-tr);o+=uSunC*s*sp;
  if(tr<.3){vec3 r=reflect(-v,n);vec4 k=ro*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;vec2 ab=vec2(-1.04,1.04)*a4+k.zw;o+=envr(mix(r,n,ro*ro*.6),ro)*(f0*ab.x+ab.y)*ao*ao*(1.-tr);}
- return o+pts(a,n,w);}
+ vec3 su=uSunC*s*(df*(d+tr*(max(-nl,0.)*.55+.22*pow(max(dot(-v,uSun),0.),4.)))+sp);gG=vec4(df,dot(su,vec3(.2126,.7152,.0722)));return o+pts(a,n,w);}
 `;
 class Renderer {
   constructor(cv) {
-    this.cv = cv; const gl = this.gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+    this.cv = cv; const gl = this.gl = cv.getContext('webgl2', { antialias: false, alpha: true, depth: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 를 사용할 수 없습니다');
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); this.lights = []; this.shake = 0; this.fade = 1;
     const V = '#version 300 es\nprecision highp float;precision highp int;\n', FS = V + 'in vec2 u;out vec4 o;', vFS = V + 'out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
@@ -125,7 +125,7 @@ void main(){vec3 n=normalize(vN);int m=vM,k=int(floor(vT.a+.01));vec3 c=vC.rgb;f
     this.pTer = this.prog(terV, V + GLSL_NOISE + GLSL_LIGHT + TER_GLSL);
     this.pTerS = this.prog(terV, V + 'out vec4 o;void main(){o=vec4(1.);}');
     this.pWat = this.prog(terV, V + GLSL_NOISE + GLSL_LIGHT + WAT_GLSL);
-    this.pSky = this.prog(V + `out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p;gl_Position=vec4(p,.99999,1.);}`, V + GLSL_NOISE + GLSL_SKY + `in vec2 u;out vec4 o;uniform vec3 uF,uR,uU;uniform float uCloud,uTime,uNight,uDisc;
+    this.pSky = this.prog(V + `out vec2 u;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);u=p;gl_Position=vec4(p,.99999,1.);}`, V + GLSL_NOISE + 'vec4 gG=vec4(0.);' + GLSL_SKY + `in vec2 u;out vec4 o;uniform vec3 uF,uR,uU;uniform float uCloud,uTime,uNight,uDisc;
 float dn(vec2 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.;a*=.5;}return s;}
 void main(){vec3 d=normalize(uF+uR*u.x+uU*u.y);float h=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=skyc(d)+glow(d);float disc=smoothstep(.99965,.9999,s);
  if(uNight>.5&&d.y>.02){vec2 g=floor(d.xz/(d.y+.4)*240.);c+=step(.9965,h21(g))*.35*h21(g+7.);}
@@ -140,6 +140,7 @@ void main(){vec3 P=vp(u);if(P.z>420.){o=vec4(1.);return;}vec3 r=vp(u+vec2(uPx.x,
     this.pDn = this.prog(vFS, FS + `uniform sampler2D uA;uniform vec2 uPx;uniform float uT;void main(){vec3 c=texture(uA,u).rgb*4.;for(int i=0;i<4;i++)c+=texture(uA,u+(vec2(i&1,i>>1)*2.-1.)*uPx).rgb;c/=8.;c=min(c,vec3(24.));if(uT>0.){float l=max(c.r,max(c.g,c.b));c*=max(l-uT,0.)/max(l,.001);}o=vec4(c,1.);}`);
     this.pUp = this.prog(vFS, FS + `uniform sampler2D uA;uniform vec2 uPx;uniform float uT;void main(){vec3 c=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture(uA,u+vec2(x,y)*uPx).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.*uT,1.);}`);
     this.pRay = this.prog(vFS, FS + GLSL_NOISE + `uniform sampler2D uDep,uA;uniform vec3 uS;void main(){vec2 d=(uS.xy-u)/24.,p=u+d*h21(gl_FragCoord.xy);float s=0.,w=1.;for(int i=0;i<24;i++){float z=texture(uDep,p).r;s+=(z>=.9999?1.:0.)*w*min(dot(texture(uA,p).rgb,vec3(.33)),3.);w*=.955;p+=d;}float a=length((uS.xy-u)*vec2(1.6,1.));o=vec4(vec3(s/24.*uS.z*smoothstep(1.3,.0,a)),1.);}`);
+    this.pPack = this.prog(vFS, V + PACK_GLSL);
     this.pTaa = this.prog(vFS, FS + TAA_GLSL);
     this.pFin = this.prog(vFS, FS + GLSL_NOISE + `uniform sampler2D uA,uB,uC;uniform vec2 uPx;uniform vec4 uG;uniform vec3 uTn;uniform float uTime,uRayK,uFade;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -154,9 +155,11 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
     this.pb = gl.createBuffer(); this.pv = gl.createVertexArray(); gl.bindVertexArray(this.pv); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb);
     [[0, 4, 0], [1, 4, 16], [2, 4, 32], [3, 4, 48]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 64, o); gl.vertexAttribDivisor(l, 1); });
     gl.bindVertexArray(null); this.sky0 = gl.createVertexArray();
-    this.dyn = []; this.stat = []; this.q = 2; this.near = .5; this.atlas(detailTex(), 'detT'); Terra.bake(this); this.grove = new Grove(this); this.env3 = new Mirror(this); this.fxa = new FxArt(this);
+    this.dyn = []; this.stat = []; this.q = 2; this.near = .5; this.atlas(detailTex(), 'detT'); Terra.bake(this); this.grove = new Grove(this); this.env3 = new Mirror(this); this.fxa = new FxArt(this); this.rw = cv.width; this.rh = cv.height; this.ready = Gpu.open(this).then(g => { this.gp = g; this.gpOn = undefined; return g; });
   }
+  // 빛을 셈하는 셰이더는 바탕색과 볕의 몫을 둘째 그림에도 적는다. js/gpu.js 가 되비친 빛과 맞닿은 그림자를 셈할 때 쓴다
   prog(v, f) {
+    if (f.includes('vec4 gG=') && f.includes('out vec4 o;') && f.includes('void main(){')) f = f.replace('out vec4 o;', 'layout(location=0)out vec4 o;layout(location=1)out vec4 oG;').replace('void main(){', 'void main0(){') + 'void main(){gG=vec4(0.);main0();oG=vec4(sqrt(clamp(gG.rgb,0.,1.)),clamp(gG.a/max(dot(o.rgb,vec3(.2126,.7152,.0722)),1e-4),0.,1.));}';
     const gl = this.gl, p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h) + s.split('\n').map((l, i) => i + 1 + ':' + l).join('\n').slice(0, 3000)); gl.attachShader(p, h); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
@@ -211,7 +214,7 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: ix.length, bs: [b, e] };
   }
   camera(c) { // {x,y,yaw,pitch,dist}
-    const w = this.cv.width, h = this.cv.height, cp = Math.cos(c.pitch), g = this.hf(c.x, c.y) + (c.h ?? 1.4), d = [Math.cos(c.yaw) * cp, -Math.sin(c.pitch), Math.sin(c.yaw) * cp];
+    const w = this.rw, h = this.rh, cp = Math.cos(c.pitch), g = this.hf(c.x, c.y) + (c.h ?? 1.4), d = [Math.cos(c.yaw) * cp, -Math.sin(c.pitch), Math.sin(c.yaw) * cp];
     const e = [c.x - d[0] * c.dist, g - d[1] * c.dist, c.y - d[2] * c.dist]; const mn = this.hf(e[0], e[2]) + (c.lo ?? 1.6); let look = [c.x, g, c.y]; const bl = this.map && this.map.bldAt && e[0] > 0 && e[2] > 0 && e[0] < this.map.W && e[2] < this.map.H ? this.map.bldAt(e[0], e[2]) : null, up = bl ? Math.max(0, bl.z + bl.fl * 3.1 + 2.2 - e[1]) : 0; this.lift = (this.lift || 0) + (up - (this.lift || 0)) * .16; if (this.lift > .02) e[1] += this.lift; if (e[1] < mn) { look = V3.add(look, [0, (mn - e[1]) * .6, 0]); e[1] = mn; }
     if (this.shake > .002) { const k = this.shake, q = performance.now() / 1000, j = [Math.sin(q * 61) * k, Math.sin(q * 73 + 1) * k, Math.sin(q * 67 + 2) * k]; e[0] += j[0]; e[1] += Math.abs(j[1]); e[2] += j[2]; look = V3.add(look, V3.mul(j, .4)); }
     this.near = c.near ?? clamp(c.dist * .02, .25, 1.2); this.eye = e; this.V = M4.look(e, look, [0, 1, 0]); this.zk = 1 / (c.zm || 1); this.fov = c.fov ? c.fov * DEG : 2 * Math.atan(Math.tan(22.5 * DEG) * this.zk); /* zm: 광학 배율. zk: 배율만큼 가깝게 보이는 거리의 비 */ const pr = M4.persp(this.fov, w / h, this.near, 3200); pr[8] = -(c.sx || 0); pr[9] = -(c.sy || 0); this.VP = M4.mul(pr, this.V);
@@ -226,7 +229,7 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
   }
   setU(P, tm) {
     const gl = this.gl, u = P.u, E = this.env, l = E.lin || (E.lin = this.linEnv(E)); gl.useProgram(P.p); this.cur = P; this.cx = null; if (u.uVA) { gl.uniform1i(u.uVA, 8); gl.uniform1i(u.uVN, 9); } const f3 = (k, v) => { if (u[k]) gl.uniform3fv(u[k], v); }, f1 = (k, v) => { if (u[k]) gl.uniform1f(u[k], v); };
-    if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.VP); f3('uSun', E.sun); f3('uSunC', l.sun); f3('uAmb', l.amb); f3('uGnd', l.gnd); f3('uFogC', l.fog); f3('uTop', l.top); f1('uFog', E.fog * (this.fogK ?? 1)); f1('uHb', this.hb); f3('uEye', this.eye); f1('uPk', 2 * Math.tan(this.fov / 2) / this.cv.height); f1('uTime', tm % 5000); f1('uFrm', this.fr % 64); if (u.uEnv) this.env3.bind(u); f1('uSnow', E.snow); f1('uWet', E.wet);
+    if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.VP); f3('uSun', E.sun); f3('uSunC', l.sun); f3('uAmb', l.amb); f3('uGnd', l.gnd); f3('uFogC', l.fog); f3('uTop', l.top); f1('uFog', this.nf ? 0 : E.fog * (this.fogK ?? 1)); f1('uHb', this.hb); f3('uEye', this.eye); f1('uPk', 2 * Math.tan(this.fov / 2) / this.rh); f1('uTime', tm % 5000); f1('uFrm', this.fr % 64); if (u.uEnv) this.env3.bind(u); f1('uSnow', E.snow); f1('uWet', E.wet);
     if (u['uSM[0]']) { gl.uniformMatrix4fv(u['uSM[0]'], false, this.SMs); gl.uniform4fv(u.uSR, this.sr); gl.uniform4fv(u.uSB, this.sb); gl.uniform1i(u.uSN, this.q > 0 ? 4 : 2); f1('uSoft', this.q > 1 ? E.soft : 0); f1('uWarm', E.warm); if (u.uCs) gl.uniform4f(u.uCs, this.q > 0 ? E.cs : 0, -tm * 3.2 % 1600, -tm * 1.4 % 1600, 1 / 1600); } if (u.uShadow) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm); gl.uniform1i(u.uShadow, 1); if (u.uShRaw) { gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.sm); gl.uniform1i(u.uShRaw, 13); } }
     if (u.uLeaf) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.leafT); gl.uniform1i(u.uLeaf, 2); } if (u.uDet) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.detT); gl.uniform1i(u.uDet, 3); }
     if (u.uLN) { const n = Math.min(10, this.lights.length); gl.uniform1i(u.uLN, n); if (n) { const p = new Float32Array(40), c = new Float32Array(30); for (let i = 0; i < n; i++) { p.set(this.lights[i].p, i * 4); p[i * 4 + 3] = this.lights[i].r; c.set(this.lights[i].c, i * 3); } gl.uniform4fv(u['uLP[0]'], p); gl.uniform3fv(u['uLC[0]'], c); } }
@@ -245,14 +248,16 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
   drawT(m) { if (!m) return; const gl = this.gl; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
   // 화면 크기에 맞춘 렌더 타깃
   targets() {
-    const gl = this.gl, w = this.cv.width, h = this.cv.height, key = w + 'x' + h + ':' + (this.q > 0); if (this.tk === key) return; this.tk = key; this.pvp = null; if (this.T) { for (const t of this.T.all) { if (t.t) gl.deleteTexture(t.t); if (t.r) gl.deleteRenderbuffer(t.r); if (t.d) gl.deleteTexture(t.d); if (t.rd) gl.deleteRenderbuffer(t.rd); gl.deleteFramebuffer(t.f); } }
+    const gl = this.gl, w = this.rw, h = this.rh, G = this.gp && this.gpOn, key = w + 'x' + h + ':' + (this.q > 0) + (G ? 'g' : ''); if (this.tk === key) return; this.tk = key; this.pvp = null; if (this.T) { for (const t of this.T.all) { if (t.t) gl.deleteTexture(t.t); if (t.g) gl.deleteTexture(t.g); if (t.r) gl.deleteRenderbuffer(t.r); if (t.d) gl.deleteTexture(t.d); if (t.rd) gl.deleteRenderbuffer(t.rd); gl.deleteFramebuffer(t.f); } }
     const all = [], [IF, TY] = this.hdr ? [gl.RGBA16F, gl.HALF_FLOAT] : [gl.RGBA8, gl.UNSIGNED_BYTE], tx = (W, H, i, f, t, lin) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, i, W, H, 0, f, t, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, lin], [gl.TEXTURE_MAG_FILTER, lin], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return x; };
     const mk = (W, H, dep) => { W = Math.max(1, W | 0); H = Math.max(1, H | 0); const o = { w: W, h: H, f: gl.createFramebuffer(), t: tx(W, H, IF, gl.RGBA, TY, gl.LINEAR) }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.t, 0); if (dep) { o.d = tx(W, H, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, o.d, 0); } all.push(o); return o; };
-    const T = this.T = { all, main: mk(w, h, 1), his: [mk(w, h), mk(w, h)], ao: mk(w / 2, h / 2), ray: mk(w / 4, h / 4), ref: this.q > 0 ? mk(w / 2, h / 2, 1) : null, bl: [] }; for (let i = 1; i < 7; i++) T.bl.push(mk(w >> i, h >> i));
+    const T = this.T = { all, main: mk(w, h, 1), ref: this.q > 0 ? mk(w / 2, h / 2, 1) : null, his: [], bl: [] };
+    if (G) { const m = T.main; T.pt = mk(w, h); m.g = tx(w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, m.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, m.g, 0); this.gp.size(w, h); }
+    else { T.his.push(mk(w, h), mk(w, h)); T.ao = mk(w / 2, h / 2); T.ray = mk(w / 4, h / 4); for (let i = 1; i < 7; i++) T.bl.push(mk(w >> i, h >> i)); }
     T.part = { w, h, f: gl.createFramebuffer() }; all.push(T.part); gl.bindFramebuffer(gl.FRAMEBUFFER, T.part.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.main.t, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
-  pass(P, dst, tex, set) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : this.cv.width, dst ? dst.h : this.cv.height); this.setU(P, this.tm); let i = 4; for (const k in tex) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); if (P.u[k]) gl.uniform1i(P.u[k], i); i++; } if (set) set(P.u); gl.bindVertexArray(this.sky0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  pass(P, dst, tex, set) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : this.rw, dst ? dst.h : this.rh); this.setU(P, this.tm); let i = 4; for (const k in tex) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); if (P.u[k]) gl.uniform1i(P.u[k], i); i++; } if (set) set(P.u); gl.bindVertexArray(this.sky0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   render(tm, parts, np) {
     const gl = this.gl, E = this.env, c = this.cam; this.tm = tm; this.tris = 0; this.targets(); const T = this.T;
     // 그림자 네 단: 카메라가 보는 곳 둘레 두 단은 매번, 들판을 덮는 먼 두 단은 드문드문 다시 그린다
@@ -275,22 +280,32 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
     gl.disable(gl.SCISSOR_TEST);
     this.VP = VP; gl.disable(gl.POLYGON_OFFSET_FILL);
     this.env3.update(tm); this.VP = this.jitter(); const rf = this.wat && T.ref ? this.mirror(tm) : 0;
-    this.order(); const mf = T.main; gl.bindFramebuffer(gl.FRAMEBUFFER, mf.f); gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    this.setU(this.pTer, tm); Terra.bind(this, this.pTer); this.drawT(this.ter); this.drawDug(); this.drawT(this.out);
-    if (this.wat) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.setU(this.pWat, tm); Terra.bind(this, this.pWat); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rf ? T.ref.t : this.detT); gl.uniform1i(this.pWat.u.uRef, 4); gl.uniform3f(this.pWat.u.uRp, 1 / this.cv.width, 1 / this.cv.height, rf); this.drawT(this.wat); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.disable(gl.BLEND); }
+    this.order(); const mf = T.main, G = this.gp && this.gpOn, two = v => { if (G) gl.drawBuffers([gl.COLOR_ATTACHMENT0, v ? gl.COLOR_ATTACHMENT1 : gl.NONE]); }; this.nf = G ? 1 : 0; gl.bindFramebuffer(gl.FRAMEBUFFER, mf.f); two(1); gl.viewport(0, 0, this.rw, this.rh); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    this.setU(this.pTer, tm); Terra.bind(this, this.pTer); this.drawT(this.ter); this.drawDug(); this.drawT(this.out); two(0);
+    if (this.wat) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.setU(this.pWat, tm); Terra.bind(this, this.pWat); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rf ? T.ref.t : this.detT); gl.uniform1i(this.pWat.u.uRef, 4); gl.uniform3f(this.pWat.u.uRp, 1 / this.rw, 1 / this.rh, rf); this.drawT(this.wat); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.disable(gl.BLEND); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -3); this.setU(this.pDec, tm); this.drawB(this.dyn, 0, 1); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
-    this.setU(this.pObj, tm); Terra.bind(this, this.pObj); if (this.turfC) gl.uniform3fv(this.pObj.u.uTurf, this.turfC); this.drawB(this.dyn); this.drawB(this.stat); this.drawB(this.grove.objs()); this.grove.draw(tm);
+    two(1); this.setU(this.pObj, tm); Terra.bind(this, this.pObj); if (this.turfC) gl.uniform3fv(this.pObj.u.uTurf, this.turfC); this.drawB(this.dyn); this.drawB(this.stat); this.drawB(this.grove.objs()); this.grove.draw(tm); two(0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); this.setU(this.pHit, tm); this.drawB(this.dyn, 0, 2); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
-    this.sky(tm, 1);
-    const w = this.cv.width, h = this.cv.height; 
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    if (this.q > 0) { this.pass(this.pAO, T.ao, { uDep: T.main.d }, u => gl.uniform2f(u.uPx, 1 / w, 1 / h)); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); this.pass(this.pMul, T.part, { uA: T.ao.t }, u => gl.uniform2f(u.uPx, 1 / T.ao.w, 1 / T.ao.h)); gl.disable(gl.BLEND); }
-    if (np) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindFramebuffer(gl.FRAMEBUFFER, T.part.f); gl.viewport(0, 0, w, h); this.setU(this.pPart, tm); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, T.main.d); gl.uniform1i(this.pPart.u.uDep, 4); this.fxa.bind(this.pPart); gl.uniform2f(this.pPart.u.uPx, 1 / w, 1 / h); gl.bindVertexArray(this.pv); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, parts.subarray(0, np * 16), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np); gl.disable(gl.BLEND); }
-    const px = (s, k = 1) => u => { gl.uniform2f(u.uPx, k / s.w, k / s.h); gl.uniform1f(u.uT, 0); }; this.VP = VP; const hs = this.taa(VP); let s = hs; for (let i = 0; i < T.bl.length; i++) { const sr = s; this.pass(this.pDn, T.bl[i], { uA: s.t }, u => { gl.uniform2f(u.uPx, 1 / sr.w, 1 / sr.h); gl.uniform1f(u.uT, i ? 0 : 1.5); }); s = T.bl[i]; }
+    two(1); this.sky(tm, 1); this.nf = 0;
+    const w = this.rw, h = this.rh;
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); if (G) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.pt.f); gl.clear(gl.COLOR_BUFFER_BIT); }
+    if (!G && this.q > 0) { this.pass(this.pAO, T.ao, { uDep: T.main.d }, u => gl.uniform2f(u.uPx, 1 / w, 1 / h)); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); this.pass(this.pMul, T.part, { uA: T.ao.t }, u => gl.uniform2f(u.uPx, 1 / T.ao.w, 1 / T.ao.h)); gl.disable(gl.BLEND); }
+    if (np) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindFramebuffer(gl.FRAMEBUFFER, G ? T.pt.f : T.part.f); gl.viewport(0, 0, w, h); this.setU(this.pPart, tm); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, T.main.d); gl.uniform1i(this.pPart.u.uDep, 4); this.fxa.bind(this.pPart); gl.uniform2f(this.pPart.u.uPx, 1 / w, 1 / h); gl.bindVertexArray(this.pv); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, parts.subarray(0, np * 16), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np); gl.disable(gl.BLEND); }
+    if (G) { this.VP = VP; this.pack(); this.gp.frame(VP, L); } else this.post(VP, L);
+    gl.bindVertexArray(null); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); for (const B of this.dyn) if (!B.keep) B.n = 0; this.live = 1;
+  }
+  // js/gpu.js 에 넘길 그림을 화면 버퍼에 칸칸이 늘어놓는다
+  pack() {
+    const gl = this.gl, T = this.T, P = this.pPack, w = this.rw, h = this.rh, H = this.cv.height, j = this.fr * 7 % 16; gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.setU(P, this.tm); [T.main.t, T.main.g, T.main.d, this.sm].forEach((t, i) => { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(P.u[['uA', 'uB', 'uC', 'uD'][i]], 4 + i); }); gl.bindSampler(7, this.smR); gl.uniform2i(P.u.uJt, j & 3, j >> 2); gl.bindVertexArray(this.sky0);
+    for (let k = 0; k < 4; k++) { const s = k > 2, W = s ? GP.S : w, h1 = s ? GP.S : h, y = H - Math.min(k, 3) * h - h1; if (k === 2) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, T.pt.t); } gl.uniform1i(P.u.uK, k); gl.uniform2i(P.u.uO, 0, y); gl.viewport(0, y, W, h1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.bindSampler(7, null); for (let i = 4; i < 8; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+  }
+  // WebGPU 를 쓰지 않을 때의 후처리
+  post(VP, L) {
+    const gl = this.gl, T = this.T, E = this.env, w = this.rw, h = this.rh, px = (s, k = 1) => u => { gl.uniform2f(u.uPx, k / s.w, k / s.h); gl.uniform1f(u.uT, 0); }; this.VP = VP; const hs = this.taa(VP); let s = hs; for (let i = 0; i < T.bl.length; i++) { const sr = s; this.pass(this.pDn, T.bl[i], { uA: s.t }, u => { gl.uniform2f(u.uPx, 1 / sr.w, 1 / sr.h); gl.uniform1f(u.uT, i ? 0 : 1.5); }); s = T.bl[i]; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = T.bl.length - 1; i > 0; i--) this.pass(this.pUp, T.bl[i - 1], { uA: T.bl[i].t }, u => { gl.uniform2f(u.uPx, 1 / T.bl[i].w, 1 / T.bl[i].h); gl.uniform1f(u.uT, .85); }); gl.disable(gl.BLEND);
     const sd = V3.dot(this.F, L), sp = sd > .1 ? this.project(...V3.add(this.eye, V3.mul(L, 1000))) : null, rk = this.q > 1 && sp && E.cloud < .7 ? smooth(.1, .5, sd) : 0; if (rk) this.pass(this.pRay, T.ray, { uDep: T.main.d, uA: T.bl[1].t }, u => gl.uniform3f(u.uS, sp[0] / this.cw, 1 - sp[1] / this.ch, 1));
     const l = E.lin.sun, ln = Math.max(...l), dk = E.sunC[1] < .3; this.pass(this.pFin, null, { uA: hs.t, uB: T.bl[0].t, uC: T.ray.t }, u => { gl.uniform2f(u.uPx, 1 / w, 1 / h); gl.uniform4f(u.uG, dk ? 1.25 : E.snow ? .5 : E.sunC[1] < .5 ? .72 : .62, .10, .84, this.q > 0 ? .55 : .3); gl.uniform3f(u.uTn, l[0] / ln, l[1] / ln, l[2] / ln); gl.uniform1f(u.uRayK, rk * .34); gl.uniform1f(u.uFade, this.fade); });
-    gl.bindVertexArray(null); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); for (const B of this.dyn) if (!B.keep) B.n = 0; this.live = 1;
   }
   sky(tm, disc) {
     const gl = this.gl, E = this.env; this.setU(this.pSky, tm); const S = this.pSky.u, t = Math.tan(this.fov / 2), a = this.cw / this.ch; gl.uniform3fv(S.uR, V3.mul(this.R, t * a)); gl.uniform3fv(S.uU, V3.mul(this.U, t)); gl.uniform1f(S.uCloud, E.cloud); gl.uniform1f(S.uDisc, disc); gl.uniform1f(S.uNight, E.sunC[1] < .3 ? 1 : 0);
@@ -305,5 +320,10 @@ void main(){vec3 c=texture(uA,u).rgb;vec3 s=vec3(0.);for(int i=0;i<4;i++)s+=min(
     this.setU(this.pTer, tm); Terra.bind(this, this.pTer, 0); this.drawT(this.ter); this.drawDug(); this.drawT(this.out);
     this.setU(this.pObj, tm); Terra.bind(this, this.pObj, 0); this.drawB(this.dyn); this.drawB(this.stat); this.eye0 = [1e6, 0, 0]; this.grove.draw(tm); /* 물에 비친 나무는 모두 그림으로 그린다 */ this.eye0 = null; this.VP = VP; this.eye = eye; this.rf = 0; return 1;
   }
-  resize() { const d = Math.min(devicePixelRatio || 1, this.q > 0 ? 2 : 1) * (this.q > 0 ? 1 : .8), w = this.cv.clientWidth, h = this.cv.clientHeight; this.cw = w; this.ch = h; const W = Math.max(2, Math.round(w * d)), H = Math.max(2, Math.round(h * d)); if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; } }
+  resize() { const d = Math.min(devicePixelRatio || 1, this.q > 0 ? 2 : 1) * (this.q > 0 ? 1 : .8), w = this.cv.clientWidth, h = this.cv.clientHeight; this.cw = w; this.ch = h; this.size(Math.max(2, Math.round(w * d)), Math.max(2, Math.round(h * d))); }
+  // 그림의 크기(rw, rh). WebGPU 를 쓰면 WebGL 의 캔버스는 넘겨줄 그림을 담는 더 큰 상자가 된다
+  size(w, h) {
+    const gl = this.gl, m = this.gp && this.q > 0 && w * h > 4096 ? this.gp.fit(w, h) : null, on = m ? 1 : 0; if (this.rw === w && this.rh === h && this.gpOn === on) return; const [W, H] = m || [w, h], cv = this.cv; this.rw = w; this.rh = h; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (gl.drawingBufferStorage && (on || this.f16)) { this.f16 = on; while (gl.getError()); gl.drawingBufferStorage(on ? gl.RGBA16F : gl.RGBA8, W, H); if (on && (gl.getError() || gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H)) { this.gp.show(0); this.gp = null; this.gpOn = undefined; return this.size(w, h); } } this.gpOn = on; if (this.gp) this.gp.show(on);
+  }
 }

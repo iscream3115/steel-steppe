@@ -22,7 +22,7 @@ Object.assign(Renderer.prototype, {
     return o;
   },
   // 화면을 한 점보다 작게 흔든 투영. 프레임마다 다른 자리를 찍어 모으면 한 점을 여러 번 찍은 것과 같아진다
-  jitter() { const H = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; }, i = this.fr % 16 + 1, j = this.jit = [H(i, 2) - .5, H(i, 3) - .5], m = new Float32Array(this.VP), a = j[0] * 2 / this.cv.width, b = j[1] * 2 / this.cv.height; for (let c = 0; c < 4; c++) { m[c * 4] += a * m[c * 4 + 3]; m[c * 4 + 1] += b * m[c * 4 + 3]; } return m; },
+  jitter() { const H = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; }, i = this.fr % 16 + 1, j = this.jit = [H(i, 2) - .5, H(i, 3) - .5], m = new Float32Array(this.VP), a = j[0] * 2 / this.rw, b = j[1] * 2 / this.rh; for (let c = 0; c < 4; c++) { m[c * 4] += a * m[c * 4 + 3]; m[c * 4 + 1] += b * m[c * 4 + 3]; } return m; },
   taa(VP) {
     const T = this.T, gl = this.gl, k = this.fr & 1, dst = T.his[k], A = this.pvp, B = this.inv4(VP), re = new Float32Array(16); if (A) for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) re[c * 4 + r] = A[r] * B[c * 4] + A[4 + r] * B[c * 4 + 1] + A[8 + r] * B[c * 4 + 2] + A[12 + r] * B[c * 4 + 3];
     this.pass(this.pTaa, dst, { uA: T.main.t, uH: T.his[1 - k].t, uDep: T.main.d }, u => { gl.uniform2f(u.uPx, 1 / dst.w, 1 / dst.h); gl.uniform2f(u.uJ, ...this.jit); gl.uniformMatrix4fv(u.uRe, false, re); gl.uniform1f(u.uNew, A ? 0 : 1); }); this.pvp = VP; return dst;

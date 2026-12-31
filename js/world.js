@@ -4,7 +4,7 @@ function envFor(c) {
   const w = c.weather, win = c.season === 'winter', L = WEATHER[w].light, dawn = w === 'dawn', ngt = w === 'night', dull = !['clear', 'dawn'].includes(w);
   const fogC = ngt ? [.035, .045, .075] : dawn ? [.75, .62, .55] : win ? [.72, .77, .82] : dull ? [.6, .64, .66] : [.70, .78, .84];
   return {
-    sun: V3.norm(dawn ? [.75, .28, .35] : ngt ? [-.4, .7, -.3] : win ? [-.6, .45, .5] : [-.5, .8, .45]),
+    kind: w, sun: V3.norm(dawn ? [.75, .28, .35] : ngt ? [-.4, .7, -.3] : win ? [-.6, .45, .5] : [-.5, .8, .45]),
     sunC: ngt ? [.13, .17, .28] : dawn ? [1.06, .75, .5] : dull ? [.42, .42, .41] : win ? [.88, .84, .76] : [1.05, .98, .84],
     amb: ngt ? [.15, .19, .3] : dawn ? [.40, .45, .57] : dull ? [.62, .65, .68] : win ? [.52, .58, .68] : [.46, .51, .57],
     fogC, top: ngt ? [.01, .015, .04] : dawn ? [.24, .36, .57] : dull ? [.5, .55, .6] : win ? [.42, .56, .74] : [.25, .45, .74],
