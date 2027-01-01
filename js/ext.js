@@ -4,7 +4,7 @@
 // 화포는 EXT_GUN 에 모양 이름(data.js 의 look)으로 적는다. 부품은 받침, 윗부분, 포신, 방패·다리·바퀴 좌우로 나뉘고 js/world.js 의 putGunX 가 놓는다
 // 병사가 드는 화기는 EXT_ARM 에 화기 이름(SA 의 키)과 모델 이름을 적는다. 원점과 방향은 js/infantry.js 의 buildWeapon 과 같다
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_ARM = { k98: 'k98', k98s: 'k98', mp40: 'mp40' }, EXT_DATA = {}, EXT_LUM = .86, ARM_LUM = [1, 1, 1, 7]; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m', 'pz4h'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_ARM = { k98: 'k98', k98s: 'k98', mp40: 'mp40' }, EXT_DATA = {}, EXT_LUM = .86, ARM_LUM = [1, 1, 1, 7]; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
   has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k) || Object.values(EXT_ARM).includes(k); },
