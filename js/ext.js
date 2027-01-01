@@ -4,7 +4,7 @@
 // 화포는 EXT_GUN 에 모양 이름(data.js 의 look)으로 적는다. 부품은 받침, 윗부분, 포신, 방패·다리·바퀴 좌우로 나뉘고 js/world.js 의 putGunX 가 놓는다
 // 병사가 드는 화기는 EXT_ARM 에 화기 이름(SA 의 키)과 모델 이름을 적는다. 원점과 방향은 js/infantry.js 의 buildWeapon 과 같다
 // 재질 50 고정부 51 궤도(외곽선을 따라 돈다) 52 바퀴(굴러간다)
-const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m'], EXT_GUN = ['pak36', 'pak38', 'flak88'], EXT_ARM = { k98: 'k98', k98s: 'k98', mp40: 'mp40' }, EXT_DATA = {}, EXT_LUM = .86, ARM_LUM = [1, 1, 1, 7]; // EXT_LUM: 텍스처 밝기 보정
+const EXT_LIST = ['t3485', 't34b', 't34a', 'pz4f1', 'pz3j', 'pz38t', 't26', 't60', 'kv1', 'bt7', 'pz2', 'stug3b', 'sdkfz222', 'sdkfz251', 'pz35t', 'kv2', 'pz4g', 'pz3m', 'pz4h', 'su85', 'su100', 'tiger', 'm4a2', 'stug3g', 'panther', 'hetzer', 'su76', 'is2', 'marder', 'isu152', 'tiger2', 't70', 'ba64', 'm3a1', 'jagdpanther'], EXT_GUN = ['pak36', 'pak38', 'flak88', 'pak40', 'zis3', 'g45', 'aa85', 'zis2'], EXT_ARM = { k98: 'k98', k98s: 'k98', mp40: 'mp40' }, EXT_DATA = {}, EXT_LUM = .86, ARM_LUM = [1, 1, 1, 7]; // EXT_LUM: 텍스처 밝기 보정
 const Ext = {
   M: {}, off: 0, NB: 96, // 바퀴는 한쪽에 14개까지(uWh)
   has(k) { return EXT_LIST.includes(k) || EXT_GUN.includes(k) || Object.values(EXT_ARM).includes(k); },
@@ -51,6 +51,7 @@ const Ext = {
       const P = this.geo(this.bytes(g), D, B), [h, t, u] = D.gun ? [] : P; await step(); const x = { c: await this.tex(R, c, max), n: await this.tex(R, n, max), belt: B, wh: wu, P: D.pitch }; await step();
       if (D.arm) { const am = (v, q = [0, 0, 0]) => { const w = Float32Array.from(v); for (let j = 0; j < w.length; j += 10) for (let c = 0; c < 3; c++) w[j + c] = w[j + c] / D.arm - q[c]; const b = R.batch(R.mesh(w)); b.ext = x; return b; }, b = am(t); if (u.length) { b.mag = am(u); b.pm = am(u, D.mag); } /* mag 꽂힌 탄창, pm 손에 든 탄창 */ o.lod.push(b); await step(); continue; } /* 화기는 D.arm 배로 키워 구웠다 */ const mk = (v, y = 0) => { const b = R.batch(R.mesh(v)); b.ext = x; b.body = y; return b; }; if (D.gun) { const q = {}; for (const n in P) q[n] = P[n].length ? mk(P[n], n === 'base' || n[0] === 'w' ? 0 : n[0] === 't' && n !== 'tube' ? D.gun.tr[1] : D.piv[1]) : null; if (!i) { o.gun = D.gun; o.shv = P; o.x = x; } o.lod.push(q); await step(); continue; } if (!i) { o.vh = h; o.vt = new Float32Array(t.length + u.length); o.vt.set(t); o.vt.set(u, t.length); o.x = x; } o.lod.push({ h: mk(h), t: mk(t, D.piv[1]), g: mk(u, D.piv[1]), piv: D.piv, mz: D.mz, ext: o }); await step();
     }
+    const hc = UNITS[k] && o.vh && vehModel(k).hc; if (hc && !hc.p) { let y = -9; const v = o.vh; for (let i = 0; i < v.length; i += 10) if (Math.hypot(v[i] - hc.x, v[i + 2] - hc.z) < hc.r && v[i + 1] < hc.y + .3) y = Math.max(y, v[i + 1]); o.hc = { p: 0, x: hc.x, y: y > -9 ? y : hc.y, z: hc.z, r: hc.r }; } // 포탑 없는 차량의 전차장 해치는 차체에 있다(포탑에 있는 것은 js/world.js 의 hatch 가 찾는다)
     delete EXT_DATA[k]; o.ok = 1; HitDecal.cache.clear();
   },
   // 바퀴와 궤도가 굴러간 거리(m)를 색조 넷째 값의 소수부에 싣는다

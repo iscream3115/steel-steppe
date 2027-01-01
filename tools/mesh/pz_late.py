@@ -1,11 +1,12 @@
-# 이미 만든 모델에서 후기형을 만든다. python pz_late.py pz4f1|pz4g|pz3j|pz3m <원본 src.raw> <색.png> <out.raw>
+# 이미 만든 모델에서 후기형을 만든다. python pz_late.py pz4f1|pz4g|pz4h|pz3j|pz3m <원본 src.raw> <색.png> <out.raw>
 # 네 차종 모두: 포탑 아래 바닥판(원본에 포탑 밑면이 없어 포탑을 돌리면 차체 지붕에 구멍이 보인다). pz4f1, pz3j 는 이것만 한다
 # pz4g: 4호 F1 → G. 긴 L/43 포와 제퇴기, 포탑 옆과 장전수 앞의 관측창 없앰
+# pz4h: pz4g 와 같고 포만 더 긴 L/48. 치마장갑과 위장은 이어서 pz4h.py 가 입힌다
 # pz3m: 3호 J → M. 긴 L/60 포, 포방패와 차체 앞의 덧댄 장갑판, 포탑 옆 관측창 없앰, 연막탄 발사기, 뒤쪽 큰 소음기
 import numpy as np,struct,sys,os
 from PIL import Image
 Image.MAX_IMAGE_PIXELS=None
-k,src,png,out=sys.argv[1:5];here=os.path.dirname(os.path.abspath(__file__));base={'pz4g':'pz4f1','pz3m':'pz3j'}.get(k,k);four=base=='pz4f1';late=k!=base
+k,src,png,out=sys.argv[1:5];here=os.path.dirname(os.path.abspath(__file__));base={'pz4g':'pz4f1','pz4h':'pz4f1','pz3m':'pz3j'}.get(k,k);four=base=='pz4f1';late=k!=base
 C={}
 for l in open(os.path.join(here,base+'.txt'),encoding='utf8'):
     q=l.split();C.setdefault(q[0],[float(x) for x in q[1:]]) if q else 0
@@ -49,9 +50,10 @@ elif four:
     for z in((.6,1.2),(-1.2,-.6)):flat(-.0,.41,1.98,2.25,*z)
     flat(.6,1.1,1.98,2.21,.44,.66,.03)
     g=pick((np.abs(c[:,0]-.55)<.1)&(np.abs(c[:,1]-2.1)<.1)&(np.abs(c[:,2])>.6));a=(0,gy,gz);X=(1,0,0)
-    lathe(a,X,[(1.36,.0),(1.36,.128),(1.72,.128),(1.80,.1),(1.81,.0)],g);lathe(a,X,[(1.7,.076),(2.1,.071),(3.33,.057),(3.36,.05),(3.6,.05)],g)
+    D=.395 if k=='pz4h' else 0   # L/48 은 L/43 보다 이만큼 길다
+    lathe(a,X,[(1.36,.0),(1.36,.128),(1.72,.128),(1.80,.1),(1.81,.0)],g);lathe(a,X,[(1.7,.076),(2.1,.071),(3.33+D,.057),(3.36+D,.05),(3.6+D,.05)],g);a=(D,gy,gz)
     lathe(a,X,[(3.29,.057),(3.33,.078),(3.39,.095),(3.405,.095),(3.405,.05)],g);lathe(a,X,[(3.465,.05),(3.465,.095),(3.505,.095),(3.505,.05)],g);lathe(a,X,[(3.565,.05),(3.565,.095),(3.655,.092),(3.67,.08),(3.67,.0375),(3.52,.0375)],g);lathe(a,X,[(3.6,0),(3.6,.0385)][::-1],dark)
-    for e in(-1,1):box(3.395,3.575,*sorted((gy+e*.045,gy+e*.092)),gz-.05,gz+.05,g)
+    for e in(-1,1):box(3.395+D,3.575+D,*sorted((gy+e*.045,gy+e*.092)),gz-.05,gz+.05,g)
 else:
     for z in((.5,1.2),(-1.2,-.5)):flat(.215,.65,1.84,2.09,*z)
     f=(G[:,0]>1.485)&(G[:,0]<1.9)&(np.hypot(G[:,1]-gy,G[:,2]-gz)<.13);G[f,1]=gy+(G[f,1]-gy)*1.198   # 눌린 포 덮개를 둥글게
