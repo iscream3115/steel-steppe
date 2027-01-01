@@ -1,12 +1,13 @@
 # 76mm ZiS-3: 구멍 난 방패를 새로 만들고, 들려 있던 포신을 수평으로 눕힌다
 from gun import *
-C=Gun('zis3',5.9,5.4,-.27);S=C.sel;X0=-.27
+CODE=globals().get('CODE','zis3');C=Gun(CODE,5.9,5.4,-.27);S=C.sel;X0=-.27
 W=S(lambda a,z,c:min(abs(a[2]),abs(z[2]))>.57 and a[1]<.3 and a[0]>-.6 and z[1]>.6 and a[2]*z[2]>0);T=S(lambda a,z,c:z[1]<.56 and c[0]<-.9 or a[0]<-2.5)
 C.drop[[55,75,71,19,11,44,17]]=1;O=S(lambda a,z,c:c[1]>.58);O=[k for k in O if k not in W and k not in T]
 B=[k for k in(63,65,76,34,68) if k in O];g,h=C.tilt(63,.72,2.6);print('기울기',g.round(2),h)
 C.rot([k for k in O if k not in(77,4,72,37)],-g,-.05,1.0);m=C.mask([k for k in O if k not in(77,)]);C.G[m,1]-=.03;C.refresh()
 C.label(O,1);C.label(B,2);C.label(W,4+16);C.label([k for k in T if k not in(69,78)],3);print('다리 면',C.legs([69,78],-.16,.2))
 C.bolts(.495,.42,.57);C.drop[S(lambda a,z,c:a[1]>1.33)]=1;x,gy,_,r=C.gun([63],tip=2.50);print('포구',x,gy,r)
+if CODE=='zis2':x=C.barrel(63,.98,3.2,gy,.040,.057,r=.056)   # 57mm ZiS-2: 같은 포가, 제퇴기 없는 긴 포신
 uv=C.paint([55]);fl=C.color(55);X=lambda y,z:.13-(y-.9)*.30-max(0,abs(z)-.57)*.25
 ys=[.52,.80,.97,1.07,1.19,1.33];zs=[.15,.24,.38,.57]
 def half(e):

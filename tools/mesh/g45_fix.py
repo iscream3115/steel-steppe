@@ -1,6 +1,6 @@
 # 45mm 53-K: 들린 포신을 눕히고, 틈이 벌어진 방패를 떼고 새로 만들고, 포 높이를 낮춘다
 from gun import *
-C=Gun('g45',4.0,3.1,-.625);S=C.sel
+CODE=globals().get('CODE','g45');C=Gun(CODE,4.0,3.1,-.625);S=C.sel
 W=S(lambda a,z,c:min(abs(a[2]),abs(z[2]))>.52 and z[1]-a[1]>.5 and a[2]*z[2]>0);T=S(lambda a,z,c:z[1]<.47 and c[0]<-.9)
 g=C.pts(137);f=g[(abs(g[:,2])<.3)&(g[:,1]>.6)];c,a=np.linalg.lstsq(np.stack([np.ones(len(f)),-f[:,1]],1),f[:,0],rcond=None)[0];uv=C.paint([137]);fl=C.color(137)
 D=S(lambda p,z,m:m[1]>.55 and abs(m[2])>.05 and abs(m[0]-c+a*m[1])<.07 and max(z-p)<.2)+[137,109];C.drop[D]=1;print('뗀 조각',len(D),C.cnt[D].sum())
@@ -10,6 +10,7 @@ C.rot([k for k in O if k not in(124,67,85)],-g,-.05,.88);m=C.mask(O);y=C.G[m,1];
 C.label(O,1);C.label(B,2);C.label(W,4+16);C.label(T,3);C.stretch(T+[140],-.35,-1.9,1.06,.5);print('다리 면',C.legs([140],-.24,.14))
 m=(C.q==108)&(abs(C.M[:,2])>.5)&(np.hypot(C.M[:,0],C.M[:,1]-.385)>.1);C.tl[m]=4+16   # 차축과 한 조각인 바퀴 안쪽
 C.bolts(.385,.36,.52);C.drop[S(lambda a,z,c:max(z-a)<.16 and (abs(c[2])>.3 and c[1]>.56 or c[1]>.86 and abs(c[2])>.1) )]=1;x,gy,_,r=C.gun([103],tip=1.47);print('포구',x,gy,r)
+if CODE=='m42':x=C.barrel(103,.60,2.49,gy,.032,.045,1.12)   # 1942년형 M-42: 포신만 1m 길다
 X=lambda y,z:.05-(y-.8)*.42-max(0,abs(z)-.33)*.7
 ys=[.47,.80,.95,1.05,1.20];zs=[.10,.18,.33,.44,.51]
 def half(e):

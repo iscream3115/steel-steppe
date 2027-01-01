@@ -43,5 +43,8 @@ class Gun(Car):
     def bolts(s,wy,r,zw):   # 바퀴 원판에 박힌 작은 조각은 바퀴와 함께 돈다
         for k in range(s.N):
             if s.L[k]!=4+16 and not s.drop[k] and np.hypot(s.c[k,0],s.c[k,1]-wy)<r and abs(s.c[k,2])>zw and max(s.z[k]-s.a[k])<.3:s.L[k]=4+16;s.tl[s.q==k]=-1
+    def barrel(s,k,x0,tip,gy,r1,cal,flare=1.,r=0):   # 조각 k 의 x0 앞을 잘라 내고 곧은 포신을 tip 까지 새로 잇는다. r1 포구 반지름, cal 구경(m), r 자른 곳 반지름(안 주면 잰다)
+        f=s.q==k;s.cut[f&(s.M[:,0]>x0)]=1;g=s.G[s.T[f&(abs(s.M[:,0]-x0)<.15)].ravel()];r=r or np.ptp(g[:,1])/2;uv=s.color(k);print('포신 자른 곳 반지름',round(r,3));L=tip-x0
+        s.lathe((x0,gy,0),(1,0,0),[(-.06,r+.004),(0,r+.004),(.005,r),(L*.55,(r*.45+r1*.55)),(L-.10,r1),(L-.095,r1*flare),(L,r1*flare),(L,cal/2),(L-.12,cal/2)],uv,2,20);s.lathe((tip-.10,gy,0),(1,0,0),[(0,cal/2),(.002,0)],s.flat(s.dk[0]) if hasattr(s,'dk') else uv,2,14);return tip
     def finish(s,piv,mz,wh,gun,rules=''):
         s.W=np.array([wh]);s.pitch=.1;s.save(piv,mz+piv[0],piv[1],rules,{"gun":gun})
