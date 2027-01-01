@@ -15,11 +15,11 @@ class Car:
     def turret(s,f,lab=1):   # f(a,z,c) -> 포탑 조각인가
         for k in range(s.N):
             if f(s.a[k],s.z[k],s.c[k]):s.L[k]=lab
-    def wheels(s,W,zw,tol=.06,ext=.05,keep=()):   # W: [x,y,r] 뒤에서 앞 순서. zw: 이보다 밖에 있는 조각만. ext: 반지름보다 이만큼 커도 바퀴(기동륜 이는 넷째 값으로)
+    def wheels(s,W,zw,tol=.06,ext=.05,keep=(),full=()):   # W: [x,y,r] 뒤에서 앞 순서. zw: 이보다 밖에 있는 조각만. ext: 반지름보다 이만큼 커도 바퀴(기동륜 이는 넷째 값으로). full: 살까지 따로인 바퀴 번호
         s.W=np.array([w[:3] for w in W]);e=[w[3] if len(w)>3 else ext for w in W]
         for k in range(s.N):
             if s.zi[k]<zw or s.L[k] or k in keep:continue
-            g=s.pts(k);d=np.hypot(s.W[:,0]-s.c[k,0],s.W[:,1]-s.c[k,1]);R=np.array([np.hypot(g[:,0]-w[0],g[:,1]-w[1]).max() for w in s.W]);o=[i for i in range(len(W)) if R[i]<s.W[i,2]+e[i] and (d[i]<tol or R[i]<s.W[i,2]*.8)]
+            g=s.pts(k);d=np.hypot(s.W[:,0]-s.c[k,0],s.W[:,1]-s.c[k,1]);R=np.array([np.hypot(g[:,0]-w[0],g[:,1]-w[1]).max() for w in s.W]);o=[i for i in range(len(W)) if R[i]<s.W[i,2]+e[i] and (d[i]<tol or R[i]<s.W[i,2]*.8 or i in full)]
             if o:i=min(o,key=lambda i:d[i]);s.L[k]=4+16*(i+1)
         s.B0=belt(s.W);E=np.roll(s.B0,-1,0)-s.B0;s.S=np.r_[0,np.cumsum(np.linalg.norm(E,axis=1))];print('바퀴 면',[int(s.cnt[s.L==4+16*(i+1)].sum()) for i in range(len(W))])
     def at(s,d):return np.array([np.interp(d%s.S[-1],s.S,np.r_[s.B0[:,m],s.B0[0,m]]) for m in(0,1)])
@@ -67,6 +67,13 @@ class Car:
     def floor(s,pieces,y,uv,lab=1,grow=1.0,up=False,n=40):   # 포탑 밑을 막는 판: 조각들의 아래 둘레(볼록)를 y 높이에 깐다
         g=np.concatenate([s.pts(k) for k in pieces]);g=g[g[:,1]<g[:,1].min()+.05][:,[0,2]];a=np.arange(n)/n*2*np.pi;h=g[(g@np.stack([np.cos(a),np.sin(a)])).argmax(0)];h=h[np.r_[True,np.abs(np.diff(h,axis=0)).sum(1)>1e-6]];c=h.mean(0);h=c+(h-c)*grow;v=np.array([(x,y,z) for x,z in h]+[(c[0],y,c[1])]);m=len(h);F=[(j,(j+1)%m,m) for j in range(m)]
         k=np.cross(v[F[0][1]]-v[F[0][0]],v[F[0][2]]-v[F[0][0]])[1];s.put(v,F if (k>0)==up else [f[::-1] for f in F],uv,lab)
+    def quad(s,Q,uv,out,lab=0):   # 네 모서리 판 한 장. out 쪽을 본다
+        Q=np.array(Q,float);k=np.cross(Q[1]-Q[0],Q[2]-Q[0])@np.array(out,float);s.put(Q,[(0,1,2),(0,2,3)] if k>0 else [(0,2,1),(0,3,2)],uv,lab)
+    def round(s,pieces,yk):   # 높이를 누를 때 납작해진 포신을 다시 둥글게
+        for k in pieces:f=s.r==k;y=s.G[f,1];c=(y.min()+y.max())/2;s.G[f,1]=c+(y-c)/yk
+    def near(s,rgb,tex='tex.png',n=60):   # 그림에서 이 색에 가장 가까운 면들. 원본에 궤도가 없을 때 링크 색으로 쓴다
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS=None;i=np.asarray(Image.open(tex).convert('RGB').resize((1024,1024)),float);u=s.U.reshape(-1,3,2).mean(1);c=i[np.clip(((1-u[:,1])*1023).astype(int),0,1023),np.clip((u[:,0]*1023).astype(int),0,1023)];s.dk=np.argsort(np.abs(c-rgb).sum(1)+(s.ar<1e-4)*99)[:n]
     def gun(s,pieces,tip=None,end=.12):   # 포신 조각들. 포구 x 를 tip 으로 맞춰 늘인다. (포구 x, y, z) 를 돌려준다
         f=np.isin(s.r,pieces);s.L[list(pieces)]=2;g=s.G[f];a,z=g[:,0].min(),g[:,0].max()
         if tip:k=(tip-a)/(z-a);s.G[f,0]=a+(g[:,0]-a)*k;print('포신 배율',round(k,3));z=tip
@@ -76,3 +83,6 @@ class Car:
         smart.write(G,T,U,B);s.out=(G,T,U,B);z=np.abs(s.P[0][:,2]) if s.P else np.array([1,1.4])
         open(os.path.join(here,s.code+'.txt'),'w',encoding='utf8').write('scale 1 1 1\norigin 0 0 0\nturret 9 9\ngun 9 0.1 %.3f 0.0 9 0\ntrack %.3f %.3f 0.04 1.25 1.3 0.04 0.15\n'%(gy,z.min(),z.max())+rules+''.join('wheel %.4f %.4f %.4f\n'%tuple(w) for w in s.W))
         json.dump(dict({"piv":[round(float(v),3) for v in piv],"gy":round(float(gy),3),"mz":round(float(tip-piv[0]),3),"pitch":round(s.pitch,5) if hasattr(s,'pitch') else .14,"wh":s.W.round(4).tolist()},**(extra or {})),open(os.path.join(here,s.code+'.json'),'w'),separators=(',',':'))
+def shoe(w,p,hz=(0,),th=.022,horn=.075,hw=.03):   # 흔한 철 링크: 판, 접지 돌기 둘, 안쪽 이
+    return [(-.47*p,.47*p,.002,th,w,0,1),(-.35*p,-.14*p,th,th*2,w*.94,0,1),(.1*p,.32*p,th,th*2,w*.94,0,1)]+[(-.2*p,.2*p,-horn,.002,hw,z,1) for z in hz]
+def wl(L,k,o):return [(w[0]*k+o,w[1]*k,w[2]*k)+tuple(w[3:]) for w in L]   # 조각 목록에서 읽은 바퀴 자리를 배율 k, 치우침 o 로 옮긴다
