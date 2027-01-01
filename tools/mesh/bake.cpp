@@ -83,7 +83,7 @@ int main(int c,char**v){
   // 원본 축(-x 앞, z 위) → 게임 축(+x 앞, y 위, z 오른쪽), 미터
   vector<V>P(nv);for(unsigned i=0;i<nv;i++){double h=a[i*3+2]-C.cy;P[i]={(-a[i*3]-C.cx)*C.sx,C.yl>0?(h<C.yl?h*C.yk:C.yl*C.yk+(h-C.yl)*C.sy):h*C.sy,(a[i*3+1]-C.cz)*C.sz};} // ylow: 이 높이(원본 단위) 아래는 다른 세로 배율(바퀴를 둥글게 지킨다)
   vector<uint8_t>lb(nt);par(nt,[&](int i){V A=P[T[i].v[0]],B=P[T[i].v[1]],D=P[T[i].v[2]];lb[i]=(uint8_t)label((A+B+D)*(1/3.),nrm(cross(B-A,D-A)));});
-  if((f=fopen((string(v[1])+".lab").c_str(),"rb"))){fread(lb.data(),1,nt,f);fclose(f);}vector<uint8_t>wn(nt,0);for(unsigned i=0;i<nt;i++){wn[i]=lb[i]>>4;lb[i]&=15;} // 위 네 자리는 겹친 바퀴를 가르는 바퀴 번호 + 1. <src>.raw.lab: 삼각형마다 부품 번호가 미리 정해진 모델(부품이 조각으로 떨어진 원본)
+  if((f=fopen((string(v[1])+".lab").c_str(),"rb"))){vector<uint8_t>q(nt,255);fread(q.data(),1,nt,f);fclose(f);for(unsigned i=0;i<nt;i++)if(q[i]!=255)lb[i]=q[i];}vector<uint8_t>wn(nt,0);for(unsigned i=0;i<nt;i++){wn[i]=lb[i]>>4;lb[i]&=15;} // 위 네 자리는 겹친 바퀴를 가르는 바퀴 번호 + 1. <src>.raw.lab: 삼각형마다 부품 번호가 미리 정해진 모델. 255는 규칙 파일대로(부품이 조각으로 떨어진 원본)
   // gund: 포신에 삼각형을 더 남기는 배율(제퇴기가 각져 보일 때)
   // gunr: 높이를 눌러 납작해진 포신을 세로로 되돌리는 배율
   // 포신 늘이기: 포구 쪽 0.35m는 그대로 옮기고 가운데만 늘인다
